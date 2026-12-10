@@ -1,5 +1,15 @@
 package com.secretary.planner
 import android.content.Context
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.runtime.*
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
@@ -78,20 +88,7 @@ private fun Phase.display()=when(this){Phase.FOCUS->tr("Focus","集中");Phase.S
   Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
    Phase.entries.forEach{ph->FilterChip(selected=timer.phase==ph,onClick={timer.select(ph)},enabled=!timer.running,label={Text(ph.display())})}
   }
-  val ring by animateFloatAsState((timer.remaining.toFloat()/timer.duration.coerceAtLeast(1)).coerceIn(0f,1f),tween(450,easing=LinearOutSlowInEasing),label="focus progress")
-  val ringColor by animateColorAsState(if(timer.phase==Phase.FOCUS)MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.tertiary,tween(350),label="focus phase")
-  Box(Modifier.size(264.dp),contentAlignment=Alignment.Center){
-   CircularProgressIndicator(progress={ring},color=ringColor,modifier=Modifier.fillMaxSize(),strokeWidth=15.dp,trackColor=MaterialTheme.colorScheme.surfaceVariant)
-   Column(horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(4.dp)){
-    Text(String.format(Locale.ROOT,"%02d:%02d",timer.remaining/60,timer.remaining%60),style=MaterialTheme.typography.displayLarge,fontWeight=FontWeight.Medium)
-    AnimatedContent(targetState=timer.phase,transitionSpec={fadeIn(tween(220)) togetherWith fadeOut(tween(150))},label="phase"){phase->Text(phase.display(),style=MaterialTheme.typography.titleMedium)}
-    Text(tr("Completed sessions","完了セッション")+": "+timer.count,style=MaterialTheme.typography.labelMedium)
-   }
-  }
-  Row(horizontalArrangement=Arrangement.spacedBy(12.dp)){
-   FilledTonalButton(onClick={timer.reset()}){Text(tr("Reset","リセット"))}
-   Button(onClick={timer.startPause()},modifier=Modifier.height(56.dp).weight(1f)){Text(if(timer.running)tr("Pause","一時停止")else tr("Start / resume","開始・再開"))}
-  }
+  SecretaryTimerRing(timer,tasks.find{it.id==timer.taskId}?.displayTitle(),{timer.startPause()})
   Box(Modifier.fillMaxWidth()){
    OutlinedButton(onClick={taskMenu=true},enabled=!timer.running&&timer.remaining==timer.duration,modifier=Modifier.fillMaxWidth()){Text(tasks.find{it.id==timer.taskId}?.displayTitle() ?: tr("Choose task (optional)","タスクを選択（任意）"),maxLines=1)}
    DropdownMenu(expanded=taskMenu,onDismissRequest={taskMenu=false}){
@@ -112,5 +109,40 @@ private fun Phase.display()=when(this){Phase.FOCUS->tr("Focus","集中");Phase.S
    OutlinedTextField(l,{l=it},label={Text(tr("Long break (min)","長い休憩（分）"))},singleLine=true)
    OutlinedTextField(c,{c=it},label={Text(tr("Sessions before long break","長い休憩までの回数"))},singleLine=true)
   }},confirmButton={TextButton(enabled=valid,onClick={timer.configure(f.toInt(),b.toInt(),l.toInt(),c.toInt());settings=false}){Text(tr("Save","保存"))}},dismissButton={TextButton(onClick={settings=false}){Text(tr("Cancel","キャンセル"))}})
+ }
+}
+
+@Composable internal fun SecretaryTimerRing(timer:FocusTimer,title:String?,onPlay:()->Unit){
+ val colors=MaterialTheme.colorScheme
+ val ring by animateFloatAsState((timer.remaining.toFloat()/timer.duration.coerceAtLeast(1)).coerceIn(0f,1f),tween(450),label="timer progress")
+ val gradient=if(dynamicPalette) listOf(colors.primary,colors.tertiary) else when(accentChoice){
+ "rose"->listOf(Color(0xFFFFB34F),Color(0xFFF52E63))
+ "violet"->listOf(Color(0xFF7831D5),Color(0xFFC5A0FF))
+ "teal"->listOf(Color(0xFF008D85),Color(0xFF38E4CA))
+ "graphite"->listOf(colors.onSurfaceVariant,colors.onSurface)
+ else->listOf(Color(0xFF004DEB),Color(0xFF00DFFF))
+ }
+ Box(Modifier.fillMaxWidth(),contentAlignment=Alignment.Center){
+  Box(Modifier.size(264.dp),contentAlignment=Alignment.Center){
+   Canvas(Modifier.fillMaxSize()){
+    val stroke=16.dp.toPx()
+    val d=size.minDimension-stroke
+    val origin=Offset((size.width-d)/2,(size.height-d)/2)
+    drawArc(colors.surfaceVariant,-90f,360f,false,origin,Size(d,d),style=Stroke(stroke,cap=StrokeCap.Round))
+    if(ring>0f)drawArc(Brush.linearGradient(gradient,start=Offset(0f,size.height),end=Offset(size.width,0f)),-90f,ring*360f,false,origin,Size(d,d),style=Stroke(stroke,cap=StrokeCap.Round))
+   }
+   Column(Modifier.padding(32.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(4.dp)){
+    Text(title?:timer.phase.display(),maxLines=2,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis,style=MaterialTheme.typography.titleMedium,textAlign=androidx.compose.ui.text.style.TextAlign.Center)
+    Text(String.format(Locale.ROOT,"%02d:%02d",timer.remaining/60,timer.remaining%60),style=MaterialTheme.typography.displayLarge,fontWeight=FontWeight.Medium)
+    Row(verticalAlignment=Alignment.CenterVertically){
+     IconButton(onClick={timer.reset()}){Icon(Icons.Default.Refresh,tr("Reset","リセット"))}
+     FilledIconButton(onClick=onPlay,modifier=Modifier.size(56.dp),shape=CircleShape,colors=IconButtonDefaults.filledIconButtonColors(containerColor=colors.onBackground,contentColor=colors.background)){
+      Icon(if(timer.running)Icons.Default.Pause else Icons.Default.PlayArrow,if(timer.running)tr("Pause","一時停止")else tr("Start / resume","開始・再開"))
+     }
+     Spacer(Modifier.width(48.dp))
+    }
+    Text(tr("Completed sessions","完了セッション")+": "+timer.count,style=MaterialTheme.typography.labelSmall)
+   }
+  }
  }
 }

@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -21,11 +22,11 @@ import java.time.LocalTime
 
 internal data class FlowDestination(val tab:Int,val title:String,val icon:ImageVector)
 internal fun flowDestinations()=listOf(
-    FlowDestination(0,tr("Today","今日"),Icons.Default.Today),
-    FlowDestination(1,tr("Calendar","予定"),Icons.Default.DateRange),
-    FlowDestination(4,tr("Focus","集中"),Icons.Default.Timer),
-    FlowDestination(5,"AI",Icons.Default.AutoAwesome),
-    FlowDestination(8,tr("More","その他"),Icons.Default.GridView)
+    FlowDestination(0,tr("Today","今日"),Icons.Outlined.Today),
+    FlowDestination(1,tr("Calendar","予定"),Icons.Outlined.DateRange),
+    FlowDestination(4,tr("Focus","集中"),Icons.Outlined.Timer),
+    FlowDestination(5,"AI",Icons.Outlined.AutoAwesome),
+    FlowDestination(8,tr("More","その他"),Icons.Outlined.GridView)
 )
 internal fun flowSelected(tab:Int)=if(tab in setOf(0,1,4,5))tab else 8
 
@@ -59,7 +60,7 @@ internal fun flowSelected(tab:Int)=if(tab in setOf(0,1,4,5))tab else 8
             }
             Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
                 Button(onClick=onPlan,modifier=Modifier.weight(1f),contentPadding=PaddingValues(horizontal=10.dp,vertical=10.dp)){
-                    Icon(Icons.Default.AutoAwesome,null,Modifier.size(18.dp));Spacer(Modifier.width(6.dp));Text(tr("Plan day","計画を作成"),maxLines=1)
+                    Icon(Icons.Outlined.AutoAwesome,null,Modifier.size(18.dp));Spacer(Modifier.width(6.dp));Text(tr("Plan day","計画を作成"),maxLines=1)
                 }
                 FilledTonalButton(onClick=onCheckIn,modifier=Modifier.weight(1f),contentPadding=PaddingValues(horizontal=10.dp,vertical=10.dp)){
                     Icon(Icons.Default.Bolt,null,Modifier.size(18.dp));Spacer(Modifier.width(6.dp));Text(check?.let{tr("Energy ","活力 ")+it.energy+"/10"}?:tr("Check-in","振り返り"),maxLines=1)
@@ -93,7 +94,7 @@ internal fun flowSelected(tab:Int)=if(tab in setOf(0,1,4,5))tab else 8
                 Text(task.displayTitle(),style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.SemiBold,maxLines=3,overflow=TextOverflow.Ellipsis)
                 Text(listOfNotNull(task.time?.toString(),if(task.minutes>0)minutesLabel(task.minutes)else null,task.area.display()).joinToString(" · "),style=MaterialTheme.typography.bodySmall)
                 Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                    Button(onClick=onFocus,modifier=Modifier.weight(1f)){Icon(if(focusRunning)Icons.Default.Timer else Icons.Default.PlayArrow,null,Modifier.size(19.dp));Spacer(Modifier.width(6.dp));Text(if(focusRunning)tr("Open timer","タイマー")else tr("Focus","集中"))}
+                    Button(onClick=onFocus,modifier=Modifier.weight(1f)){Icon(if(focusRunning)Icons.Outlined.Timer else Icons.Default.PlayArrow,null,Modifier.size(19.dp));Spacer(Modifier.width(6.dp));Text(if(focusRunning)tr("Open timer","タイマー")else tr("Focus","集中"))}
                     OutlinedButton(onClick=onOpen){Text(tr("Details","詳細"))}
                 }
             }
@@ -142,16 +143,20 @@ internal fun flowSelected(tab:Int)=if(tab in setOf(0,1,4,5))tab else 8
 
 internal data class SecretaryPalette(val id:String,val light:Color,val dark:Color,val lightContainer:Color,val darkContainer:Color)
 internal val secretaryPalettes=listOf(
-    SecretaryPalette("blue",Color(0xFF315DAB),Color(0xFFAFC6FF),Color(0xFFDCE7FF),Color(0xFF244583)),
-    SecretaryPalette("violet",Color(0xFF6956A4),Color(0xFFCFC0FF),Color(0xFFE9DEFF),Color(0xFF4E3D82)),
-    SecretaryPalette("teal",Color(0xFF12695F),Color(0xFF86D6C6),Color(0xFFA8F2E2),Color(0xFF075047)),
-    SecretaryPalette("rose",Color(0xFF9A4265),Color(0xFFFFB1CB),Color(0xFFFFD9E6),Color(0xFF76304C)),
-    SecretaryPalette("graphite",Color(0xFF46576A),Color(0xFFB7C8DA),Color(0xFFD9E5F5),Color(0xFF324354))
+    SecretaryPalette("blue",Color(0xFF004DEB),Color(0xFF00BFFF),Color(0xFFE6F0FF),Color(0xFF101A2A)),
+    SecretaryPalette("violet",Color(0xFF7831D5),Color(0xFFBE91FF),Color(0xFFF3EAFF),Color(0xFF20162D)),
+    SecretaryPalette("teal",Color(0xFF007E78),Color(0xFF38E4CA),Color(0xFFE4F9F5),Color(0xFF102522)),
+    SecretaryPalette("rose",Color(0xFFC43B35),Color(0xFFFFA34D),Color(0xFFFFEFE8),Color(0xFF2A1A18)),
+    SecretaryPalette("graphite",Color(0xFF454545),Color(0xFFE0E0E0),Color(0xFFF0F0F0),Color(0xFF202020))
 )
+internal fun paletteName(id:String)=when(id){"blue"->"Ocean";"rose"->"Sunset";"violet"->"Aurora";"teal"->"Lagoon";else->"Silver"}
 internal fun secretaryScheme(dark:Boolean,id:String):ColorScheme{
     val p=secretaryPalettes.find{it.id==id}?:secretaryPalettes.first()
-    return if(dark)darkColorScheme(primary=p.dark,onPrimary=Color(0xFF102033),primaryContainer=p.darkContainer,onPrimaryContainer=p.lightContainer,
-        background=Color(0xFF111216),surface=Color(0xFF15171B),surfaceContainerLowest=Color(0xFF0C0D10),surfaceContainerLow=Color(0xFF1B1D22),surfaceContainer=Color(0xFF22242A),surfaceContainerHigh=Color(0xFF292C33),surfaceContainerHighest=Color(0xFF34373F),onSurface=Color(0xFFE8E9EF),onBackground=Color(0xFFE8E9EF))
-    else lightColorScheme(primary=p.light,onPrimary=Color.White,primaryContainer=p.lightContainer,onPrimaryContainer=p.darkContainer,
-        background=Color(0xFFF8F9FC),surface=Color(0xFFFAFBFE),surfaceContainerLowest=Color.White,surfaceContainerLow=Color(0xFFF0F2F7),surfaceContainer=Color(0xFFECEEF4),surfaceContainerHigh=Color(0xFFE6E9EF),surfaceContainerHighest=Color(0xFFDEE2EA),onSurface=Color(0xFF191C23),onBackground=Color(0xFF191C23))
+    val base=if(dark) darkColorScheme(primary=p.dark,onPrimary=Color.Black,primaryContainer=p.darkContainer,onPrimaryContainer=p.lightContainer,
+        secondary=p.dark,onSecondary=Color.Black,secondaryContainer=p.darkContainer,onSecondaryContainer=Color.White,
+        tertiary=p.dark,background=Color.Black,surface=Color.Black,surfaceContainerLowest=Color.Black,surfaceContainerLow=p.darkContainer,surfaceContainer=p.darkContainer,surfaceContainerHigh=Color(0xFF252525),surfaceContainerHighest=Color(0xFF333333),onSurface=Color.White,onBackground=Color.White,onSurfaceVariant=Color(0xFFCCCCCC),surfaceVariant=Color(0xFF383838))
+    else lightColorScheme(primary=p.light,onPrimary=Color.White,primaryContainer=p.lightContainer,onPrimaryContainer=Color.Black,
+        secondary=p.light,onSecondary=Color.White,secondaryContainer=p.lightContainer,onSecondaryContainer=Color.Black,
+        tertiary=p.light,background=Color.White,surface=Color.White,surfaceContainerLowest=Color.White,surfaceContainerLow=p.lightContainer,surfaceContainer=p.lightContainer,surfaceContainerHigh=Color(0xFFEDEDED),surfaceContainerHighest=Color(0xFFE4E4E4),onSurface=Color.Black,onBackground=Color.Black,onSurfaceVariant=Color(0xFF444444),surfaceVariant=Color(0xFFD9D9D9))
+    return base
 }
