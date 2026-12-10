@@ -76,7 +76,7 @@ internal class FocusTimer(private val context:Context) {
 private fun Phase.display()=when(this){Phase.FOCUS->tr("Focus","集中");Phase.SHORT->tr("Short break","短い休憩");Phase.LONG->tr("Long break","長い休憩")}
 @Composable internal fun FocusSummary(timer:FocusTimer){
  val day=LocalDate.now()
- Card(Modifier.fillMaxWidth()){Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+ Card(Modifier.fillMaxWidth(),shape=RoundedCornerShape(28.dp),colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surfaceContainerLow)){Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
   Text(tr("Focus time","集中時間"),style=MaterialTheme.typography.titleLarge)
   Text(minutesLabel(timer.minutes(day)),style=MaterialTheme.typography.headlineMedium,fontWeight=FontWeight.Bold)
   Text(tr("Last 7 days","過去7日間"),style=MaterialTheme.typography.labelLarge)
@@ -120,7 +120,7 @@ private fun Phase.display()=when(this){Phase.FOCUS->tr("Focus","集中");Phase.S
 
 @Composable internal fun SecretaryTimerRing(timer:FocusTimer,title:String?,onPlay:()->Unit){
  val colors=MaterialTheme.colorScheme
- val ring by animateFloatAsState((timer.remaining.toFloat()/timer.duration.coerceAtLeast(1)).coerceIn(0f,1f),tween(450),label="timer progress")
+ val ring by animateFloatAsState((timer.remaining.toFloat()/timer.duration.coerceAtLeast(1)).coerceIn(0f,1f),tween(650,easing=LinearEasing),label="timer progress")
  val gradient=if(dynamicPalette) listOf(colors.primary,colors.tertiary.copy(alpha=.75f)) else when(accentChoice){
  "rose"->listOf(Color(0xFFFFB34F),Color(0xFFF52E63))
  "violet"->listOf(Color(0xFF7831D5),Color(0xFFC5A0FF))

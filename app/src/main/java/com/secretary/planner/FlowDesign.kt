@@ -119,8 +119,8 @@ internal fun flowSelected(tab:Int)=if(tab in setOf(0,1,4,5))tab else 8
     }
 }
 @Composable internal fun FlowMore(goalCount:Int,listCount:Int,onGo:(Int)->Unit,onSettings:()->Unit,onCheckIn:()->Unit,onDevice:()->Unit){
-    Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(14.dp)){
-        Text(tr("Your workspace","ワークスペース"),style=MaterialTheme.typography.headlineMedium,fontWeight=FontWeight.SemiBold)
+    Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(10.dp)){
+        Text(tr("Your workspace","ワークスペース"),style=MaterialTheme.typography.headlineMedium,fontWeight=FontWeight.Medium)
         FlowSectionTitle(tr("Planning","計画"))
         FlowLink(Icons.Outlined.Flag,tr("Goals","目標"),tr("Track long-term progress","長期目標の進捗"),{onGo(2)},goalCount.toString())
         FlowLink(Icons.Outlined.BarChart,tr("Statistics","統計"),tr("Activity, rest and focus time","活動・休憩・集中時間"),{onGo(3)})
@@ -142,7 +142,7 @@ internal fun flowSelected(tab:Int)=if(tab in setOf(0,1,4,5))tab else 8
                 Text(subtitle,style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
             }
             if(count!=null)Text(count,style=MaterialTheme.typography.labelLarge,color=MaterialTheme.colorScheme.onSurfaceVariant)
-            Icon(Icons.Default.ChevronRight,null,tint=MaterialTheme.colorScheme.onSurfaceVariant)
+            Icon(Icons.Outlined.ChevronRight,null,Modifier.size(20.dp),tint=MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
