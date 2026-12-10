@@ -1,0 +1,34 @@
+package com.secretary.planner
+
+import android.content.Context
+import android.util.AtomicFile
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+import java.time.LocalDate
+import java.time.LocalTime
+
+class Store(context: Context) {
+    private val file = AtomicFile(File(context.filesDir, "secretary-v1.json"))
+    fun load(): State = if (!file.baseFile.exists() && !File(file.baseFile.path + ".bak").exists()) State() else decode(file.readFully().toString(Charsets.UTF_8))
+    fun save(state: State) {
+        val out = file.startWrite()
+        try { out.write(encode(state).toByteArray(Charsets.UTF_8)); file.finishWrite(out) } catch (e: Exception) { file.failWrite(out); throw e }
+    }
+    companion object {
+        private fun JSONArray.objects() = (0 until length()).map { getJSONObject(it) }
+        private fun JSONArray.dates() = (0 until length()).map { LocalDate.parse(getString(it)) }.toSet()
+        fun encode(s: State): String = JSONObject().put("version",1)
+            .put("tasks", JSONArray(s.tasks.map { t -> JSONObject().put("id",t.id).put("title",t.title).put("english",t.english).put("date",t.date.toString()).put("time",t.time?.toString() ?: "").put("minutes",t.minutes).put("area",t.area.name).put("repeat",t.repeat.name).put("priority",t.priority).put("completed",JSONArray(t.completed.map { it.toString() })).put("skipped",JSONArray(t.skipped.map { it.toString() })) }))
+            .put("goals",JSONArray(s.goals.map { g -> JSONObject().put("id",g.id).put("title",g.title).put("target",g.target).put("area",g.area.name).put("start",g.start.toString()) }))
+            .put("checkins",JSONArray(s.checkins.map { c -> JSONObject().put("date",c.date.toString()).put("energy",c.energy).put("motivation",c.motivation).put("sleep",c.sleep).put("notes",c.notes) })).toString(2)
+        fun decode(raw: String): State {
+            val o = JSONObject(raw); require(o.getInt("version") == 1) { "Неподдерживаемая версия" }
+            val tasks = o.getJSONArray("tasks").objects().map { t -> Task(t.getString("id"),t.getString("title"),t.getString("english"),LocalDate.parse(t.getString("date")),t.getString("time").takeIf { it.isNotBlank() }?.let(LocalTime::parse),t.getInt("minutes"),Area.valueOf(t.getString("area")),Repeat.valueOf(t.getString("repeat")),t.getInt("priority"),t.getJSONArray("completed").dates(),t.getJSONArray("skipped").dates()).also { require(it.title.isNotBlank() && it.minutes in 1..1440 && it.priority in 1..3) } }
+            val goals = o.getJSONArray("goals").objects().map { g -> Goal(g.getString("id"),g.getString("title"),g.getInt("target"),Area.valueOf(g.getString("area")),LocalDate.parse(g.getString("start"))).also { require(it.target > 0 && it.title.isNotBlank()) } }
+            val checkins = o.getJSONArray("checkins").objects().map { c -> Checkin(LocalDate.parse(c.getString("date")),c.getInt("energy"),c.getInt("motivation"),c.getDouble("sleep"),c.getString("notes")).also { require(it.energy in 1..10 && it.motivation in 1..10 && it.sleep in 0.0..24.0) } }
+            require(tasks.map { it.id }.distinct().size == tasks.size && goals.map { it.id }.distinct().size == goals.size && checkins.map { it.date }.distinct().size == checkins.size)
+            return State(tasks,goals,checkins)
+        }
+    }
+}
