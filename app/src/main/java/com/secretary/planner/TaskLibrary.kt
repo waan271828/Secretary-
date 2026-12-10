@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
@@ -68,7 +69,7 @@ internal fun libraryResults(tasks:List<Task>,query:String,list:String?,filter:Li
         LazyColumn(Modifier.weight(1f).fillMaxWidth(),contentPadding=PaddingValues(start=18.dp,end=18.dp,bottom=100.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
             if(results.isEmpty())item{Text(tr("No matching tasks","一致するタスクはありません"),modifier=Modifier.padding(16.dp),color=MaterialTheme.colorScheme.onSurfaceVariant)}
             items(results,key={it.id}){task->
-                Surface(shape=RoundedCornerShape(20.dp),color=MaterialTheme.colorScheme.surfaceContainer,modifier=Modifier.fillMaxWidth().clickable{edit(task)}){
+                Surface(shape=CircleShape,color=MaterialTheme.colorScheme.surfaceContainer,modifier=Modifier.fillMaxWidth().clickable{edit(task)}){
                     Row(Modifier.padding(14.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
                         Icon(if(libraryCompleted(task))Icons.Default.CheckCircle else if(task.repeat!=Repeat.NONE)Icons.Default.Repeat else Icons.Default.RadioButtonUnchecked,null,tint=MaterialTheme.colorScheme.primary)
                         Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)){

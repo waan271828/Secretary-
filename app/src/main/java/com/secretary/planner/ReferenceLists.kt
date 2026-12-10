@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.outlined.*
@@ -87,7 +88,7 @@ internal fun newReferenceItem(list:String,listId:String,title:String,english:Str
             LazyColumn(Modifier.weight(1f).fillMaxWidth(),contentPadding=PaddingValues(horizontal=18.dp,vertical=8.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
                 if(records.isEmpty())item{Text(if(archived)tr("No deleted lists","削除済みリストはありません")else tr("Tap + to create a list","＋を押してリストを作成"),modifier=Modifier.padding(12.dp))}
                 items(records,key={it.id}){record->
-                    Surface(shape=RoundedCornerShape(18.dp),color=MaterialTheme.colorScheme.surfaceContainerLow,modifier=Modifier.fillMaxWidth().clickable(enabled=!record.deleted){selected=record.id;query="";showDone=false}){
+                    Surface(shape=CircleShape,color=MaterialTheme.colorScheme.surfaceContainerLow,modifier=Modifier.fillMaxWidth().clickable(enabled=!record.deleted){selected=record.id;query="";showDone=false}){
                         Row(Modifier.padding(start=16.dp,top=2.dp,bottom=2.dp,end=4.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)){
                             Icon(Icons.Outlined.Folder,null,tint=MaterialTheme.colorScheme.onSurfaceVariant)
                             Column(Modifier.weight(1f)){
@@ -120,7 +121,7 @@ internal fun newReferenceItem(list:String,listId:String,title:String,english:Str
             LazyColumn(Modifier.weight(1f).fillMaxWidth(),contentPadding=PaddingValues(start=18.dp,end=18.dp,bottom=28.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
                 if(visible.isEmpty())item{Text(tr("No items to show","表示する項目がありません"),modifier=Modifier.padding(12.dp),color=MaterialTheme.colorScheme.onSurfaceVariant)}
                 items(visible,key={it.id}){entry->
-                    Surface(shape=RoundedCornerShape(16.dp),color=MaterialTheme.colorScheme.surfaceContainerLow,modifier=Modifier.fillMaxWidth()){
+                    Surface(shape=CircleShape,color=MaterialTheme.colorScheme.surfaceContainerLow,modifier=Modifier.fillMaxWidth()){
                         Row(Modifier.padding(horizontal=4.dp,vertical=8.dp),verticalAlignment=Alignment.CenterVertically){
                             val done=entry.isDone(entry.date)
                             Checkbox(checked=done,onCheckedChange={checked->save(entry.copy(completed=if(checked)entry.completed+entry.date else entry.completed-entry.date))})

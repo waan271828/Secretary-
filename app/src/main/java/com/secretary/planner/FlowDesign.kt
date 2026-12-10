@@ -5,6 +5,7 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.Spring
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.outlined.*
@@ -133,8 +134,8 @@ internal fun flowSelected(tab:Int)=if(tab in setOf(0,1,4,5))tab else 8
     }
 }
 @Composable private fun FlowLink(icon:ImageVector,title:String,subtitle:String,onClick:()->Unit,count:String?=null){
-    Surface(onClick=onClick,modifier=Modifier.fillMaxWidth(),color=MaterialTheme.colorScheme.surfaceContainerLow,shape=RoundedCornerShape(20.dp)){
-        Row(Modifier.padding(horizontal=14.dp,vertical=10.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)){
+    Surface(onClick=onClick,modifier=Modifier.fillMaxWidth(),color=MaterialTheme.colorScheme.surfaceContainerLow,shape=CircleShape){
+        Row(Modifier.padding(horizontal=18.dp,vertical=10.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)){
             Icon(icon,null,Modifier.size(22.dp),tint=MaterialTheme.colorScheme.onSurfaceVariant)
             Column(Modifier.weight(1f)){
                 Text(title,style=MaterialTheme.typography.titleMedium)

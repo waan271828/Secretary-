@@ -316,10 +316,18 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
         }
     },bottomBar={
         Surface(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal=12.dp,vertical=8.dp),shape=CircleShape,color=secretaryColorScheme.surfaceContainerLow){
-        NavigationBar(containerColor=Color.Transparent,tonalElevation=0.dp,windowInsets=WindowInsets(0,0,0,0),modifier=Modifier.clip(CircleShape)){
+        Row(Modifier.fillMaxWidth().padding(4.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceEvenly){
             destinations.forEach{d->
-                NavigationBarItem(selected=flowSelected(tab)==d.tab,onClick={tab=d.tab;if(d.tab==0){day=LocalDate.now();month=YearMonth.from(day)};if(d.tab==1)month=YearMonth.from(day)},
-                    icon={Icon(d.icon,null,Modifier.size(22.dp))},label={Text(d.title,maxLines=1,style=MaterialTheme.typography.labelSmall)},alwaysShowLabel=true,colors=NavigationBarItemDefaults.colors(indicatorColor=lavender,selectedIconColor=secretaryColorScheme.onPrimary))
+                val selected=flowSelected(tab)==d.tab
+                val foreground=if(selected)secretaryColorScheme.onPrimary else muted
+                Box(Modifier.weight(1f),contentAlignment=Alignment.Center){
+                    Column(Modifier.size(58.dp).clip(CircleShape).background(if(selected)lavender else Color.Transparent).clickable{tab=d.tab;if(d.tab==0){day=LocalDate.now();month=YearMonth.from(day)};if(d.tab==1)month=YearMonth.from(day)}.semantics{this.selected=selected;role=Role.Tab},
+                        horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center){
+                        Icon(d.icon,null,Modifier.size(22.dp),tint=foreground)
+                        Spacer(Modifier.height(3.dp))
+                        Text(d.title,maxLines=1,style=MaterialTheme.typography.labelSmall,color=foreground)
+                    }
+                }
             }
         }
         }
@@ -350,7 +358,7 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
                             if(timer.running||timer.remaining!=timer.duration||chosen==null||timer.phase!=Phase.FOCUS)timer.startPause()
                             else timer.startForTask(chosen.id)
                         })
-                        FilledTonalButton(onClick={taskPicker=true},enabled=!timer.running&&timer.remaining==timer.duration,modifier=Modifier.fillMaxWidth()){
+                        FilledTonalButton(onClick={taskPicker=true},modifier=Modifier.fillMaxWidth()){
                             Icon(Icons.Outlined.TaskAlt,null,Modifier.size(18.dp));Spacer(Modifier.width(8.dp))
                             Text(chosen?.displayTitle()?:tr("Choose task","タスクを選択"),Modifier.weight(1f),maxLines=1)
                             Icon(Icons.Outlined.ExpandMore,null,Modifier.size(18.dp))
@@ -435,7 +443,7 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
     move?.let { t -> val occurrence = if(t.occurs(day)) day else t.date; MoveDialog(occurrence, { move = null }, { target -> commit(state.copy(tasks = state.tasks.filterNot { it.id == t.id } + reschedule(t,occurrence,target)),track=true); move = null }) }
     remove?.let { t -> AlertDialog(onDismissRequest = { remove = null }, title = { Text(if(t.isActionable())tr("Delete task?","タスクを削除しますか？")else tr("Delete list item?","項目を削除しますか？")) }, text = { Text(if(t.repeat == Repeat.NONE) t.displayTitle() else t.displayTitle()+"\n"+tr("The entire series and its history will be deleted.","シリーズと履歴がすべて削除されます。")) }, confirmButton = { TextButton(onClick = { commit(state.copy(tasks = state.tasks.filterNot { it.id == t.id },deletedSheetIds=if(t.id.startsWith("sheet:"))state.deletedSheetIds+t.id else state.deletedSheetIds),track=true); remove = null }) { Text(tr("Delete","削除")) } }, dismissButton = { TextButton(onClick = { remove = null }) { Text(tr("Cancel","キャンセル")) } }) }
     LaunchedEffect(timer,foreground) { while(foreground) { timer.tick(); kotlinx.coroutines.delay(500L) } }
-    if(settings) SecretaryPanel(onDismissRequest = { settings = false }, title = { Text(tr("Settings","設定")+" · 0.18.3") }, text = { Column(Modifier.fillMaxWidth(),verticalArrangement = Arrangement.spacedBy(8.dp)) { PreferenceControls(prefs); HorizontalDivider(); OutlinedButton(onClick={settings=false;androidOpen=true},modifier=Modifier.fillMaxWidth()){Text(tr("Reminders & widgets","通知・ウィジェット"))}; HorizontalDivider(); OutlinedButton(onClick={settings=false;connectionOpen=true},modifier=Modifier.fillMaxWidth()){Icon(Icons.Default.Sync,null);Spacer(Modifier.width(8.dp));Text(tr("Google Sheets connection","Google Sheets接続"))}; Text(sheets.status(),style=MaterialTheme.typography.bodySmall,color=muted); if(syncConflicts.isNotEmpty())OutlinedButton(onClick={settings=false;conflictsOpen=true},modifier=Modifier.fillMaxWidth()){Text(tr("Review conflicts","競合を確認")+" (${syncConflicts.size})")}; HorizontalDivider(); Text(tr("Local storage. Export a backup before uninstalling.","端末内に保存されます。アンインストール前にバックアップを作成してください。")); OutlinedButton(onClick = { settings = false; export.launch("secretary-backup.json") }, enabled = !readBlocked, modifier = Modifier.fillMaxWidth()) { Text(tr("Export JSON","JSONをエクスポート")) }; OutlinedButton(onClick = { settings = false; importLauncher.launch(arrayOf("application/json","text/plain","application/octet-stream")) }, modifier = Modifier.fillMaxWidth()) { Text(tr("Import JSON","JSONをインポート")) }; OutlinedButton(onClick={settings=false;sheetLauncher.launch(arrayOf("text/csv","text/plain","application/vnd.ms-excel","application/octet-stream","*/*"))},enabled=!readBlocked,modifier=Modifier.fillMaxWidth()){Text(tr("Import / refresh Sheets CSV","Sheets CSVの更新・追加"))}; Text(tr("Refreshes unchanged tasks from Sheets. Local edits and deletions are protected. The source sheet is not changed.","未編集のタスクを更新します。ローカルの変更・削除は保持され、元のシートは変更されません。"),color=muted) } }, confirmButton = { TextButton(onClick = { settings = false }) { Text(tr("Close","閉じる")) } })
+    if(settings) SecretaryPanel(onDismissRequest = { settings = false }, title = { Text(tr("Settings","設定")+" · 0.18.4") }, text = { Column(Modifier.fillMaxWidth(),verticalArrangement = Arrangement.spacedBy(8.dp)) { PreferenceControls(prefs); HorizontalDivider(); OutlinedButton(onClick={settings=false;androidOpen=true},modifier=Modifier.fillMaxWidth()){Text(tr("Reminders & widgets","通知・ウィジェット"))}; HorizontalDivider(); OutlinedButton(onClick={settings=false;connectionOpen=true},modifier=Modifier.fillMaxWidth()){Icon(Icons.Default.Sync,null);Spacer(Modifier.width(8.dp));Text(tr("Google Sheets connection","Google Sheets接続"))}; Text(sheets.status(),style=MaterialTheme.typography.bodySmall,color=muted); if(syncConflicts.isNotEmpty())OutlinedButton(onClick={settings=false;conflictsOpen=true},modifier=Modifier.fillMaxWidth()){Text(tr("Review conflicts","競合を確認")+" (${syncConflicts.size})")}; HorizontalDivider(); Text(tr("Local storage. Export a backup before uninstalling.","端末内に保存されます。アンインストール前にバックアップを作成してください。")); OutlinedButton(onClick = { settings = false; export.launch("secretary-backup.json") }, enabled = !readBlocked, modifier = Modifier.fillMaxWidth()) { Text(tr("Export JSON","JSONをエクスポート")) }; OutlinedButton(onClick = { settings = false; importLauncher.launch(arrayOf("application/json","text/plain","application/octet-stream")) }, modifier = Modifier.fillMaxWidth()) { Text(tr("Import JSON","JSONをインポート")) }; OutlinedButton(onClick={settings=false;sheetLauncher.launch(arrayOf("text/csv","text/plain","application/vnd.ms-excel","application/octet-stream","*/*"))},enabled=!readBlocked,modifier=Modifier.fillMaxWidth()){Text(tr("Import / refresh Sheets CSV","Sheets CSVの更新・追加"))}; Text(tr("Refreshes unchanged tasks from Sheets. Local edits and deletions are protected. The source sheet is not changed.","未編集のタスクを更新します。ローカルの変更・削除は保持され、元のシートは変更されません。"),color=muted) } }, confirmButton = { TextButton(onClick = { settings = false }) { Text(tr("Close","閉じる")) } })
     if(connectionOpen) SheetsConnectionDialog(sheets,{connectionOpen=false;BackgroundSync.schedule(context)},{connectionOpen=false;BackgroundSync.schedule(context);refreshSheets()})
     if(conflictsOpen) AlertDialog(onDismissRequest={conflictsOpen=false},title={Text(tr("Sync conflicts","同期の競合"))},text={
         Column(Modifier.heightIn(max=480.dp).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(12.dp)){
@@ -486,8 +494,8 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
         else checkScale.snapTo(1f)
     }
     val accent=t.area.tint()
-    Surface(color=cardColor,shape=RoundedCornerShape(if(compactTasks)22.dp else 28.dp),modifier=modifier.fillMaxWidth(),tonalElevation=0.dp) {
-        Row(Modifier.padding(horizontal=if(compactTasks)6.dp else 12.dp,vertical=if(compactTasks)0.dp else 10.dp),verticalAlignment=Alignment.CenterVertically) {
+    Surface(color=cardColor,shape=CircleShape,modifier=modifier.fillMaxWidth(),tonalElevation=0.dp) {
+        Row(Modifier.padding(horizontal=if(compactTasks)6.dp else 12.dp,vertical=if(compactTasks)2.dp else 10.dp),verticalAlignment=Alignment.CenterVertically) {
 
             Box(Modifier.graphicsLayer{scaleX=checkScale.value;scaleY=checkScale.value}){
                 IconToggleButton(checked=done,onCheckedChange={toggle()}){Icon(if(done)Icons.Outlined.CheckCircle else Icons.Outlined.RadioButtonUnchecked,tr("Complete task","タスクを完了")+": "+t.displayTitle(),tint=if(done)colorScheme.primary else colorScheme.onSurfaceVariant)}
@@ -498,7 +506,10 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
                 if(!compactTasks && t.repeat!=Repeat.NONE)Text(t.repeat.label() + if(t.interval>1)" · "+tr("Interval","間隔")+" ${t.interval}" else "",color=colorScheme.onSurfaceVariant,style=MaterialTheme.typography.labelSmall)
                 if(t.source["Дедлайн"].orEmpty().isNotBlank())Text(tr("Deadline","期限")+": "+t.source["Дедлайн"].orEmpty(),color=colorScheme.onSurfaceVariant,style=MaterialTheme.typography.labelSmall)
             }
-            if(compactTasks && (t.minutes>0 || t.time!=null)) Column(horizontalAlignment=Alignment.End){ if(t.time!=null)Text(t.time.toString(),style=MaterialTheme.typography.bodySmall,color=colorScheme.onSurfaceVariant);if(t.minutes>0)Text(minutesLabel(t.minutes),style=MaterialTheme.typography.bodySmall,color=colorScheme.onSurfaceVariant) }
+            if(compactTasks && (t.minutes>0 || t.time!=null)) Column(Modifier.padding(start=6.dp),horizontalAlignment=Alignment.End,verticalArrangement=Arrangement.spacedBy(2.dp)){
+                if(t.time!=null)Text(t.time.toString(),style=MaterialTheme.typography.labelMedium,fontWeight=FontWeight.Medium,color=colorScheme.onSurface)
+                if(t.minutes>0)Surface(shape=CircleShape,color=colorScheme.primary.copy(alpha=.09f)){Text(minutesLabel(t.minutes),Modifier.padding(horizontal=7.dp,vertical=2.dp),style=MaterialTheme.typography.labelSmall,color=colorScheme.onSurfaceVariant)}
+            }
             var expanded by remember{mutableStateOf(false)}
             Box {
                 IconButton(onClick={expanded=true}){Icon(Icons.Outlined.MoreHoriz,contentDescription=tr("Task options","タスクのオプション"),modifier=Modifier.size(20.dp))}

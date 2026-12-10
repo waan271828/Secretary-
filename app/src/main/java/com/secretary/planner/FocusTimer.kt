@@ -68,7 +68,7 @@ internal class FocusTimer(private val context:Context) {
  fun skip(){end=0;phase=if(phase==Phase.FOCUS)Phase.SHORT else Phase.FOCUS;remaining=duration;save()}
  fun reset(){end=0;remaining=duration;save()}
  fun select(value:Phase){if(!running){phase=value;remaining=duration;save()}}
- fun attach(id:String){if(!running && remaining==duration){taskId=id;save()}}
+ fun attach(id:String){taskId=id;save()}
  fun configure(f:Int,b:Int,l:Int,c:Int){if(!running && remaining==duration){focus=f.coerceIn(1,180);short=b.coerceIn(1,60);long=l.coerceIn(1,120);cycle=c.coerceIn(1,12);remaining=duration;save()}}
  fun minutes(day:LocalDate):Int { val observed=revision;return p.getInt("minutes:"+day,0) }
  fun taskMinutes(day:LocalDate,id:String):Int { val observed=revision;return p.getInt("taskMinutes:"+day+":"+id,0) }
@@ -99,7 +99,7 @@ private fun Phase.display()=when(this){Phase.FOCUS->tr("Focus","集中");Phase.S
   }
   SecretaryTimerRing(timer,tasks.find{it.id==timer.taskId}?.displayTitle(),{timer.startPause()})
   Box(Modifier.fillMaxWidth()){
-   FilledTonalButton(onClick={taskMenu=true},enabled=!timer.running&&timer.remaining==timer.duration,modifier=Modifier.fillMaxWidth()){Text(tasks.find{it.id==timer.taskId}?.displayTitle() ?: tr("Choose task (optional)","タスクを選択（任意）"),maxLines=1)}
+   FilledTonalButton(onClick={taskMenu=true},modifier=Modifier.fillMaxWidth()){Text(tasks.find{it.id==timer.taskId}?.displayTitle() ?: tr("Choose task (optional)","タスクを選択（任意）"),maxLines=1)}
    if(taskMenu)FocusTaskPicker(tasks.filter{!it.isDone(LocalDate.now())},timer.taskId,{taskMenu=false},{id->timer.attach(id);taskMenu=false})
   }
   FilledTonalButton(onClick={settings=true},enabled=!timer.running&&timer.remaining==timer.duration,modifier=Modifier.fillMaxWidth()){Text(tr("Timer settings","タイマー設定"))}
@@ -128,8 +128,9 @@ private fun Phase.display()=when(this){Phase.FOCUS->tr("Focus","集中");Phase.S
  "graphite"->listOf(colors.onSurfaceVariant,colors.onSurface)
  else->listOf(Color(0xFF004DEB),Color(0xFF00DFFF))
  }
- Box(Modifier.fillMaxWidth(),contentAlignment=Alignment.Center){
-  Box(Modifier.widthIn(max=248.dp).aspectRatio(1f),contentAlignment=Alignment.Center){
+ Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.Center){
+  IconButton(onClick={timer.reset()}){Icon(Icons.Outlined.Replay,tr("Reset","リセット"),Modifier.size(28.dp))}
+  Box(Modifier.weight(1f,fill=false).widthIn(max=248.dp).aspectRatio(1f),contentAlignment=Alignment.Center){
    Canvas(Modifier.fillMaxSize()){
     val stroke=14.dp.toPx()
     val d=size.minDimension-stroke
@@ -137,19 +138,16 @@ private fun Phase.display()=when(this){Phase.FOCUS->tr("Focus","集中");Phase.S
     drawArc(colors.surfaceVariant,-90f,360f,false,origin,Size(d,d),style=Stroke(stroke,cap=StrokeCap.Round))
     if(ring>0f)drawArc(Brush.linearGradient(gradient,start=Offset(0f,size.height),end=Offset(size.width,0f)),-90f,ring*360f,false,origin,Size(d,d),style=Stroke(stroke,cap=StrokeCap.Round))
    }
-   Column(Modifier.padding(28.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(4.dp)){
+   Column(Modifier.padding(20.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(4.dp)){
     Text(timer.phase.display(),maxLines=2,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis,style=MaterialTheme.typography.titleMedium,textAlign=androidx.compose.ui.text.style.TextAlign.Center)
-    Text(String.format(Locale.ROOT,"%02d:%02d",timer.remaining/60,timer.remaining%60),style=MaterialTheme.typography.displayLarge.copy(fontSize=48.sp,letterSpacing=(-1).sp),fontWeight=FontWeight.Medium)
-    Row(verticalAlignment=Alignment.CenterVertically){
-     IconButton(onClick={timer.reset()}){Icon(Icons.Outlined.Replay,tr("Reset","リセット"))}
+    Text(String.format(Locale.ROOT,"%02d:%02d",timer.remaining/60,timer.remaining%60),style=MaterialTheme.typography.displayLarge.copy(fontSize=44.sp,letterSpacing=(-1).sp),fontWeight=FontWeight.Medium)
      FilledIconButton(onClick=onPlay,modifier=Modifier.size(56.dp),shape=CircleShape,colors=IconButtonDefaults.filledIconButtonColors(containerColor=colors.onBackground,contentColor=colors.background)){
       Icon(if(timer.running)Icons.Default.Pause else Icons.Default.PlayArrow,if(timer.running)tr("Pause","一時停止")else tr("Start / resume","開始・再開"))
      }
-     IconButton(onClick={timer.skip()}){Icon(Icons.Outlined.SkipNext,tr("Skip phase","フェーズをスキップ"))}
-    }
     if(timer.count>0)Text(tr("Sessions","セッション")+": "+timer.count,style=MaterialTheme.typography.bodySmall,color=colors.onSurfaceVariant)
    }
   }
+  IconButton(onClick={timer.skip()}){Icon(Icons.Outlined.SkipNext,tr("Skip phase","フェーズをスキップ"),Modifier.size(28.dp))}
  }
 }
 
@@ -159,9 +157,9 @@ private fun Phase.display()=when(this){Phase.FOCUS->tr("Focus","集中");Phase.S
   Column(Modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(8.dp)){
    OutlinedTextField(query,{query=it},modifier=Modifier.fillMaxWidth(),singleLine=true,shape=RoundedCornerShape(24.dp),placeholder={Text(tr("Search tasks","タスクを検索"))},leadingIcon={Icon(Icons.Outlined.Search,null)})
    LazyColumn(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(6.dp)){
-    item{Surface(onClick={choose("")},shape=RoundedCornerShape(20.dp),color=MaterialTheme.colorScheme.surfaceContainerLow){Row(Modifier.fillMaxWidth().padding(14.dp),verticalAlignment=Alignment.CenterVertically){Text(tr("No task / automatic","タスクなし・自動"),Modifier.weight(1f));if(selected.isEmpty())Icon(Icons.Outlined.Check,null)}}}
+    item{Surface(onClick={choose("")},shape=CircleShape,color=MaterialTheme.colorScheme.surfaceContainerLow){Row(Modifier.fillMaxWidth().padding(14.dp),verticalAlignment=Alignment.CenterVertically){Text(tr("No task / automatic","タスクなし・自動"),Modifier.weight(1f));if(selected.isEmpty())Icon(Icons.Outlined.Check,null)}}}
     items(tasks.filter{it.displayTitle().contains(query,true)||it.title.contains(query,true)},key={it.id}){task->
-     Surface(onClick={choose(task.id)},shape=RoundedCornerShape(20.dp),color=MaterialTheme.colorScheme.surfaceContainerLow){Row(Modifier.fillMaxWidth().padding(14.dp),verticalAlignment=Alignment.CenterVertically){Text(task.displayTitle(),Modifier.weight(1f));if(task.id==selected)Icon(Icons.Outlined.Check,null)}}
+     Surface(onClick={choose(task.id)},shape=CircleShape,color=MaterialTheme.colorScheme.surfaceContainerLow){Row(Modifier.fillMaxWidth().padding(14.dp),verticalAlignment=Alignment.CenterVertically){Text(task.displayTitle(),Modifier.weight(1f));if(task.id==selected)Icon(Icons.Outlined.Check,null)}}
     }
    }
   }
