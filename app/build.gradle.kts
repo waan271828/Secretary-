@@ -7,6 +7,18 @@ android {
     namespace = "com.secretary.planner"
     compileSdk = 35
     defaultConfig { applicationId = "com.secretary.planner"; minSdk = 26; targetSdk = 35; versionCode = 4; versionName = "0.4.0" }
+    // CI uses one persistent signing certificate so installed APKs can be updated.
+    val persistentKey = System.getenv("SECRETARY_KEYSTORE_PATH")
+    if (!persistentKey.isNullOrBlank()) {
+        val password = requireNotNull(System.getenv("SECRETARY_KEYSTORE_PASSWORD"))
+        signingConfigs.getByName("debug") {
+            storeFile = file(persistentKey)
+            storeType = "PKCS12"
+            storePassword = password
+            keyAlias = "secretary"
+            keyPassword = password
+        }
+    }
     buildFeatures { compose = true }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
     kotlinOptions { jvmTarget = "17" }

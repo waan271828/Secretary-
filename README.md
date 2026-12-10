@@ -13,8 +13,11 @@ A native Android personal planner built with Kotlin and Jetpack Compose. Android
 ## Build and install
 JDK 17, Android SDK 35, Gradle 8.9: `gradle :app:assembleDebug`.
 Download the Secretary-debug-apk artifact from GitHub Actions and extract app-debug.apk.
-Export a backup before upgrading: CI debug signing keys may differ between builds.
+CI builds use a persistent signing key. Export a backup and uninstall the old debug-signed version once when migrating to the permanent certificate. Subsequent updates signed with that certificate preserve app data.
 
 ## Limitations
 CSV refresh is one-way; conflicting local versions are kept. Deletions recorded before v0.4 cannot be reconstructed. Live Sheets sync and ChatGPT sign-in are not implemented.
 The focus timer stores its deadline locally and reconciles on reopening; background alerts and Android Live Updates are future work. Timer preferences and history are local, separate from planner JSON backups.
+
+## CI signing
+Configure repository Actions secrets `SECRETARY_KEYSTORE_BASE64` (Base64-encoded PKCS#12 keystore, alias `secretary`) and `SECRETARY_KEYSTORE_PASSWORD` (the store and key password). Never commit either value. Keep an offline backup of the keystore and password. Run the Build Secretary APK workflow after adding the secrets. The workflow fails rather than distributing an APK with a temporary key when secrets are missing.
