@@ -16,10 +16,13 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import androidx.lifecycle.Lifecycle
+import org.json.JSONArray
+import org.json.JSONObject
 
 @Composable internal fun ChatGptConnectionPanel(state:State,applyProposal:(AiProposal,Set<Int>)->Boolean){
     val context=LocalContext.current
     val vault=remember{ChatVault(context)}
+    val modelPrefs=remember{context.applicationContext.getSharedPreferences("secretary-chat-models",android.content.Context.MODE_PRIVATE)}
     val scope=rememberCoroutineScope()
     val activity=context as? MainActivity
     var profiles by remember{mutableStateOf(ChatProfiles(emptyList(),null))}
@@ -34,7 +37,31 @@ import androidx.lifecycle.Lifecycle
     var accountMenu by remember{mutableStateOf(false)}
     var asking by remember{mutableStateOf(false)}
     var connectionExpanded by remember{mutableStateOf(false)}
-    fun clearModels(){models=emptyList();selected=null}
+    var initializedFor by remember{mutableStateOf<String?>(null)}
+    fun catalogKey(account:ChatAccount)="catalog:"+account.clientId+":"+account.subject
+    fun clearModels(){models=emptyList();selected=null;initializedFor=null}
+    fun selectModel(slug:String){
+        selected=slug
+        profiles.active?.let{modelPrefs.edit().putString(catalogKey(it)+":selected",slug).apply()}
+    }
+    fun restoreCatalog(account:ChatAccount):Long{
+        val key=catalogKey(account)
+        models=runCatching{
+            val array=JSONArray(modelPrefs.getString(key,"[]")?: "[]")
+            (0 until array.length()).map{index->val item=array.getJSONObject(index);ChatModel(item.getString("slug"),item.getString("name"))}
+        }.getOrDefault(emptyList())
+        selected=modelPrefs.getString(key+":selected",null)?.takeIf{slug->models.any{it.slug==slug}}?:models.firstOrNull()?.slug
+        return modelPrefs.getLong(key+":timestamp",0)
+    }
+    fun cacheCatalog(account:ChatAccount,items:List<ChatModel>){
+        val key=catalogKey(account)
+        val preferred=selected?:modelPrefs.getString(key+":selected",null)
+        models=items
+        selected=preferred?.takeIf{slug->items.any{it.slug==slug}}?:items.firstOrNull()?.slug
+        val array=JSONArray()
+        items.forEach{array.put(JSONObject().put("slug",it.slug).put("name",it.name))}
+        modelPrefs.edit().putString(key,array.toString()).putString(key+":selected",selected).putLong(key+":timestamp",System.currentTimeMillis()).apply()
+    }
     fun report(e:Exception){
         error=true
         message=when(e){
@@ -78,7 +105,7 @@ import androidx.lifecycle.Lifecycle
                 val account=withContext(Dispatchers.IO){ChatProtocol.exchange(pending,callback)}
                 profiles=withContext(Dispatchers.IO){vault.update(account)}
                 clearModels()
-                message=if(account.planAllowed)tr("Signed in. ChatGPT plan access granted. Load models to test inference.","ログイン済み。ChatGPTプランの利用が許可されました。モデルを取得してテストしてください。")else tr("Signed in, but ChatGPT plan access was not granted.","ログイン済みですが、ChatGPTプランの利用が許可されていません。")
+                message=if(account.planAllowed)tr("Signed in. ChatGPT plan access granted. Loading models automatically.","ログイン済み。モデルを自動取得します。")else tr("Signed in, but ChatGPT plan access was not granted.","ログイン済みですが、ChatGPTプランの利用が許可されていません。")
             }finally{pending.close();attempt=null}
         }
     }
@@ -91,18 +118,30 @@ import androidx.lifecycle.Lifecycle
         if(!refreshed.planAllowed)throw ChatAuthError("ChatGPT plan permission is no longer available.")
         return refreshed
     }
+    suspend fun refreshCatalog(){
+        val account=freshAccount()
+        val fetched=withContext(Dispatchers.IO){ChatProtocol.models(account)}
+        if(fetched.isNotEmpty())cacheCatalog(account,fetched)
+        message=if(fetched.isEmpty())tr("No selectable models were returned.","選択可能なモデルがありません。")else tr("Model catalog loaded.","モデル一覧を取得しました。")
+    }
+    LaunchedEffect(active?.clientId,active?.subject,active?.planAllowed,loaded,busy,asking){
+        val account=active?:return@LaunchedEffect
+        if(!loaded||!account.planAllowed||busy||asking)return@LaunchedEffect
+        val key=catalogKey(account)
+        if(initializedFor==key)return@LaunchedEffect
+        initializedFor=key
+        val timestamp=restoreCatalog(account)
+        if(models.isEmpty()||System.currentTimeMillis()-timestamp>24*60*60*1000L)launchWork{refreshCatalog()}
+    }
     // A browser switch stops the Activity but does not dispose this composition. If the
     // user leaves the AI page, close the listener rather than leaving an OAuth port open.
     val latestAttempt by rememberUpdatedState(attempt)
     DisposableEffect(Unit){onDispose{latestAttempt?.close()}}
     if(active?.planAllowed==true){
         key(active.clientId){
-            AiWorkspace(active.subject,state,models,selected,{selected=it},busy,asking,{asking=it},
+            AiWorkspace(active.subject,state,models,selected,{selectModel(it)},busy,asking,{asking=it},
                 loadModels={launchWork{
-                    val account=freshAccount()
-                    models=withContext(Dispatchers.IO){ChatProtocol.models(account)}
-                    selected=models.firstOrNull()?.slug
-                    message=if(models.isEmpty())tr("No selectable models were returned.","選択可能なモデルがありません。")else tr("Model catalog loaded.","モデル一覧を取得しました。")
+                    refreshCatalog()
                 }},
                 infer={model,input,instructions->
                     val account=freshAccount()
@@ -144,18 +183,15 @@ import androidx.lifecycle.Lifecycle
             if(active!=null)OutlinedButton(onClick={signIn(null)},enabled=loaded&&!busy&&!asking,modifier=Modifier.fillMaxWidth()){Text(tr("Add account","アカウントを追加"))}
             if(active?.planAllowed==true){
                 OutlinedButton(onClick={launchWork{
-                    val account=freshAccount()
-                    models=withContext(Dispatchers.IO){ChatProtocol.models(account)}
-                    selected=models.firstOrNull()?.slug
-                    message=if(models.isEmpty())tr("No selectable models were returned.","選択可能なモデルがありません。")else tr("Model catalog loaded.","モデル一覧を取得しました。")
-                }},enabled=!busy&&!asking,modifier=Modifier.fillMaxWidth()){Text(tr("Load available models","利用可能なモデルを取得"))}
+                    refreshCatalog()
+                }},enabled=!busy&&!asking,modifier=Modifier.fillMaxWidth()){Text(tr("Refresh available models","利用可能なモデルを更新"))}
                 if(models.isNotEmpty()){
                     Box{
                         OutlinedButton(onClick={menu=true},enabled=!busy&&!asking,modifier=Modifier.fillMaxWidth()){
                             Text(models.find{it.slug==selected}?.name.orEmpty(),Modifier.weight(1f));Icon(Icons.Default.ArrowDropDown,null)
                         }
                         DropdownMenu(menu,{menu=false}){
-                            models.forEach{model->DropdownMenuItem(text={Text(model.name)},onClick={selected=model.slug;menu=false})}
+                            models.forEach{model->DropdownMenuItem(text={Text(model.name)},onClick={selectModel(model.slug);menu=false})}
                         }
                     }
                     Button(onClick={launchWork{
@@ -170,6 +206,8 @@ import androidx.lifecycle.Lifecycle
                 val account=profiles.active?:return@launchWork
                 val revoked=withContext(Dispatchers.IO){ChatProtocol.revoke(account)}
                 profiles=withContext(Dispatchers.IO){vault.update(account.copy(idToken="",accessToken="",refreshToken="",scopes="",expiresAt=0))}
+                val key=catalogKey(account)
+                modelPrefs.edit().remove(key).remove(key+":selected").remove(key+":timestamp").apply()
                 clearModels()
                 error=!revoked
                 message=if(revoked)tr("Signed out.","ログアウトしました。")else tr("Signed out locally. Remote revocation was not confirmed; disconnect Secretary in ChatGPT settings.","端末からログアウトしました。リモートの取り消しを確認できません。ChatGPTの設定から接続を解除してください。")
