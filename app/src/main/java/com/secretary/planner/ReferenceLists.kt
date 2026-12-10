@@ -45,39 +45,62 @@ internal fun newReferenceItem(list:String,listId:String,title:String,english:Str
     require(list !in setOf("タスク","宿題")&&title.isNotBlank())
     return Task(title=title.trim(),english=english.trim(),date=LocalDate.of(1970,1,1),minutes=0,unscheduled=true,source=mapOf("Список" to list,"ID списка (источник)" to listId))
 }
-@Composable internal fun ReferenceLists(entries:List<Task>,pending:Set<String>,modifier:Modifier=Modifier,onExit:()->Unit,save:(Task)->Unit,remove:(Task)->Unit){
+@Composable internal fun ReferenceLists(entries:List<Task>,catalog:Map<String,CollectionRecord>,pending:Set<String>,pendingLists:Set<String>,conflicts:List<CollectionConflict>,catalogSupported:Boolean?,modifier:Modifier=Modifier,onExit:()->Unit,save:(Task)->Unit,remove:(Task)->Unit,changeCollection:(CollectionRecord)->Unit,resolveCollection:(CollectionConflict,Boolean)->Unit){
     var selected by remember{mutableStateOf<String?>(null)}
     var query by remember{mutableStateOf("")}
     var showDone by remember{mutableStateOf(false)}
     var editorOpen by remember{mutableStateOf(false)}
     var editing by remember{mutableStateOf<Task?>(null)}
-    // Keep an opened list available even if its final item is removed.
-    val known=remember{mutableStateMapOf<String,String>()}
-    val groups=remember(entries){entries.groupBy{it.listName()}}
-    LaunchedEffect(groups){
-        groups.forEach{(name,rows)->known[name]=rows.firstNotNullOfOrNull{it.source["ID списка (источник)"]?.takeIf(String::isNotBlank)}?:known[name].orEmpty()}
-    }
+    var collectionEditor by remember{mutableStateOf(false)}
+    var editingCollection by remember{mutableStateOf<CollectionRecord?>(null)}
+    var deleteCollection by remember{mutableStateOf<CollectionRecord?>(null)}
+    var archived by remember{mutableStateOf(false)}
+    var conflictOpen by remember{mutableStateOf(false)}
+    val groups=remember(entries){entries.groupBy{it.collectionKey()}}
+    val current=selected?.let{catalog[it]}
+    LaunchedEffect(selected,catalog){if(selected!=null&&(current==null||current.deleted)){selected=null;query=""}}
     fun back(){if(selected!=null){selected=null;query="";showDone=false}else onExit()}
     BackHandler{back()}
     Column(modifier.fillMaxSize()){
         Row(Modifier.fillMaxWidth().padding(horizontal=12.dp,vertical=8.dp),verticalAlignment=Alignment.CenterVertically){
             IconButton(onClick={back()}){Icon(Icons.Default.ArrowBack,tr("Back","戻る"))}
             Column(Modifier.weight(1f)){
-                Text(selected?.let(::referenceLabel)?:tr("Lists","リスト"),style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold)
+                Text(current?.displayName()?:tr("Lists","リスト"),style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold)
                 if(selected==null)Text(tr("Saved collections · separate from your plan","保存したリスト・予定とは別"),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            if(selected!=null)IconButton(onClick={editing=null;editorOpen=true}){Icon(Icons.Default.Add,tr("Add item","項目を追加"))}
+            if(selected!=null){
+                IconButton(onClick={editing=null;editorOpen=true}){Icon(Icons.Default.Add,tr("Add item","項目を追加"))}
+            }else IconButton(onClick={editingCollection=null;collectionEditor=true}){Icon(Icons.Default.Add,tr("New list","新しいリスト"))}
         }
         if(selected==null){
-            val names=(groups.keys+known.keys).distinct().sortedWith(compareBy<String>{if(it=="買い物")0 else 1}.thenBy{referenceLabel(it).lowercase()})
+            val records=catalog.values.filter{it.deleted==archived}.sortedWith(compareBy<CollectionRecord>{if(it.sourceName=="買い物")0 else 1}.thenBy{it.displayName().lowercase()})
+            if(catalogSupported==false&&pendingLists.isNotEmpty())Text(tr("List changes saved locally. Update Apps Script to sync them.","リストの変更は端末に保存されています。同期にはApps Scriptの更新が必要です。"),Modifier.padding(horizontal=18.dp),style=MaterialTheme.typography.bodySmall)
+            if(conflicts.isNotEmpty())TextButton(onClick={conflictOpen=true},modifier=Modifier.padding(horizontal=18.dp)){Text(tr("Review list conflicts","リストの競合を確認")+" (${conflicts.size})")}
+            Row(Modifier.fillMaxWidth().padding(horizontal=18.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                FilterChip(!archived,{archived=false},label={Text(tr("Lists","リスト"))})
+                FilterChip(archived,{archived=true},label={Text(tr("Deleted","削除済み"))})
+            }
             LazyColumn(Modifier.weight(1f).fillMaxWidth(),contentPadding=PaddingValues(horizontal=18.dp,vertical=8.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
-                if(names.isEmpty())item{Text(tr("Your imported reference lists will appear here.","インポートしたリストがここに表示されます。"),modifier=Modifier.padding(12.dp))}
-                items(names,key={it}){name->
-                    Surface(shape=RoundedCornerShape(18.dp),color=MaterialTheme.colorScheme.surfaceContainer,modifier=Modifier.fillMaxWidth().clickable{selected=name;query="";showDone=false}){
-                        Row(Modifier.padding(16.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)){
+                if(records.isEmpty())item{Text(if(archived)tr("No deleted lists","削除済みリストはありません")else tr("Tap + to create a list","＋を押してリストを作成"),modifier=Modifier.padding(12.dp))}
+                items(records,key={it.id}){record->
+                    Surface(shape=RoundedCornerShape(18.dp),color=MaterialTheme.colorScheme.surfaceContainer,modifier=Modifier.fillMaxWidth().clickable(enabled=!record.deleted){selected=record.id;query="";showDone=false}){
+                        Row(Modifier.padding(start=16.dp,top=8.dp,bottom=8.dp,end=4.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)){
                             Icon(Icons.Default.FolderOpen,null,tint=MaterialTheme.colorScheme.onSurfaceVariant)
-                            Text(referenceLabel(name),Modifier.weight(1f),style=MaterialTheme.typography.titleMedium)
-                            Icon(Icons.Default.ChevronRight,null,tint=MaterialTheme.colorScheme.onSurfaceVariant)
+                            Column(Modifier.weight(1f)){
+                                Text(record.displayName(),style=MaterialTheme.typography.titleMedium)
+                                if(record.id in pendingLists)Text(tr("Pending sync","同期待ち"),style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            if(record.deleted)TextButton(onClick={changeCollection(record.copy(deleted=false))}){Text(tr("Restore","復元"))}
+                            else {
+                                var menu by remember{mutableStateOf(false)}
+                                Box{
+                                    IconButton(onClick={menu=true}){Icon(Icons.Default.MoreVert,tr("List actions","リストの操作"))}
+                                    DropdownMenu(menu,{menu=false}){
+                                        DropdownMenuItem(text={Text(tr("Rename","名前を変更"))},onClick={menu=false;editingCollection=record;collectionEditor=true})
+                                        DropdownMenuItem(text={Text(tr("Delete list","リストを削除"))},onClick={menu=false;deleteCollection=record})
+                                    }
+                                }
+                            }
                         }
                     }
                 }
@@ -115,19 +138,47 @@ internal fun newReferenceItem(list:String,listId:String,title:String,english:Str
             }
         }
     }
-    if(editorOpen&&selected!=null){
-        val name=selected!!
+    if(editorOpen&&current!=null){
+        val record=current
+        val name=record.sourceName
         var title by remember(editing){mutableStateOf(editing?.title.orEmpty())}
         var english by remember(editing){mutableStateOf(editing?.english.orEmpty())}
         AlertDialog(onDismissRequest={editorOpen=false},title={Text(if(editing==null)tr("Add item","項目を追加")else tr("Edit item","項目を編集"))},text={
             Column(verticalArrangement=Arrangement.spacedBy(12.dp)){
-                Text(referenceLabel(name),style=MaterialTheme.typography.labelLarge)
+                Text(record.displayName(),style=MaterialTheme.typography.labelLarge)
                 OutlinedTextField(title,{title=it},label={Text(tr("Name","名前"))},modifier=Modifier.fillMaxWidth())
                 OutlinedTextField(english,{english=it},label={Text(tr("English translation / notes","英語訳・メモ"))},modifier=Modifier.fillMaxWidth())
             }
         },confirmButton={TextButton(enabled=title.isNotBlank(),onClick={
-            val row=editing?.copy(title=title.trim(),english=english.trim())?:newReferenceItem(name,known[name].orEmpty(),title,english)
+            val row=editing?.copy(title=title.trim(),english=english.trim())?:newReferenceItem(name,record.sourceId(),title,english)
             save(row);editorOpen=false
         }){Text(tr("Save","保存"))}},dismissButton={TextButton(onClick={editorOpen=false}){Text(tr("Cancel","キャンセル"))}})
     }
+
+    if(collectionEditor){
+        val original=editingCollection
+        var name by remember(original){mutableStateOf(original?.displayName().orEmpty())}
+        val valid=CollectionCatalog.validName(name)&&catalog.values.none{it.id!=original?.id&&!it.deleted&&it.displayName().equals(name.trim(),ignoreCase=true)}
+        AlertDialog(onDismissRequest={collectionEditor=false},title={Text(if(original==null)tr("New list","新しいリスト")else tr("Rename list","リストの名前を変更"))},text={
+            OutlinedTextField(name,{name=it.take(100)},label={Text(tr("List name","リスト名"))},singleLine=true,modifier=Modifier.fillMaxWidth(),isError=name.isNotBlank()&&!valid)
+        },confirmButton={TextButton(enabled=valid,onClick={changeCollection(original?.copy(name=name.trim())?:CollectionCatalog.create(name));collectionEditor=false;archived=false}){Text(tr("Save","保存"))}},dismissButton={TextButton(onClick={collectionEditor=false}){Text(tr("Cancel","キャンセル"))}})
+    }
+    deleteCollection?.let{record->
+        AlertDialog(onDismissRequest={deleteCollection=null},title={Text(tr("Delete list?","リストを削除しますか？"))},text={Text(record.displayName()+"\n\n"+tr("The list and its items will be hidden. You can restore them from Deleted lists.","リストと項目は非表示になります。削除済みリストから復元できます。"))},confirmButton={TextButton(onClick={changeCollection(record.copy(deleted=true));deleteCollection=null;if(selected==record.id)selected=null}){Text(tr("Delete","削除"))}},dismissButton={TextButton(onClick={deleteCollection=null}){Text(tr("Cancel","キャンセル"))}})
+    }
+    if(conflictOpen)AlertDialog(onDismissRequest={conflictOpen=false},title={Text(tr("List conflicts","リストの競合"))},text={
+        LazyColumn(Modifier.heightIn(max=420.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+            items(conflicts,key={it.id}){conflict->
+                val local=catalog[conflict.id]
+                fun label(record:CollectionRecord?)=record?.let{it.displayName()+(if(it.deleted)" ("+tr("Deleted","削除済み")+")" else "")}?:tr("Missing","見つかりません")
+                Text(tr("Local: ","端末：")+label(local))
+                Text(tr("Sheet: ","シート：")+label(conflict.remote))
+                Row{
+                    TextButton(onClick={resolveCollection(conflict,true)}){Text(tr("Keep local","端末を保持"))}
+                    TextButton(onClick={resolveCollection(conflict,false)}){Text(tr("Use sheet","シートを使用"))}
+                }
+                HorizontalDivider()
+            }
+        }
+    },confirmButton={TextButton(onClick={conflictOpen=false}){Text(tr("Close","閉じる"))}})
 }

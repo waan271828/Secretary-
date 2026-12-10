@@ -21,6 +21,7 @@ function doPost(e) {
     const book = SpreadsheetApp.openById(props.getProperty('SECRETARY_SPREADSHEET_ID'));
     const sheet = book.getSheetByName(SHEET_NAME);
     if (!sheet || sheet.getLastRow() < 1 || sheet.getLastRow() > MAX_ROWS) return reply_({ok:false});
+    if (request.action === 'listPush') return listPush_(book,request);
     if (request.action === 'push') return push_(sheet,book,request);
     if (request.action !== 'pull') return reply_({ok:false});
     const range = sheet.getRange(1,1,sheet.getLastRow(),COLUMN_COUNT);
@@ -39,7 +40,7 @@ function doPost(e) {
       }
     }
     const csv = displayed.map(row => row.map(cell => '"' + cell.replace(/"/g,'""') + '"').join(',')).join('\n');
-    return reply_({ok:true,version:2,csv:csv});
+    return reply_({ok:true,version:2,csv:csv,catalog:readCatalog_(book)});
   } catch (error) { return reply_({ok:false,error:'Unable to read task sheet'}); }
 }
 
@@ -110,4 +111,51 @@ function push_(sheet,book,req) {
     SpreadsheetApp.flush();
     return reply_({ok:true,version:2,csv:csv_([headers,normalized_(range,headers,tz)])});
   } finally {lock.releaseLock();}
+}
+
+/* List metadata has its own tab; original task rows and source list IDs are never rewritten. */
+const CATALOG_SHEET = 'Secretary List Catalog';
+const CATALOG_HEADERS = ['ID','Source name','Display name','Deleted'];
+function catalogRows_(book){
+  const sheet=book.getSheetByName(CATALOG_SHEET);
+  if(!sheet)return {sheet:null,records:[]};
+  const header=sheet.getRange(1,1,1,4).getDisplayValues()[0];
+  if(JSON.stringify(header)!==JSON.stringify(CATALOG_HEADERS))throw new Error('Invalid catalog schema');
+  const count=sheet.getLastRow()-1;
+  if(count>20000)throw new Error('Catalog too large');
+  const rows=count>0?sheet.getRange(2,1,count,4).getValues():[];
+  const seen=new Set(),records=[];
+  rows.forEach((v,i)=>{
+    if(!v[0])return;
+    if(seen.has(String(v[0])))throw new Error('Duplicate catalog ID');
+    seen.add(String(v[0]));
+    records.push({row:i+2,record:{id:String(v[0]),sourceName:String(v[1]),name:String(v[2]),deleted:v[3]===true||String(v[3]).toLowerCase()==='true'}});
+  });
+  return {sheet,records};
+}
+function readCatalog_(book){return catalogRows_(book).records.map(r=>r.record);}
+function listPush_(book,request){
+  const lock=LockService.getScriptLock();
+  if(!lock.tryLock(10000))return reply_({ok:false,error:'Busy'});
+  try{
+    const r=request.record;
+    if(!r||typeof r.id!=='string'||r.id.length<1||r.id.length>200||typeof r.sourceName!=='string'||r.sourceName.length<1||r.sourceName.length>100||['タスク','宿題'].includes(r.sourceName)||typeof r.name!=='string'||r.name.length>100||typeof r.deleted!=='boolean'||[r.id,r.sourceName,r.name].some(s=>/[\u0000-\u001f]/.test(s))||['~default','uyby0w1GhcfIAz_2'].includes(r.id))return reply_({ok:false});
+    const data=catalogRows_(book);
+    const existing=data.records.find(x=>x.record.id===r.id);
+    const old=existing?existing.record:null;
+    const eq=(a,b)=>a===null&&b===null||!!a&&!!b&&a.id===b.id&&a.sourceName===b.sourceName&&a.name===b.name&&a.deleted===b.deleted;
+    if(eq(old,r))return reply_({ok:true,version:2,record:old});
+    if(!eq(old,request.expected))return reply_({ok:true,version:2,conflict:true,record:old});
+    if(old&&old.sourceName!==r.sourceName)return reply_({ok:false});
+    let sheet=data.sheet;
+    if(!sheet){sheet=book.insertSheet(CATALOG_SHEET);sheet.getRange(1,1,1,4).setValues([CATALOG_HEADERS]);sheet.setFrozenRows(1);}
+    const row=existing?existing.row:sheet.getLastRow()+1;
+    if(row>20001)return reply_({ok:false});
+    if(row>sheet.getMaxRows())sheet.insertRowsAfter(sheet.getMaxRows(),1);
+    const literal=s=>s.startsWith('=')?"'"+s:s;
+    sheet.getRange(row,1,1,3).setNumberFormat('@');
+    sheet.getRange(row,1,1,4).setValues([[literal(r.id),literal(r.sourceName),literal(r.name),r.deleted]]);
+    SpreadsheetApp.flush();
+    return reply_({ok:true,version:2,record:r});
+  }finally{lock.releaseLock();}
 }

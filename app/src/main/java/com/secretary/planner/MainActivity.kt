@@ -100,6 +100,8 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
     var connectionOpen by remember { mutableStateOf(false) }
     var syncConflicts by remember { mutableStateOf<List<SyncConflict>>(emptyList()) }
     var conflictsOpen by remember { mutableStateOf(false) }
+    var collectionConflicts by remember { mutableStateOf<List<CollectionConflict>>(emptyList()) }
+    var catalogSupported by remember { mutableStateOf<Boolean?>(null) }
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("secretary-settings",Context.MODE_PRIVATE) }
     val timer = remember { FocusTimer(context) }
@@ -114,9 +116,10 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
     fun commit(next: State, recovery: Boolean = false, track: Boolean = false): Boolean {
         if (readBlocked && !recovery) { error = tr("Restore a backup before saving.","保存する前にバックアップを復元してください。"); return false }
         val version=++saveVersion
-        val updated=if(track&&sheets.configured)TwoWaySync.track(state,next) else next
+        val preserved=if(track)CollectionCatalog.preserveLastItem(state,next)else next
+        val updated=if(track&&sheets.configured)TwoWaySync.track(state,preserved) else preserved
         state=updated
-        sheets.pendingCount=updated.pendingSync.size
+        sheets.pendingCount=updated.pendingSync.size+updated.collectionPending.size
         readBlocked=false
         store.saveAsync(updated){ result ->
             if(version==saveVersion){
@@ -134,6 +137,24 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
                 val pulled=withContext(Dispatchers.IO){sheets.fetch()}
                 val remote=pulled.data.tasks.associateBy{it.id}.toMutableMap()
                 val deleted=pulled.data.deletedIds.toMutableSet()
+                catalogSupported=pulled.catalog!=null
+                if(pulled.catalog!=null){
+                    val merged=CollectionCatalog.merge(state,pulled.catalog)
+                    if(merged.first!=state)commit(merged.first)
+                    collectionConflicts=merged.second
+                    if(sheets.twoWay){
+                        for(id in state.collectionPending.toList().take(30)){
+                            if(collectionConflicts.any{it.id==id})continue
+                            val sent=state.collections[id]?:continue
+                            val expected=state.collectionBase[id]
+                            val response=withContext(Dispatchers.IO){sheets.pushCollection(sent,expected)}
+                            if(response.conflict){collectionConflicts=collectionConflicts.filterNot{it.id==id}+CollectionConflict(id,response.record);continue}
+                            val saved=response.record?:throw SheetsFailure("Invalid list acknowledgement")
+                            if(saved.id!=sent.id)throw SheetsFailure("Invalid list acknowledgement")
+                            commit(CollectionCatalog.acknowledge(state,sent,saved))
+                        }
+                    }
+                }
                 var conflicts=0
                 val conflictList=mutableListOf<SyncConflict>()
                 var pushed=0
@@ -179,17 +200,17 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
                 sheets.record(plan.added,plan.updated+pushed,plan.protectedIds.size+conflicts,result.rejected.size)
             }catch(e:kotlinx.coroutines.CancellationException){throw e}
             catch(e:Exception){sheets.fail(e)}
-            finally{sheets.busy=false;sheets.pendingCount=state.pendingSync.size}
+            finally{sheets.busy=false;sheets.pendingCount=state.pendingSync.size+state.collectionPending.size}
         }
     }
     LaunchedEffect(Unit){
-        sheets.pendingCount=state.pendingSync.size
+        sheets.pendingCount=state.pendingSync.size+state.collectionPending.size
         if(sheets.autoRefresh && sheets.configured && !readBlocked)refreshSheets()
     }
     // Sync only in the foreground composition. A failed request uses bounded backoff.
-    LaunchedEffect(state.pendingSync,sheets.twoWay,sheets.autoRefresh,sheets.busy,sheets.endpoint,sheets.failureCount,saveFailed,readBlocked){
+    LaunchedEffect(state.pendingSync,state.collectionPending,collectionConflicts,catalogSupported,sheets.twoWay,sheets.autoRefresh,sheets.busy,sheets.endpoint,sheets.failureCount,saveFailed,readBlocked){
         if(!sheets.configured||sheets.busy||saveFailed||readBlocked)return@LaunchedEffect
-        val hasPending=sheets.twoWay && state.pendingSync.keys.any{id->syncConflicts.none{it.id==id}}
+        val hasPending=sheets.twoWay && (state.pendingSync.keys.any{id->syncConflicts.none{it.id==id}} || (catalogSupported!=false&&state.collectionPending.any{id->collectionConflicts.none{it.id==id}}))
         if(hasPending||sheets.autoRefresh){
             val wait=if(sheets.failureCount>0)(15000L shl (sheets.failureCount-1).coerceIn(0,3)) else if(hasPending)5000L else 60000L
             delay(wait)
@@ -238,7 +259,7 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
     Scaffold(containerColor = bg, snackbarHost={SnackbarHost(snackbar)}, topBar = { TopAppBar(title = { Text("Secretary", fontWeight = FontWeight.Bold) }, actions = { if(sheets.configured){IconButton(onClick={if(syncConflicts.isNotEmpty()&&!sheets.busy)conflictsOpen=true else refreshSheets()},enabled=!sheets.busy&&!readBlocked&&!saveFailed){if(sheets.busy)CircularProgressIndicator(Modifier.size(20.dp),strokeWidth=2.dp)else BadgedBox(badge={if(syncConflicts.isNotEmpty())Badge(containerColor=MaterialTheme.colorScheme.error){Text("!")}else if(sheets.pendingCount>0)Badge{Text(sheets.pendingCount.coerceAtMost(99).toString())}else if(sheets.failureCount>0)Badge(containerColor=MaterialTheme.colorScheme.error)}){Icon(Icons.Default.Sync,contentDescription=tr("Sync tasks","タスクを同期"))}}}; IconButton(onClick={tab=if(tab==6)0 else 6}){Icon(Icons.Default.Search,contentDescription=tr("Task library","タスク一覧"),tint=if(tab==6)lavender else MaterialTheme.colorScheme.onSurfaceVariant)}; IconButton(onClick={tab=if(tab==7)0 else 7}){Icon(Icons.Default.List,contentDescription=tr("Lists","リスト"),tint=if(tab==7)lavender else MaterialTheme.colorScheme.onSurfaceVariant)}; IconButton(onClick={tab=if(tab==5)0 else 5}){Icon(Icons.Default.AutoAwesome,contentDescription=tr("Assistant","アシスタント"),tint=if(tab==5)lavender else MaterialTheme.colorScheme.onSurfaceVariant)}; IconButton(onClick={settings=true}){Icon(Icons.Default.Settings,contentDescription=tr("Settings","設定"))} }, colors = TopAppBarDefaults.topAppBarColors(containerColor = bg)) }, bottomBar = {
         NavigationBar(containerColor = panel) { nav.forEachIndexed { i, name -> NavigationBarItem(selected = tab == i, onClick = { tab = i; if(i == 0) day = LocalDate.now(); if(i == 1) month = YearMonth.from(day) }, icon = { Icon(icons[i],contentDescription=null) }, label = { Text(name, maxLines = 1) }) } }
     }, floatingActionButton = { AnimatedVisibility(visible=tab in 0..2 || tab==6,enter=scaleIn()+fadeIn(),exit=scaleOut()+fadeOut()){ FloatingActionButton(onClick = { if(tab == 2) { goalEdit = null; goalOpen = true } else { editor = null; editOpen = true } }, containerColor = lavender, contentColor = secretaryColorScheme.onPrimary) { Icon(Icons.Default.Add,contentDescription=tr("Add","追加")) } } }) { padding ->
-        if(tab==7) ReferenceLists(referenceItems,state.pendingSync.keys,Modifier.padding(padding),onExit={tab=0},save={t->commit(state.copy(tasks=state.tasks.filterNot{it.id==t.id}+t),track=true)},remove={remove=it})
+        if(tab==7) ReferenceLists(referenceItems,CollectionCatalog.visibleRecords(state),state.pendingSync.keys,state.collectionPending,collectionConflicts,catalogSupported,Modifier.padding(padding),onExit={tab=0},save={t->commit(state.copy(tasks=state.tasks.filterNot{it.id==t.id}+t),track=true)},remove={remove=it},changeCollection={record->commit(CollectionCatalog.change(state,record))},resolveCollection={conflict,keep->commit(CollectionCatalog.resolve(state,conflict,keep));collectionConflicts=collectionConflicts.filterNot{it.id==conflict.id}})
         else if(tab==6) TaskLibrary(actionable,state.pendingSync.keys,Modifier.padding(padding),edit={editor=it;editOpen=true},openDay={task->day=if(task.repeat!=Repeat.NONE&&task.occurs(LocalDate.now()))LocalDate.now()else task.date;month=YearMonth.from(day);tab=1},remove={remove=it})
         else {
         val recentIds=recent.filterValues{it==day}.keys.toSet()
@@ -306,7 +327,7 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
     move?.let { t -> val occurrence = if(t.occurs(day)) day else t.date; MoveDialog(occurrence, { move = null }, { target -> commit(state.copy(tasks = state.tasks.filterNot { it.id == t.id } + reschedule(t,occurrence,target)),track=true); move = null }) }
     remove?.let { t -> AlertDialog(onDismissRequest = { remove = null }, title = { Text(if(t.isActionable())tr("Delete task?","タスクを削除しますか？")else tr("Delete list item?","項目を削除しますか？")) }, text = { Text(if(t.repeat == Repeat.NONE) t.displayTitle() else t.displayTitle()+"\n"+tr("The entire series and its history will be deleted.","シリーズと履歴がすべて削除されます。")) }, confirmButton = { TextButton(onClick = { commit(state.copy(tasks = state.tasks.filterNot { it.id == t.id },deletedSheetIds=if(t.id.startsWith("sheet:"))state.deletedSheetIds+t.id else state.deletedSheetIds),track=true); remove = null }) { Text(tr("Delete","削除")) } }, dismissButton = { TextButton(onClick = { remove = null }) { Text(tr("Cancel","キャンセル")) } }) }
     LaunchedEffect(timer) { while(true) { timer.tick(); kotlinx.coroutines.delay(500L) } }
-    if(settings) AlertDialog(onDismissRequest = { settings = false }, title = { Text(tr("Settings","設定")+" · 0.9.0") }, text = { Column(Modifier.heightIn(max=480.dp).verticalScroll(rememberScrollState()),verticalArrangement = Arrangement.spacedBy(8.dp)) { PreferenceControls(prefs); HorizontalDivider(); OutlinedButton(onClick={settings=false;connectionOpen=true},modifier=Modifier.fillMaxWidth()){Icon(Icons.Default.Sync,null);Spacer(Modifier.width(8.dp));Text(tr("Google Sheets connection","Google Sheets接続"))}; Text(sheets.status(),style=MaterialTheme.typography.bodySmall,color=muted); if(syncConflicts.isNotEmpty())OutlinedButton(onClick={settings=false;conflictsOpen=true},modifier=Modifier.fillMaxWidth()){Text(tr("Review conflicts","競合を確認")+" (${syncConflicts.size})")}; HorizontalDivider(); Text(tr("Local storage. Export a backup before uninstalling.","端末内に保存されます。アンインストール前にバックアップを作成してください。")); OutlinedButton(onClick = { settings = false; export.launch("secretary-backup.json") }, enabled = !readBlocked, modifier = Modifier.fillMaxWidth()) { Text(tr("Export JSON","JSONをエクスポート")) }; OutlinedButton(onClick = { settings = false; importLauncher.launch(arrayOf("application/json","text/plain","application/octet-stream")) }, modifier = Modifier.fillMaxWidth()) { Text(tr("Import JSON","JSONをインポート")) }; OutlinedButton(onClick={settings=false;sheetLauncher.launch(arrayOf("text/csv","text/plain","application/vnd.ms-excel","application/octet-stream","*/*"))},enabled=!readBlocked,modifier=Modifier.fillMaxWidth()){Text(tr("Import / refresh Sheets CSV","Sheets CSVの更新・追加"))}; Text(tr("Refreshes unchanged tasks from Sheets. Local edits and deletions are protected. The source sheet is not changed.","未編集のタスクを更新します。ローカルの変更・削除は保持され、元のシートは変更されません。"),color=muted) } }, confirmButton = { TextButton(onClick = { settings = false }) { Text(tr("Close","閉じる")) } })
+    if(settings) AlertDialog(onDismissRequest = { settings = false }, title = { Text(tr("Settings","設定")+" · 0.10.0") }, text = { Column(Modifier.heightIn(max=480.dp).verticalScroll(rememberScrollState()),verticalArrangement = Arrangement.spacedBy(8.dp)) { PreferenceControls(prefs); HorizontalDivider(); OutlinedButton(onClick={settings=false;connectionOpen=true},modifier=Modifier.fillMaxWidth()){Icon(Icons.Default.Sync,null);Spacer(Modifier.width(8.dp));Text(tr("Google Sheets connection","Google Sheets接続"))}; Text(sheets.status(),style=MaterialTheme.typography.bodySmall,color=muted); if(syncConflicts.isNotEmpty())OutlinedButton(onClick={settings=false;conflictsOpen=true},modifier=Modifier.fillMaxWidth()){Text(tr("Review conflicts","競合を確認")+" (${syncConflicts.size})")}; HorizontalDivider(); Text(tr("Local storage. Export a backup before uninstalling.","端末内に保存されます。アンインストール前にバックアップを作成してください。")); OutlinedButton(onClick = { settings = false; export.launch("secretary-backup.json") }, enabled = !readBlocked, modifier = Modifier.fillMaxWidth()) { Text(tr("Export JSON","JSONをエクスポート")) }; OutlinedButton(onClick = { settings = false; importLauncher.launch(arrayOf("application/json","text/plain","application/octet-stream")) }, modifier = Modifier.fillMaxWidth()) { Text(tr("Import JSON","JSONをインポート")) }; OutlinedButton(onClick={settings=false;sheetLauncher.launch(arrayOf("text/csv","text/plain","application/vnd.ms-excel","application/octet-stream","*/*"))},enabled=!readBlocked,modifier=Modifier.fillMaxWidth()){Text(tr("Import / refresh Sheets CSV","Sheets CSVの更新・追加"))}; Text(tr("Refreshes unchanged tasks from Sheets. Local edits and deletions are protected. The source sheet is not changed.","未編集のタスクを更新します。ローカルの変更・削除は保持され、元のシートは変更されません。"),color=muted) } }, confirmButton = { TextButton(onClick = { settings = false }) { Text(tr("Close","閉じる")) } })
     if(connectionOpen) SheetsConnectionDialog(sheets,{connectionOpen=false},{connectionOpen=false;refreshSheets()})
     if(conflictsOpen) AlertDialog(onDismissRequest={conflictsOpen=false},title={Text(tr("Sync conflicts","同期の競合"))},text={
         Column(Modifier.heightIn(max=480.dp).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(12.dp)){

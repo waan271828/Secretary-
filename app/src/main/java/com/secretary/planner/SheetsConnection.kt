@@ -117,18 +117,24 @@ internal class SheetsConnection(context:Context){
         failed=true
         failureCount=(failureCount+1).coerceAtMost(4)
     }
-    data class Pull(val data:SheetImportResult,val protocol:Int)
+    data class Pull(val data:SheetImportResult,val protocol:Int,val catalog:Map<String,CollectionRecord>?)
+    data class CollectionPush(val conflict:Boolean,val record:CollectionRecord?)
     data class Push(val conflict:Boolean,val data:SheetImportResult?)
     fun fetch():Pull{
         val result=request(JSONObject().put("action","pull"))
         val version=result.optInt("version")
         if(version !in 1..2)throw SheetsFailure("Unsupported connector version")
-        return Pull(SheetImport.decode(result.getString("csv")),version)
+        val catalog=result.optJSONArray("catalog")?.let{a->(0 until a.length()).map{CollectionRecord.fromJson(a.getJSONObject(it))}.associateBy{it.id}}
+        return Pull(SheetImport.decode(result.getString("csv")),version,catalog)
     }
     fun push(write:TwoWaySync.Write):Push{
         val result=request(TwoWaySync.payload(write))
         if(result.optInt("version")!=2)throw SheetsFailure("Update Apps Script to enable two-way sync")
         return Push(result.optBoolean("conflict"),result.optString("csv").takeIf{it.isNotBlank()}?.let{SheetImport.decode(it)})
+    }
+    fun pushCollection(record:CollectionRecord,expected:CollectionRecord?):CollectionPush{
+        val response=request(JSONObject().put("action","listPush").put("record",record.json()).put("expected",expected?.json()?:JSONObject.NULL))
+        return CollectionPush(response.optBoolean("conflict"),response.optJSONObject("record")?.let{CollectionRecord.fromJson(it)})
     }
     private fun request(body:JSONObject):JSONObject{
         val url=endpoint
