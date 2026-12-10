@@ -3,6 +3,8 @@ package com.secretary.planner
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
@@ -147,15 +149,12 @@ import org.json.JSONObject
                     val account=freshAccount()
                     withContext(Dispatchers.IO){ChatProtocol.respond(account,model,input,instructions)}
                 },
-                applyProposal=applyProposal)
-        }
-        OutlinedButton(onClick={connectionExpanded=!connectionExpanded},enabled=!asking,modifier=Modifier.fillMaxWidth()){
-            Icon(Icons.Default.Settings,null);Spacer(Modifier.width(8.dp));Text(tr("ChatGPT account & diagnostics","ChatGPTアカウントと診断"));Spacer(Modifier.weight(1f));Icon(if(connectionExpanded)Icons.Default.ExpandLess else Icons.Default.ExpandMore,null)
+                applyProposal=applyProposal,onAccountSettings={connectionExpanded=true})
         }
     }
-    if(active?.planAllowed==true&&!connectionExpanded&&message.isNotBlank()&&error)Text(message,color=MaterialTheme.colorScheme.error,style=MaterialTheme.typography.bodySmall)
-    if(active?.planAllowed!=true||connectionExpanded)ElevatedCard(Modifier.fillMaxWidth()){
-        Column(Modifier.padding(18.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
+    
+    val accountContent:@Composable ()->Unit={
+        Column(Modifier.fillMaxWidth().padding(8.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
             Text(tr("ChatGPT connection","ChatGPT接続"),style=MaterialTheme.typography.titleLarge)
             Text(tr("Experimental · Use your eligible ChatGPT plan, subject to OpenAI authorization. No API key is requested.","実験機能・OpenAIの認証により対象のChatGPTプランを利用します。APIキーは不要です。"),style=MaterialTheme.typography.bodySmall)
             if(!loaded&&!error)CircularProgressIndicator(Modifier.size(24.dp))
@@ -221,4 +220,6 @@ import org.json.JSONObject
             TextButton(onClick={context.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse("https://chatgpt.com/settings/usage")))}){Text(tr("Manage ChatGPT usage","ChatGPTの使用量を管理"))}
         }
     }
+    if(active?.planAllowed!=true)Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())){accountContent()}
+    else if(connectionExpanded)SecretaryPanel(onDismissRequest={connectionExpanded=false},title={Text(tr("AI connection","AI接続"))},text=accountContent,confirmButton={TextButton(onClick={connectionExpanded=false}){Text(tr("Close","閉じる"))}})
 }

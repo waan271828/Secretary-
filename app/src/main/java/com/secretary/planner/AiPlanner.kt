@@ -20,7 +20,7 @@ internal object AiPlanner{
     }
     private fun taskJson(t:Task,day:LocalDate)=JSONObject().put("id",t.id).put("title",t.title.take(240)).put("english",t.english.take(240))
         .put("date",if(t.unscheduled)JSONObject.NULL else t.date.toString()).put("time",t.time?.toString()?:JSONObject.NULL)
-        .put("minutes",t.minutes).put("area",t.area.name).put("priority",t.priority).put("repeat",t.repeat.name)
+        .put("reminder",t.reminder).put("minutes",if(t.reminder)0 else t.minutes).put("area",t.area.name).put("priority",t.priority).put("repeat",t.repeat.name)
         .put("done",t.isDone(if(t.occurs(day))day else t.date)).put("deadline",DailyPlanner.deadline(t)?.toString()?:JSONObject.NULL)
     fun context(state:State,scopes:Set<AiScope>,day:LocalDate,profile:PersonalProfile=PersonalProfile(),sharedMemory:List<SharedMemoryRecord> = emptyList()):AiContext{
         val data=JSONObject().put("today",day.toString()).put("local_time",LocalTime.now().toString().take(5)).put("selected_categories",JSONArray(scopes.map{it.name}))

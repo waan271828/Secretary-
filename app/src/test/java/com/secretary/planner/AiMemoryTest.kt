@@ -23,7 +23,11 @@ class AiMemoryTest{
     @Test fun archiveLimitDoesNotSilentlyDropOldTurns(){
         val chat=SavedAiChat(turns=List(MAX_AI_TURNS){AiTurn("q","a")})
         assertNull(chat.append(AiTurn("new","new")))
-        assertNull(AiMemory(chats=List(MAX_AI_CHATS){SavedAiChat()}).newChat())
+        val existing=List(MAX_AI_CHATS){SavedAiChat(updated=System.currentTimeMillis()-it*1000L)}
+        val next=AiMemory(chats=existing).newChat()!!
+        assertEquals(MAX_AI_CHATS,next.chats.size)
+        assertFalse(next.chats.any{it.id==existing.last().id})
+        assertTrue(AiMemory(chats=listOf(SavedAiChat(updated=1))).prune(AI_CHAT_TTL+2).chats.isEmpty())
     }
     @Test fun goalRankingDoesNotOverridePriority(){
         val a=Task(id="a",title="Study",date=day,area=Area.STUDY,priority=2,minutes=30)

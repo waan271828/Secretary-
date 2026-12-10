@@ -15,7 +15,8 @@ import javax.crypto.spec.GCMParameterSpec
 import org.json.JSONArray
 import org.json.JSONObject
 
-internal const val MAX_AI_CHATS=20
+internal const val MAX_AI_CHATS=10
+internal const val AI_CHAT_TTL=10L*24*60*60*1000
 internal const val MAX_AI_TURNS=40
 internal data class PersonalProfile(val priorities:String="",val routines:String="",val constraints:String="",val preferences:String="",val memory:String=""){
     fun json()=JSONObject().put("priorities",priorities).put("routines",routines).put("constraints",constraints).put("preferences",preferences).put("memory",memory)
@@ -38,18 +39,23 @@ internal data class SavedAiChat(val id:String=UUID.randomUUID().toString(),val t
 }
 internal data class AiMemory(val profile:PersonalProfile=PersonalProfile(),val chats:List<SavedAiChat> = emptyList(),val activeId:String?=null){
     val active:SavedAiChat? get()=chats.find{it.id==activeId}
-    fun newChat():AiMemory?{
-        if(chats.size>=MAX_AI_CHATS)return null
-        val chat=SavedAiChat()
-        return copy(chats=listOf(chat)+chats,activeId=chat.id)
+    fun prune(now:Long=System.currentTimeMillis()):AiMemory{
+        val retained=chats.filter{now-it.updated<AI_CHAT_TTL}.sortedByDescending{it.updated}.take(MAX_AI_CHATS)
+        return copy(chats=retained,activeId=activeId?.takeIf{id->retained.any{it.id==id}})
     }
+    fun newChat():AiMemory?{
+        val now=System.currentTimeMillis();val chat=SavedAiChat(updated=now)
+        val retained=prune(now).chats.take(MAX_AI_CHATS-1)
+        return copy(chats=listOf(chat)+retained,activeId=chat.id)
+    }
+    fun open(id:String):AiMemory=copy(chats=chats.map{if(it.id==id)it.copy(updated=System.currentTimeMillis())else it},activeId=id)
     fun replace(chat:SavedAiChat):AiMemory=copy(chats=chats.map{if(it.id==chat.id)chat else it})
     fun delete(id:String):AiMemory=copy(chats=chats.filterNot{it.id==id},activeId=if(activeId==id)null else activeId)
     fun json()=JSONObject().put("version",1).put("profile",profile.json()).put("chats",JSONArray(chats.map{it.json()})).put("active",activeId.orEmpty())
     companion object{
         fun from(o:JSONObject):AiMemory{
             require(o.getInt("version")==1)
-            val a=o.getJSONArray("chats");require(a.length()<=MAX_AI_CHATS)
+            val a=o.getJSONArray("chats");require(a.length()<=20)
             val chats=(0 until a.length()).map{SavedAiChat.from(a.getJSONObject(it))}
             require(chats.map{it.id}.distinct().size==chats.size)
             return AiMemory(PersonalProfile.from(o.getJSONObject("profile")),chats,o.optString("active").takeIf{id->chats.any{it.id==id}})
@@ -76,7 +82,7 @@ internal class AiMemoryStore(context:Context,subject:String){
         cipher.updateAAD(identity.toByteArray(Charsets.UTF_8))
         return AiMemory.from(JSONObject(String(cipher.doFinal(bytes.copyOfRange(12,bytes.size)),Charsets.UTF_8)))
     }
-    fun load():AiMemory=synchronized(lock){loadUnlocked()}
+    fun load():AiMemory=synchronized(lock){val old=loadUnlocked();val next=old.prune();if(old!=next)check(save(old,next));next}
     fun save(expected:AiMemory,next:AiMemory):Boolean=synchronized(lock){
         if(loadUnlocked()!=expected)return@synchronized false
         val plain=next.json().toString().toByteArray(Charsets.UTF_8)

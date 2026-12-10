@@ -46,7 +46,7 @@ data class Task(val id: String = UUID.randomUUID().toString(), val title: String
 }
 data class Goal(val id: String = UUID.randomUUID().toString(), val title: String, val target: Int, val area: Area, val start: LocalDate = LocalDate.now())
 data class Checkin(val date: LocalDate, val energy: Int, val motivation: Int, val sleep: Double, val notes: String)
-data class State(val tasks: List<Task> = emptyList(), val goals: List<Goal> = emptyList(), val checkins: List<Checkin> = emptyList(), val deletedSheetIds: Set<String> = emptySet(), val pendingSync: Map<String, Map<String,String>> = emptyMap(), val collections:Map<String,CollectionRecord> = emptyMap(), val collectionBase:Map<String,CollectionRecord> = emptyMap(), val collectionPending:Set<String> = emptySet(), val listOrder:List<String> = emptyList())
+data class State(val tasks: List<Task> = emptyList(), val goals: List<Goal> = emptyList(), val checkins: List<Checkin> = emptyList(), val deletedSheetIds: Set<String> = emptySet(), val pendingSync: Map<String, Map<String,String>> = emptyMap(), val collections:Map<String,CollectionRecord> = emptyMap(), val collectionBase:Map<String,CollectionRecord> = emptyMap(), val collectionPending:Set<String> = emptySet(), val listOrder:List<String> = emptyList(), val taskAudit:List<TaskAudit> = emptyList())
 // Imported list names are preserved; only tasks and homework participate in planning.
 fun Task.listName():String = source["Список"]?.takeIf{it.isNotBlank()} ?: "タスク"
 fun Task.isActionable():Boolean = listName() in setOf("タスク","宿題")
@@ -76,3 +76,15 @@ fun suggestions(state: State, date: LocalDate): List<String> {
 }
 
 internal fun hasReminderMetadata(task:Task):Boolean=runCatching{org.json.JSONObject(task.source["Правило JSON"].orEmpty()).has("secretaryReminder")}.getOrDefault(false)
+
+data class TaskAudit(val at:Long,val origin:String,val id:String,val before:String?,val after:String?){
+    fun json()=org.json.JSONObject().put("at",at).put("origin",origin).put("id",id).put("before",before?:org.json.JSONObject.NULL).put("after",after?:org.json.JSONObject.NULL)
+    companion object{
+        fun from(o:org.json.JSONObject)=TaskAudit(o.getLong("at"),o.getString("origin"),o.getString("id"),if(o.isNull("before"))null else o.getString("before"),if(o.isNull("after"))null else o.getString("after"))
+        private fun describe(t:Task)=listOf(t.title,t.english,if(t.unscheduled)"Unscheduled" else t.date.toString(),t.time?.toString().orEmpty(),"${t.minutes} min",t.area.name,t.repeat.name,"Priority ${t.priority}",if(t.reminder)"Reminder" else "Task","Completed: "+t.completed.sorted().joinToString(),"Skipped: "+t.skipped.sorted().joinToString()).filter{it.isNotBlank()}.joinToString(" · ")
+        fun diff(before:List<Task>,after:List<Task>,origin:String,now:Long=System.currentTimeMillis()):List<TaskAudit>{
+            val a=before.associateBy{it.id};val b=after.associateBy{it.id}
+            return (a.keys+b.keys).mapNotNull{id->val old=a[id];val next=b[id];if(old?.copy(source=emptyMap())==next?.copy(source=emptyMap())||!(old?.isActionable()==true||next?.isActionable()==true))null else TaskAudit(now,origin,id,old?.let(::describe),next?.let(::describe))}
+        }
+    }
+}
