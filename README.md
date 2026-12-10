@@ -57,3 +57,6 @@ AI conversations are saved locally in an Android Keystore-encrypted archive per 
 
 ## v0.17.1 — Shared Sheets memory
 A separate authenticated connector action reads enabled rows from Secretary Memory. Open AI and load shared memory to review the exact data before selecting it for model requests. Nothing is sent merely by loading the tab. It remains a session snapshot, so reload after spreadsheet edits. The local encrypted personal profile is independent. Update the existing Apps Script deployment; existing URL and token stay valid. No personal profile data is stored in this repository.
+
+## v0.18 — Flow visual redesign
+The Today view puts progress, work/rest remaining, the next task and the compact schedule first. Completed tasks, backlog and suggestions are expandable. Main destinations are Today, Calendar, Focus, AI and More; Goals, Statistics, reference lists, task library, device and settings screens remain accessible. The toolbar keeps sync, search and reference lists. Static color palettes (blue, violet, teal, rose and graphite) are available alongside Android dynamic colors and light/dark mode. Task density is configurable. Existing data, signing, task mutations, encrypted AI storage and Google Sheets protocol are unchanged. This release uses the existing launcher icon; alternate launcher icons are not yet implemented.

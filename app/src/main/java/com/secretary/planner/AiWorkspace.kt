@@ -127,7 +127,7 @@ private fun AiScope.label()=when(this){
             finally{setAsking(false)}
         }
     }
-    ElevatedCard(Modifier.fillMaxWidth()){
+    Card(Modifier.fillMaxWidth(),shape=androidx.compose.foundation.shape.RoundedCornerShape(24.dp),colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surfaceContainerLow)){
         Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
             Text(tr("AI workspace","AIワークスペース"),style=MaterialTheme.typography.titleLarge)
             Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){

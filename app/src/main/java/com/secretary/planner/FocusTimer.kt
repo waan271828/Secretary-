@@ -74,7 +74,7 @@ private fun Phase.display()=when(this){Phase.FOCUS->tr("Focus","集中");Phase.S
  var settings by remember{mutableStateOf(false)}
  var taskMenu by remember{mutableStateOf(false)}
  Column(Modifier.fillMaxWidth(),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(16.dp)){
-  Text(tr("Pomodoro","ポモドーロ"),style=MaterialTheme.typography.headlineLarge,fontWeight=FontWeight.Bold)
+  Text(tr("Pomodoro","ポモドーロ"),style=MaterialTheme.typography.titleMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
   Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
    Phase.entries.forEach{ph->FilterChip(selected=timer.phase==ph,onClick={timer.select(ph)},enabled=!timer.running,label={Text(ph.display())})}
   }
