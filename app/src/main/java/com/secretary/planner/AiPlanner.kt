@@ -23,7 +23,7 @@ internal object AiPlanner{
         .put("minutes",t.minutes).put("area",t.area.name).put("priority",t.priority).put("repeat",t.repeat.name)
         .put("done",t.isDone(if(t.occurs(day))day else t.date)).put("deadline",DailyPlanner.deadline(t)?.toString()?:JSONObject.NULL)
     fun context(state:State,scopes:Set<AiScope>,day:LocalDate):AiContext{
-        val data=JSONObject().put("today",day.toString()).put("local_time",LocalTime.now().toString().take(5))
+        val data=JSONObject().put("today",day.toString()).put("local_time",LocalTime.now().toString().take(5)).put("selected_categories",JSONArray(scopes.map{it.name}))
         val editable=linkedMapOf<String,Task>()
         val actionable=state.tasks.filter{it.isActionable()}
         fun addTasks(key:String,all:List<Task>,limit:Int){
@@ -89,6 +89,7 @@ internal object AiPlanner{
                 val english=if(o.has("english"))string(o,"english",240).trim()else base.english
                 val scheduled=if(o.has("date"))!o.isNull("date")else !base.unscheduled
                 val target=if(o.has("date")&&!o.isNull("date"))date(string(o,"date",10))else base.date
+                require(!scheduled||!o.has("date")||target>=day||target==before?.date)
                 val time=if(o.has("time")){if(o.isNull("time"))null else LocalTime.parse(string(o,"time",5))}else if(scheduled)base.time else null
                 require(scheduled||time==null)
                 val minutes=if(o.has("minutes"))integer(o,"minutes",0,1440)else base.minutes

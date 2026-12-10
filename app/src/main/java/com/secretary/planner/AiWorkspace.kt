@@ -73,7 +73,7 @@ private fun AiScope.label()=when(this){
             }
             Row(verticalAlignment=Alignment.CenterVertically){
                 Text(tr("Data shared per request","送信するデータ"),Modifier.weight(1f),style=MaterialTheme.typography.labelLarge)
-                TextButton(onClick={sharingOpen=true},enabled=!disabled){Text(tr("Choose","選択")+" (\${scopes.size})")}
+                TextButton(onClick={sharingOpen=true},enabled=!disabled){Text(tr("Choose","選択")+" (${scopes.size})")}
             }
             Text(if(scopes.isEmpty())tr("No planner data selected.","予定データは未選択です。")else scopes.sortedBy{it.ordinal}.joinToString(" · "){it.label()},style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
             Text(tr("Selected data and recent messages are sent to OpenAI when you press Send. No credentials, raw spreadsheet rows or check-in notes are included.","送信時に選択したデータと最近の会話をOpenAIへ送ります。認証情報・元の行データ・振り返りメモは含めません。"),style=MaterialTheme.typography.bodySmall)
@@ -91,7 +91,7 @@ private fun AiScope.label()=when(this){
             proposal?.let{result->
                 result.warning?.let{Text(it,color=MaterialTheme.colorScheme.error,style=MaterialTheme.typography.bodySmall)}
                 if(result.changes.isNotEmpty())Button(onClick={review=true;approved=emptySet()},enabled=!disabled,modifier=Modifier.fillMaxWidth()){
-                    Text(tr("Review proposed changes","変更提案を確認")+" (\${result.changes.size})")
+                    Text(tr("Review proposed changes","変更提案を確認")+" (${result.changes.size})")
                 }
             }
             OutlinedTextField(prompt,{prompt=it.take(4000)},label={Text(tr("Ask Secretary","Secretaryに質問"))},modifier=Modifier.fillMaxWidth(),minLines=2,maxLines=6,enabled=!disabled)

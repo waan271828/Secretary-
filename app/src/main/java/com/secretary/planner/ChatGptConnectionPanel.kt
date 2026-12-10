@@ -114,6 +114,7 @@ import androidx.lifecycle.Lifecycle
             Icon(Icons.Default.Settings,null);Spacer(Modifier.width(8.dp));Text(tr("ChatGPT account & diagnostics","ChatGPTアカウントと診断"));Spacer(Modifier.weight(1f));Icon(if(connectionExpanded)Icons.Default.ExpandLess else Icons.Default.ExpandMore,null)
         }
     }
+    if(active?.planAllowed==true&&!connectionExpanded&&message.isNotBlank()&&error)Text(message,color=MaterialTheme.colorScheme.error,style=MaterialTheme.typography.bodySmall)
     if(active?.planAllowed!=true||connectionExpanded)ElevatedCard(Modifier.fillMaxWidth()){
         Column(Modifier.padding(18.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
             Text(tr("ChatGPT connection","ChatGPT接続"),style=MaterialTheme.typography.titleLarge)

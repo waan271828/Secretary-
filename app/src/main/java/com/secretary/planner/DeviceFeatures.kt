@@ -155,7 +155,14 @@ class ReminderReceiver:BroadcastReceiver(){
             try{
                 val store=Store(c);val state=store.load()
                 if(intent.action=="task")DeviceFeatures.deliverTasks(c,state)
-                if(intent.action=="widget_refresh"){DeviceFeatures.refreshWidget(c,state);BackgroundSync.requestNow(c)}
+                if(intent.action=="widget_refresh"){
+                    DeviceFeatures.refreshWidget(c,state)
+                    val configured=SheetsConnection(c).configured
+                    if(configured)BackgroundSync.requestNow(c)
+                    android.os.Handler(android.os.Looper.getMainLooper()).post{
+                        android.widget.Toast.makeText(c,if(configured)DeviceFeatures.language(c,"Sync requested","同期を要求しました")else DeviceFeatures.language(c,"Widget refreshed","ウィジェットを更新しました"),android.widget.Toast.LENGTH_SHORT).show()
+                    }
+                }
                 if(intent.action=="complete"||intent.action=="widget_row"){
                     val day=runCatching{LocalDate.parse(intent.getStringExtra("day"))}.getOrNull()
                     val id=intent.getStringExtra("id")
@@ -163,10 +170,14 @@ class ReminderReceiver:BroadcastReceiver(){
                     val operation=if(intent.action=="complete")"complete" else intent.getStringExtra("operation")
                     if(day==LocalDate.now()&&task!=null&&task.occurs(day)&&!task.isDone(day)){
                         if(operation=="focus"){
+                            val latch=java.util.concurrent.CountDownLatch(1)
                             android.os.Handler(android.os.Looper.getMainLooper()).post{
-                                val started=synchronized(AppPresence.lock){!AppPresence.active&&FocusTimer(c).startForTask(task.id)}
-                                android.widget.Toast.makeText(c,if(started)DeviceFeatures.language(c,"Focus started","集中を開始")else DeviceFeatures.language(c,"Open Secretary to manage the current timer","Secretaryでタイマーを管理してください"),android.widget.Toast.LENGTH_SHORT).show()
+                                try{
+                                    val started=synchronized(AppPresence.lock){!AppPresence.active&&FocusTimer(c).startForTask(task.id)}
+                                    android.widget.Toast.makeText(c,if(started)DeviceFeatures.language(c,"Focus started","集中を開始")else DeviceFeatures.language(c,"Open Secretary to manage the current timer","Secretaryでタイマーを管理してください"),android.widget.Toast.LENGTH_SHORT).show()
+                                }finally{latch.countDown()}
                             }
+                            latch.await(2,java.util.concurrent.TimeUnit.SECONDS)
                         }else if(operation=="complete"||operation=="postpone"){
                             val nextTask=if(operation=="complete")task.toggle(day)else widgetPostpone(task,day,LocalDateTime.now())
                             if(nextTask!=null&&nextTask!=task){
