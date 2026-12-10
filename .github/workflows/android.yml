@@ -37,14 +37,14 @@ jobs:
       - name: Build signed APK and run tests
         env:
           SECRETARY_KEYSTORE_PASSWORD: ${{ secrets.SECRETARY_KEYSTORE_PASSWORD }}
-        run: gradle :app:testDebugUnitTest :app:assembleDebug --no-daemon
+        run: gradle :app:testDebugUnitTest :app:assembleRelease --no-daemon
       - name: Verify APK signature
         run: |
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs app/build/outputs/apk/debug/app-debug.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs app/build/outputs/apk/release/app-release.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: Secretary-debug-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: Secretary-release-apk
+          path: app/build/outputs/apk/release/app-release.apk
       - name: Remove temporary signing key
         if: always()
         run: |

@@ -9,10 +9,12 @@ A native Android personal planner built with Kotlin and Jetpack Compose. Android
 - Pomodoro focus timer with adjustable intervals, pause/resume, session history and optional task association. Inspired by the independently developed [Tomato](https://github.com/nsh07/Tomato) app.
 - Material 3 motion: animated screen transitions, task completion feedback, strikethrough, task reordering, undo, haptics, and animated focus progress.
 - JSON backup for planner data, including imported-task deletion markers.
+- Full-screen Material 3 task editor with native date/time pickers, quick duration and category chips, recurrence interval and weekday controls.
+- Ordered background persistence and lightweight rendering transitions; CI distributes a non-debuggable release APK signed with the same permanent certificate.
 
 ## Build and install
 JDK 17, Android SDK 35, Gradle 8.9: `gradle :app:assembleDebug`.
-Download the Secretary-debug-apk artifact from GitHub Actions and extract app-debug.apk.
+Download the Secretary-release-apk artifact from GitHub Actions and extract app-release.apk.
 CI builds use a persistent signing key. Export a backup and uninstall the old debug-signed version once when migrating to the permanent certificate. Subsequent updates signed with that certificate preserve app data.
 
 ## Limitations

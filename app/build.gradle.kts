@@ -6,7 +6,7 @@ plugins {
 android {
     namespace = "com.secretary.planner"
     compileSdk = 35
-    defaultConfig { applicationId = "com.secretary.planner"; minSdk = 26; targetSdk = 35; versionCode = 4; versionName = "0.4.0" }
+    defaultConfig { applicationId = "com.secretary.planner"; minSdk = 26; targetSdk = 35; versionCode = 5; versionName = "0.5.0" }
     // CI uses one persistent signing certificate so installed APKs can be updated.
     val persistentKey = System.getenv("SECRETARY_KEYSTORE_PATH")
     if (!persistentKey.isNullOrBlank()) {
@@ -17,6 +17,12 @@ android {
             storePassword = password
             keyAlias = "secretary"
             keyPassword = password
+        }
+    }
+    buildTypes {
+        release {
+            isMinifyEnabled = false
+            if (!persistentKey.isNullOrBlank()) signingConfig = signingConfigs.getByName("debug")
         }
     }
     buildFeatures { compose = true }

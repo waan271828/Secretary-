@@ -11,6 +11,10 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.semantics.*
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -52,7 +56,7 @@ private val muted: Color @Composable get() = MaterialTheme.colorScheme.onSurface
 private val secretaryColorScheme: ColorScheme @Composable get() = MaterialTheme.colorScheme
 @Composable private fun Area.tint(): Color = when(this) { Area.STUDY -> MaterialTheme.colorScheme.secondary; Area.JAPANESE -> MaterialTheme.colorScheme.primary; Area.PROJECT -> MaterialTheme.colorScheme.tertiary; Area.JAPAN -> MaterialTheme.colorScheme.secondary; Area.REST -> MaterialTheme.colorScheme.tertiary; Area.OTHER -> MaterialTheme.colorScheme.onSurfaceVariant }
 private fun dateLabel(day: LocalDate) = day.format(DateTimeFormatter.ofPattern("d MMMM · EEEE", Locale.forLanguageTag(appLanguage)))
-private fun Repeat.label() = when(this) { Repeat.NONE -> tr("Does not repeat","繰り返さない"); Repeat.DAILY -> tr("Daily","毎日"); Repeat.WEEKLY -> tr("Weekly","毎週"); Repeat.MONTHLY -> tr("Monthly","毎月"); Repeat.YEARLY -> tr("Yearly","毎年") }
+internal fun Repeat.label() = when(this) { Repeat.NONE -> tr("Does not repeat","繰り返さない"); Repeat.DAILY -> tr("Daily","毎日"); Repeat.WEEKLY -> tr("Weekly","毎週"); Repeat.MONTHLY -> tr("Monthly","毎月"); Repeat.YEARLY -> tr("Yearly","毎年") }
 
 class MainActivity: ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -97,19 +101,32 @@ class MainActivity: ComponentActivity() {
     val snackbar = remember { SnackbarHostState() }
     val haptic = LocalHapticFeedback.current
     val recent = remember { mutableStateMapOf<String,LocalDate>() }
+    val completionJobs = remember { mutableMapOf<String,Job>() }
+    var saveVersion by remember { mutableLongStateOf(0L) }
+    var saveFailed by remember { mutableStateOf(false) }
     fun commit(next: State, recovery: Boolean = false): Boolean {
         if (readBlocked && !recovery) { error = tr("Restore a backup before saving.","保存する前にバックアップを復元してください。"); return false }
-        return runCatching { store.save(next) }.onSuccess { state = next; readBlocked = false }.onFailure { error = tr("Could not save data.","データを保存できませんでした。") }.isSuccess
+        val version=++saveVersion
+        state=next
+        readBlocked=false
+        store.saveAsync(next){ result ->
+            if(version==saveVersion){
+                saveFailed=result.isFailure
+                if(saveFailed)error=tr("Changes are still in memory. Retry saving before closing the app.","変更はメモリ内にあります。アプリを閉じる前に保存を再試行してください。")
+            }
+        }
+        return true
     }
     fun toggleTask(id:String, occurrence:LocalDate) {
         val current=state.tasks.find { it.id==id } ?: return
         val changed=current.toggle(occurrence)
         if(changed==current || !commit(state.copy(tasks=state.tasks.map{if(it.id==id)changed else it}))) return
         val completed=changed.isDone(occurrence)
+        completionJobs.remove(id)?.cancel()
         if(completed) {
             recent[id]=occurrence
             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-            scope.launch { delay(850); if(recent[id]==occurrence)recent.remove(id) }
+            completionJobs[id]=scope.launch { delay(280); if(recent[id]==occurrence)recent.remove(id);completionJobs.remove(id) }
         } else recent.remove(id)
         snackbar.currentSnackbarData?.dismiss()
         scope.launch {
@@ -119,6 +136,7 @@ class MainActivity: ComponentActivity() {
                 if(latest!=null && latest.isDone(occurrence)==completed){
                     val undone=latest.toggle(occurrence)
                     if(undone!=latest)commit(state.copy(tasks=state.tasks.map{if(it.id==id)undone else it}))
+                    completionJobs.remove(id)?.cancel()
                     recent.remove(id)
                 }
             }
@@ -136,31 +154,36 @@ class MainActivity: ComponentActivity() {
     val nav = listOf(tr("Today","今日"),tr("Calendar","カレンダー"),tr("Goals","目標"),tr("Stats","統計"),tr("Focus","集中"))
     val icons = listOf(Icons.Default.Today,Icons.Default.DateRange,Icons.Default.Flag,Icons.Default.BarChart,Icons.Default.Timer)
     Scaffold(containerColor = bg, snackbarHost={SnackbarHost(snackbar)}, topBar = { TopAppBar(title = { Text("Secretary", fontWeight = FontWeight.Bold) }, actions = { IconButton(onClick={tab=if(tab==5)0 else 5}){Icon(Icons.Default.AutoAwesome,contentDescription=tr("Assistant","アシスタント"),tint=if(tab==5)lavender else MaterialTheme.colorScheme.onSurfaceVariant)}; IconButton(onClick={settings=true}){Icon(Icons.Default.Settings,contentDescription=tr("Settings","設定"))} }, colors = TopAppBarDefaults.topAppBarColors(containerColor = bg)) }, bottomBar = {
-        NavigationBar(containerColor = panel) { nav.forEachIndexed { i, name -> NavigationBarItem(selected = tab == i, onClick = { tab = i; if(i == 0) day = LocalDate.now(); if(i == 1) month = YearMonth.from(day) }, icon = { val scale by animateFloatAsState(if(tab==i)1.12f else 1f,spring(dampingRatio=Spring.DampingRatioMediumBouncy),label="navigation"); Icon(icons[i],contentDescription=null,modifier=Modifier.scale(scale)) }, label = { Text(name, maxLines = 1) }) } }
+        NavigationBar(containerColor = panel) { nav.forEachIndexed { i, name -> NavigationBarItem(selected = tab == i, onClick = { tab = i; if(i == 0) day = LocalDate.now(); if(i == 1) month = YearMonth.from(day) }, icon = { Icon(icons[i],contentDescription=null) }, label = { Text(name, maxLines = 1) }) } }
     }, floatingActionButton = { AnimatedVisibility(visible=tab in 0..2,enter=scaleIn()+fadeIn(),exit=scaleOut()+fadeOut()){ FloatingActionButton(onClick = { if(tab == 2) { goalEdit = null; goalOpen = true } else { editor = null; editOpen = true } }, containerColor = lavender, contentColor = secretaryColorScheme.onPrimary) { Icon(Icons.Default.Add,contentDescription=tr("Add","追加")) } } }) { padding ->
-        val onDay = remember(state.tasks,day) { tasksOn(state.tasks, day) }
-        AnimatedContent(targetState=tab,modifier=Modifier.fillMaxSize().padding(padding),transitionSpec={ (fadeIn(tween(190))+slideInHorizontally(tween(240)){it/18}) togetherWith (fadeOut(tween(120))+slideOutHorizontally(tween(180)){-it/24}) },label="screen"){ screen ->
-        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 12.dp, bottom = 92.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        val recentIds=recent.filterValues{it==day}.keys.toSet()
+        val onDay = remember(state.tasks,day,recentIds) { state.tasks.filter{it.occurs(day)}.sortedWith(compareBy<Task>{it.isDone(day)&&it.id !in recentIds}.thenBy{it.time?:LocalTime.MAX}.thenByDescending{it.priority}) }
+        val overdue=remember(state.tasks,day,recent.toMap()){state.tasks.filter{!it.unscheduled&&it.repeat==Repeat.NONE&&it.date<day&&(!it.isDone(it.date)||recent[it.id]==it.date)&&it.occurs(it.date)}}
+        val backlog=remember(state.tasks,recent.toMap()){state.tasks.filter{it.unscheduled&&(!it.isDone(it.date)||recent[it.id]==it.date)}}
+        val suggestionsForDay=remember(state,day,appLanguage){localizedSuggestions(state,day)}
+        key(tab){
+        val screen=tab
+        val entrance=remember{Animatable(0f)}
+        LaunchedEffect(Unit){entrance.animateTo(1f,tween(180,easing=FastOutSlowInEasing))}
+        LazyColumn(Modifier.fillMaxSize().padding(padding).graphicsLayer{alpha=entrance.value}, contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 12.dp, bottom = 92.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             when(screen) {
                 0, 1 -> {
                     if(screen == 1) item { MonthCalendar(month, day, state.tasks, { month = month.minusMonths(1) }, { month = month.plusMonths(1) }, { day = it }) }
                     item { Row(verticalAlignment = Alignment.CenterVertically) { TextButton(onClick = { day = day.minusDays(1); month = YearMonth.from(day) }) { Text("‹") }; Column(Modifier.weight(1f)) { Text(if(day == LocalDate.now()) tr("Today's plan","今日の計画") else tr("Schedule","予定"), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold); Text(dateLabel(day), color = muted) }; TextButton(onClick = { day = day.plusDays(1); month = YearMonth.from(day) }) { Text("›") } } }
                     item { Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { Metric(tr("Tasks","タスク"), "${onDay.count { it.isDone(day) }}/${onDay.size}", Modifier.weight(1f)); Metric(tr("Work","作業"), minutesLabel(onDay.filter { it.area != Area.REST }.sumOf { it.minutes }), Modifier.weight(1f)); Metric(tr("Rest","休憩"), minutesLabel(onDay.filter { it.area == Area.REST }.sumOf { it.minutes }), Modifier.weight(1f)) } }
-                    if(screen == 0) item { Section { Text(tr("Local suggestions","おすすめ"), color = lavender, fontWeight = FontWeight.SemiBold); localizedSuggestions(state,day).forEach { Text(it, style = MaterialTheme.typography.bodyMedium) }; TextButton(onClick = { checkOpen = true }) { Text(tr("Daily check-in","今日の振り返り")) } } }
+                    if(screen == 0) item { Section { Text(tr("Local suggestions","おすすめ"), color = lavender, fontWeight = FontWeight.SemiBold); suggestionsForDay.forEach { Text(it, style = MaterialTheme.typography.bodyMedium) }; TextButton(onClick = { checkOpen = true }) { Text(tr("Daily check-in","今日の振り返り")) } } }
                     item { Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
                         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){Text(tr("Schedule","スケジュール"),style=MaterialTheme.typography.titleLarge);Text("${onDay.count{it.isDone(day)}} / ${onDay.size}",color=muted,style=MaterialTheme.typography.labelLarge)}
                         val progress by animateFloatAsState(if(onDay.isEmpty())0f else onDay.count{it.isDone(day)}.toFloat()/onDay.size,spring(stiffness=Spring.StiffnessLow),label="daily progress")
                         LinearProgressIndicator(progress={progress},modifier=Modifier.fillMaxWidth().height(8.dp))
                     } }
                     if(onDay.isEmpty()) item { Section { Text(tr("No tasks","タスクはありません"), fontWeight = FontWeight.SemiBold); Text(tr("Tap + to add a task.","＋を押してタスクを追加。"), color = muted) } }
-                    items(onDay, key = { it.id }) { task -> TaskCard(task, day, { toggleTask(task.id,day) }, { editor = task; editOpen = true }, { move = task }, { remove = task },Modifier.animateItem()) }
-                    val overdue = state.tasks.filter { !it.unscheduled && it.repeat == Repeat.NONE && it.date < day && (!it.isDone(it.date) || recent[it.id]==it.date) && it.occurs(it.date) }
-                    if(screen == 0 && overdue.isNotEmpty()) { item { Text(tr("Overdue","期限超過")+" · "+overdue.size, color = Color(0xFFFFC878), style = MaterialTheme.typography.titleLarge) }; items(overdue, key = { "overdue-${it.id}" }) { task -> TaskCard(task, task.date, { toggleTask(task.id,task.date) }, { editor = task; editOpen = true }, { move = task }, { remove = task },Modifier.animateItem()) } }
+                    items(onDay, key = { it.id }) { task -> TaskCard(task, day, { toggleTask(task.id,day) }, { editor = task; editOpen = true }, { move = task }, { remove = task },Modifier.animateItem(fadeInSpec=null,placementSpec=tween(220,easing=FastOutSlowInEasing),fadeOutSpec=tween(150))) }
+                    if(screen == 0 && overdue.isNotEmpty()) { item { Text(tr("Overdue","期限超過")+" · "+overdue.size, color = Color(0xFFFFC878), style = MaterialTheme.typography.titleLarge) }; items(overdue, key = { "overdue-${it.id}" }) { task -> TaskCard(task, task.date, { toggleTask(task.id,task.date) }, { editor = task; editOpen = true }, { move = task }, { remove = task },Modifier.animateItem(fadeInSpec=null,placementSpec=tween(220,easing=FastOutSlowInEasing),fadeOutSpec=tween(150))) } }
                     if(screen == 0) {
-                        val backlog=state.tasks.filter { it.unscheduled && (!it.isDone(it.date) || recent[it.id]==it.date) }
                         if(backlog.isNotEmpty()) {
                             item { Text(tr("Unscheduled","日付なし")+" · "+backlog.size, style=MaterialTheme.typography.titleLarge) }
-                            items(backlog,key={"backlog-${it.id}"}) { task -> TaskCard(task,task.date,{toggleTask(task.id,task.date)},{editor=task;editOpen=true},{move=task},{remove=task},Modifier.animateItem()) }
+                            items(backlog,key={"backlog-${it.id}"}) { task -> TaskCard(task,task.date,{toggleTask(task.id,task.date)},{editor=task;editOpen=true},{move=task},{remove=task},Modifier.animateItem(fadeInSpec=null,placementSpec=tween(220,easing=FastOutSlowInEasing),fadeOutSpec=tween(150))) }
                         }
                     }
                 }
@@ -190,14 +213,14 @@ class MainActivity: ComponentActivity() {
         }
         }
     }
-    if(editOpen) TaskEditor(editor, day, { editOpen = false }, { t -> commit(state.copy(tasks = state.tasks.filterNot { it.id == t.id } + t)); editOpen = false })
+    if(editOpen) TaskEditor(editor, day, { editOpen = false }, { t -> if(commit(state.copy(tasks = state.tasks.filterNot { it.id == t.id } + t)))editOpen = false })
     if(checkOpen) CheckEditor(day,state.checkins.find { it.date == day }, { checkOpen = false }, { c -> commit(state.copy(checkins = state.checkins.filterNot { it.date == c.date } + c)); checkOpen = false })
     if(goalOpen) GoalEditor(goalEdit,{ goalOpen = false }, { g -> commit(state.copy(goals = state.goals.filterNot { it.id == g.id } + g)); goalOpen = false })
     removeGoal?.let { g -> AlertDialog(onDismissRequest = { removeGoal = null }, title = { Text(tr("Delete goal?","目標を削除しますか？")) }, text = { Text(g.title) }, confirmButton = { TextButton(onClick = { commit(state.copy(goals = state.goals.filterNot { it.id == g.id })); removeGoal = null }) { Text(tr("Delete","削除")) } }, dismissButton = { TextButton(onClick = { removeGoal = null }) { Text(tr("Cancel","キャンセル")) } }) }
     move?.let { t -> val occurrence = if(t.occurs(day)) day else t.date; MoveDialog(occurrence, { move = null }, { target -> commit(state.copy(tasks = state.tasks.filterNot { it.id == t.id } + reschedule(t,occurrence,target))); move = null }) }
     remove?.let { t -> AlertDialog(onDismissRequest = { remove = null }, title = { Text(tr("Delete task?","タスクを削除しますか？")) }, text = { Text(if(t.repeat == Repeat.NONE) t.displayTitle() else t.displayTitle()+"\n"+tr("The entire series and its history will be deleted.","シリーズと履歴がすべて削除されます。")) }, confirmButton = { TextButton(onClick = { commit(state.copy(tasks = state.tasks.filterNot { it.id == t.id },deletedSheetIds=if(t.id.startsWith("sheet:"))state.deletedSheetIds+t.id else state.deletedSheetIds)); remove = null }) { Text(tr("Delete","削除")) } }, dismissButton = { TextButton(onClick = { remove = null }) { Text(tr("Cancel","キャンセル")) } }) }
     LaunchedEffect(timer) { while(true) { timer.tick(); kotlinx.coroutines.delay(500L) } }
-    if(settings) AlertDialog(onDismissRequest = { settings = false }, title = { Text(tr("Settings","設定")+" · 0.4.0") }, text = { Column(Modifier.heightIn(max=480.dp).verticalScroll(rememberScrollState()),verticalArrangement = Arrangement.spacedBy(8.dp)) { PreferenceControls(prefs); HorizontalDivider(); Text(tr("Local storage. Export a backup before uninstalling.","端末内に保存されます。アンインストール前にバックアップを作成してください。")); OutlinedButton(onClick = { settings = false; export.launch("secretary-backup.json") }, enabled = !readBlocked, modifier = Modifier.fillMaxWidth()) { Text(tr("Export JSON","JSONをエクスポート")) }; OutlinedButton(onClick = { settings = false; importLauncher.launch(arrayOf("application/json","text/plain","application/octet-stream")) }, modifier = Modifier.fillMaxWidth()) { Text(tr("Import JSON","JSONをインポート")) }; OutlinedButton(onClick={settings=false;sheetLauncher.launch(arrayOf("text/csv","text/plain","application/vnd.ms-excel","application/octet-stream","*/*"))},enabled=!readBlocked,modifier=Modifier.fillMaxWidth()){Text(tr("Import / refresh Sheets CSV","Sheets CSVの更新・追加"))}; Text(tr("Refreshes unchanged tasks from Sheets. Local edits and deletions are protected. The source sheet is not changed.","未編集のタスクを更新します。ローカルの変更・削除は保持され、元のシートは変更されません。"),color=muted) } }, confirmButton = { TextButton(onClick = { settings = false }) { Text(tr("Close","閉じる")) } })
+    if(settings) AlertDialog(onDismissRequest = { settings = false }, title = { Text(tr("Settings","設定")+" · 0.5.0") }, text = { Column(Modifier.heightIn(max=480.dp).verticalScroll(rememberScrollState()),verticalArrangement = Arrangement.spacedBy(8.dp)) { PreferenceControls(prefs); HorizontalDivider(); Text(tr("Local storage. Export a backup before uninstalling.","端末内に保存されます。アンインストール前にバックアップを作成してください。")); OutlinedButton(onClick = { settings = false; export.launch("secretary-backup.json") }, enabled = !readBlocked, modifier = Modifier.fillMaxWidth()) { Text(tr("Export JSON","JSONをエクスポート")) }; OutlinedButton(onClick = { settings = false; importLauncher.launch(arrayOf("application/json","text/plain","application/octet-stream")) }, modifier = Modifier.fillMaxWidth()) { Text(tr("Import JSON","JSONをインポート")) }; OutlinedButton(onClick={settings=false;sheetLauncher.launch(arrayOf("text/csv","text/plain","application/vnd.ms-excel","application/octet-stream","*/*"))},enabled=!readBlocked,modifier=Modifier.fillMaxWidth()){Text(tr("Import / refresh Sheets CSV","Sheets CSVの更新・追加"))}; Text(tr("Refreshes unchanged tasks from Sheets. Local edits and deletions are protected. The source sheet is not changed.","未編集のタスクを更新します。ローカルの変更・削除は保持され、元のシートは変更されません。"),color=muted) } }, confirmButton = { TextButton(onClick = { settings = false }) { Text(tr("Close","閉じる")) } })
     sheetCandidate?.let { result ->
         val plan=remember(state,result){SheetRefresh.plan(state,result.tasks)}
         AlertDialog(onDismissRequest={sheetCandidate=null},title={Text(tr("Review task refresh","タスク更新を確認"))},text={
@@ -212,37 +235,36 @@ class MainActivity: ComponentActivity() {
         },confirmButton={TextButton(enabled=plan.added+plan.updated>0,onClick={if(commit(state.copy(tasks=plan.tasks)))sheetCandidate=null}){Text(tr("Apply refresh","更新を適用"))}},dismissButton={TextButton(onClick={sheetCandidate=null}){Text(tr("Close","閉じる"))}})
     }
     importCandidate?.let { candidate -> AlertDialog(onDismissRequest = { importCandidate = null }, title = { Text(tr("Restore backup?","バックアップを復元しますか？")) }, text = { Text(tr("Current data will be replaced.","現在のデータが置き換えられます。")+" "+tr("Tasks","タスク")+": ${candidate.tasks.size} · "+tr("Goals","目標")+": ${candidate.goals.size} · "+tr("Check-ins","振り返り")+": ${candidate.checkins.size}") }, confirmButton = { TextButton(onClick = { commit(candidate,true); importCandidate = null }) { Text(tr("Replace","置き換える")) } }, dismissButton = { TextButton(onClick = { importCandidate = null }) { Text(tr("Cancel","キャンセル")) } }) }
-    error?.let { e -> AlertDialog(onDismissRequest = { error = null }, title = { Text(tr("Error","エラー")) }, text = { Text(e) }, confirmButton = { TextButton(onClick = { error = null }) { Text("OK") } }) }
+    error?.let { e -> AlertDialog(onDismissRequest = { error = null }, title = { Text(tr("Error","エラー")) }, text = { Text(e) }, confirmButton = { TextButton(onClick = { error = null; if(saveFailed)commit(state,true) }) { Text(if(saveFailed)tr("Retry saving","保存を再試行") else "OK") } }) }
 }
 
 @Composable private fun Heading(title: String, subtitle: String) { Column(verticalArrangement = Arrangement.spacedBy(4.dp)) { Text(title, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold); Text(subtitle,color=muted) } }
 @Composable private fun Section(content: @Composable ColumnScope.() -> Unit) { Surface(color = panel, shape = RoundedCornerShape(24.dp), modifier = Modifier.fillMaxWidth()) { Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp), content = content) } }
-@Composable private fun Metric(label: String, value: String, modifier: Modifier) { Surface(modifier, shape = RoundedCornerShape(20.dp), color = panel) { Column(Modifier.padding(12.dp)) { Text(label,color=muted,style=MaterialTheme.typography.labelSmall); AnimatedContent(targetState=value,transitionSpec={fadeIn(tween(160)) togetherWith fadeOut(tween(100))},label="metric"){ v -> Text(v,color=lavender,style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold) } } } }
+@Composable private fun Metric(label: String, value: String, modifier: Modifier) { Surface(modifier, shape = RoundedCornerShape(20.dp), color = panel) { Column(Modifier.padding(12.dp)) { Text(label,color=muted,style=MaterialTheme.typography.labelSmall); Text(value,color=lavender,style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold) } } }
 @Composable private fun TaskCard(t:Task,day:LocalDate,toggle:()->Unit,edit:()->Unit,move:()->Unit,remove:()->Unit,modifier:Modifier=Modifier) {
     val done=t.isDone(day)
     val colorScheme=MaterialTheme.colorScheme
     val cardColor by animateColorAsState(if(done)colorScheme.secondaryContainer else colorScheme.surfaceContainerLow,tween(260),label="task surface")
     val titleColor by animateColorAsState(if(done)colorScheme.onSecondaryContainer.copy(alpha=.72f) else colorScheme.onSurface,tween(250),label="title color")
-    val scale=remember(t.id,day){Animatable(1f)}
+    val checkScale=remember(t.id,day){Animatable(1f)}
     var previous by remember(t.id,day){mutableStateOf(done)}
     LaunchedEffect(done){
-        if(done&&!previous){scale.snapTo(.86f);scale.animateTo(1f,spring(dampingRatio=Spring.DampingRatioMediumBouncy,stiffness=Spring.StiffnessMediumLow))}
-        else scale.snapTo(1f)
+        val newlyCompleted=done&&!previous
         previous=done
+        if(newlyCompleted){checkScale.snapTo(.86f);checkScale.animateTo(1.13f,tween(100));checkScale.animateTo(1f,tween(150,easing=FastOutSlowInEasing))}
+        else checkScale.snapTo(1f)
     }
-    val checkScale by animateFloatAsState(if(done)1.12f else 1f,spring(dampingRatio=Spring.DampingRatioMediumBouncy),label="check")
     val accent=t.area.tint()
-    Surface(color=cardColor,shape=RoundedCornerShape(22.dp),modifier=modifier.fillMaxWidth().animateContentSize(spring(stiffness=Spring.StiffnessMediumLow)).scale(scale.value),tonalElevation=if(done)0.dp else 1.dp) {
+    Surface(color=cardColor,shape=RoundedCornerShape(22.dp),modifier=modifier.fillMaxWidth(),tonalElevation=0.dp) {
         Row(Modifier.padding(horizontal=12.dp,vertical=12.dp),verticalAlignment=Alignment.CenterVertically) {
             Box(Modifier.width(4.dp).height(58.dp).background(if(done)colorScheme.secondary else accent,RoundedCornerShape(4.dp)))
             Spacer(Modifier.width(8.dp))
-            Box(Modifier.scale(checkScale)){
+            Box(Modifier.graphicsLayer{scaleX=checkScale.value;scaleY=checkScale.value}){
                 Checkbox(checked=done,onCheckedChange={toggle()},modifier=Modifier.semantics{contentDescription=tr("Complete task","タスクを完了")+": "+t.displayTitle()})
             }
             Column(Modifier.weight(1f).clickable(onClick=edit),verticalArrangement=Arrangement.spacedBy(4.dp)){
                 Text("${t.time?.toString() ?: tr("No time","時刻なし")} · ${if(t.minutes==0)tr("No estimate","見積もりなし")else minutesLabel(t.minutes)} · ${t.area.display()}",color=colorScheme.onSurfaceVariant,style=MaterialTheme.typography.labelSmall)
                 Text(t.displayTitle(),color=titleColor,style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Medium,textDecoration=if(done)TextDecoration.LineThrough else TextDecoration.None)
-                AnimatedVisibility(visible=done,enter=fadeIn()+expandVertically(),exit=fadeOut()+shrinkVertically()){Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(4.dp)){Icon(Icons.Default.CheckCircle,contentDescription=null,tint=colorScheme.secondary,modifier=Modifier.size(16.dp));Text(tr("Completed","完了"),color=colorScheme.onSecondaryContainer,style=MaterialTheme.typography.labelMedium)}}
                 if(t.repeat!=Repeat.NONE)Text(t.repeat.label() + if(t.interval>1)" · "+tr("Interval","間隔")+" ${t.interval}" else "",color=colorScheme.onSurfaceVariant,style=MaterialTheme.typography.labelSmall)
                 if(t.source["Дедлайн"].orEmpty().isNotBlank())Text(tr("Deadline","期限")+": "+t.source["Дедлайн"].orEmpty(),color=colorScheme.onSurfaceVariant,style=MaterialTheme.typography.labelSmall)
             }
@@ -262,10 +284,6 @@ class MainActivity: ComponentActivity() {
 
 @Composable private fun Field(value: String, change: (String)->Unit, label: String, numeric: Boolean=false) { OutlinedTextField(value=value,onValueChange=change,label={Text(label)},modifier=Modifier.fillMaxWidth(),singleLine=true,keyboardOptions=KeyboardOptions(keyboardType=if(numeric) KeyboardType.Number else KeyboardType.Text)) }
 @Composable private fun <T> Choice(label: String, options: List<T>, current: T, show: (T)->String, change: (T)->Unit) { var open by remember { mutableStateOf(false) }; Box { OutlinedButton(onClick={open=true},modifier=Modifier.fillMaxWidth()) { Text("$label: ${show(current)}") }; DropdownMenu(expanded=open,onDismissRequest={open=false}) { options.forEach { value -> DropdownMenuItem(text={Text(show(value))},onClick={change(value);open=false}) } } } }
-@Composable private fun TaskEditor(task: Task?, day: LocalDate, dismiss: ()->Unit, save: (Task)->Unit) {
-    var title by remember { mutableStateOf(task?.title ?: "") }; var english by remember { mutableStateOf(task?.english ?: "") }; var date by remember { mutableStateOf(if(task?.unscheduled==true) "" else (task?.date ?: day).toString()) }; var time by remember { mutableStateOf(task?.time?.toString() ?: "") }; var mins by remember { mutableStateOf((task?.minutes ?: 30).toString()) }; var area by remember { mutableStateOf(task?.area ?: Area.OTHER) }; var repeat by remember { mutableStateOf(task?.repeat ?: Repeat.NONE) }; var priority by remember { mutableStateOf(task?.priority ?: 2) }; var err by remember { mutableStateOf("") }
-    AlertDialog(onDismissRequest=dismiss,title={Text(if(task==null) tr("New task","新しいタスク") else if(task.repeat!=Repeat.NONE) tr("Edit recurring series","繰り返しを編集") else tr("Edit task","タスクを編集"))},text={ LazyColumn(Modifier.heightIn(max=420.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) { item { Field(title,{title=it},tr("Task title","タスク名")) }; item { Field(english,{english=it},tr("English translation (optional)","英語訳（任意）")) }; item { Field(date,{date=it},tr("Date YYYY-MM-DD (optional)","日付 YYYY-MM-DD（任意）")) }; item { Field(time,{time=it},tr("Time HH:MM (optional)","時刻 HH:MM（任意）")) }; item { Field(mins,{mins=it},tr("Duration (minutes)","所要時間（分）"),true) }; item { Choice(tr("Category","カテゴリ"),Area.entries.toList(),area,{it.display()},{area=it}) }; item { Choice(tr("Repeat","繰り返し"),Repeat.entries.toList(),repeat,{it.label()},{repeat=it}) }; item { Choice(tr("Priority","優先度"),listOf(1,2,3),priority,{listOf(tr("Low","低"),tr("Medium","中"),tr("High","高"))[it-1]},{priority=it}) }; if(task!=null && task.completed.isNotEmpty()) item { Text(tr("Changing duration or category also changes past statistics for this series.","時間やカテゴリを変更すると、このシリーズの過去の統計も変わります。"),color=muted) }; if(err.isNotBlank()) item { Text(err,color=secretaryColorScheme.error) } } },confirmButton={TextButton(onClick={runCatching { require(title.isNotBlank()) { tr("Enter a title","名前を入力してください") }; val undated=date.isBlank(); val d=if(undated)LocalDate.of(1970,1,1) else LocalDate.parse(date.trim()); require(!undated || repeat==Repeat.NONE) { tr("Repeating tasks need a date","繰り返しには日付が必要です") }; val t=time.trim().takeIf{it.isNotBlank()}?.let(LocalTime::parse); val m=mins.toInt(); require(m in 0..1440) { tr("Duration must be 0–1440 minutes","所要時間は0〜1440分です") }; require(task == null || task.completed.isEmpty() || (d == task.date && repeat == task.repeat)) { tr("Create a new series to change recurrence or start date after completion.","完了履歴のあるシリーズの日付や繰り返しを変更するには新しいシリーズを作成してください。") }; (task ?: Task(title=title,date=d)).copy(title=title.trim(),english=english.trim(),date=d,time=t,minutes=m,area=area,repeat=repeat,priority=priority,unscheduled=undated,interval=if(task!=null && task.repeat==repeat)task.interval else 1,weekdays=if(task!=null && task.repeat==repeat)task.weekdays else emptySet(),until=if(task!=null && task.repeat==repeat)task.until else null,maxOccurrences=if(task!=null && task.repeat==repeat)task.maxOccurrences else null,monthDay=if(task!=null && task.repeat==repeat)task.monthDay else null,monthWeek=if(task!=null && task.repeat==repeat)task.monthWeek else null,monthWeekday=if(task!=null && task.repeat==repeat)task.monthWeekday else null) }.onSuccess(save).onFailure { err=tr("Check the entered values","入力内容を確認してください") } }){Text(tr("Save","保存"))}},dismissButton={TextButton(onClick=dismiss){Text(tr("Cancel","キャンセル"))}})
-}
 @Composable private fun MoveDialog(day: LocalDate, dismiss: ()->Unit, save: (LocalDate)->Unit) { var target by remember { mutableStateOf(day.plusDays(1).toString()) }; var err by remember { mutableStateOf("") }; AlertDialog(onDismissRequest=dismiss,title={Text(tr("Reschedule task","タスクの日付を変更"))},text={Column { Text(tr("Only the selected occurrence is moved.","選択した回のみ変更します。")); Field(target,{target=it},tr("Date YYYY-MM-DD","日付 YYYY-MM-DD")); if(err.isNotBlank()) Text(err,color=secretaryColorScheme.error) }},confirmButton={TextButton(onClick={runCatching{LocalDate.parse(target.trim())}.onSuccess(save).onFailure{err=tr("Invalid date","無効な日付")}}){Text(tr("Reschedule","日付を変更"))}},dismissButton={TextButton(onClick=dismiss){Text(tr("Cancel","キャンセル"))}}) }
 @Composable private fun GoalEditor(goal: Goal?, dismiss: ()->Unit, save: (Goal)->Unit) { var title by remember { mutableStateOf(goal?.title ?: "") }; var target by remember { mutableStateOf((goal?.target ?: 600).toString()) }; var area by remember { mutableStateOf(goal?.area ?: Area.JAPANESE) }; var start by remember { mutableStateOf((goal?.start ?: LocalDate.now()).toString()) }; var err by remember { mutableStateOf("") }; AlertDialog(onDismissRequest=dismiss,title={Text(tr("Goal","目標"))},text={Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { Field(title,{title=it},tr("Title","名前")); Field(target,{target=it},tr("Target time (minutes)","目標時間（分）"),true); Field(start,{start=it},tr("Start date YYYY-MM-DD","開始日 YYYY-MM-DD")); Choice(tr("Category","カテゴリ"),Area.entries.toList(),area,{it.display()},{area=it}); if(err.isNotBlank()) Text(err,color=secretaryColorScheme.error) }},confirmButton={TextButton(onClick={runCatching { require(title.isNotBlank()); val m=target.toInt(); require(m>0); val d=LocalDate.parse(start); (goal ?: Goal(title=title,target=m,area=area)).copy(title=title.trim(),target=m,area=area,start=d) }.onSuccess(save).onFailure{err=tr("Check the title, date and target time","名前、日付、目標時間を確認してください")}}){Text(tr("Save","保存"))}},dismissButton={TextButton(onClick=dismiss){Text(tr("Cancel","キャンセル"))}}) }
 @Composable private fun CheckEditor(day: LocalDate, check: Checkin?, dismiss: ()->Unit, save: (Checkin)->Unit) { var energy by remember { mutableStateOf((check?.energy ?: 5).toFloat()) }; var motivation by remember { mutableStateOf((check?.motivation ?: 5).toFloat()) }; var sleep by remember { mutableStateOf(check?.sleep?.toString() ?: "") }; var notes by remember { mutableStateOf(check?.notes ?: "") }; var err by remember { mutableStateOf("") }; AlertDialog(onDismissRequest=dismiss,title={Text(tr("Daily check-in","今日の振り返り")+" · $day")},text={Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { Text(tr("Energy","活力")+": ${energy.toInt()}/10"); Slider(value=energy,onValueChange={energy=it},valueRange=1f..10f,steps=8); Text(tr("Motivation","意欲")+": ${motivation.toInt()}/10"); Slider(value=motivation,onValueChange={motivation=it},valueRange=1f..10f,steps=8); Field(sleep,{sleep=it},tr("Sleep (hours, e.g. 7.5)","睡眠時間（例：7.5）")); OutlinedTextField(value=notes,onValueChange={notes=it},label={Text(tr("What went well? What got in the way?","うまくいったこと、妨げになったことは？"))},modifier=Modifier.fillMaxWidth(),minLines=2); if(err.isNotBlank()) Text(err,color=secretaryColorScheme.error) }},confirmButton={TextButton(onClick={runCatching{val h=sleep.replace(',','.').toDouble(); require(h in 0.0..24.0); Checkin(day,energy.toInt(),motivation.toInt(),h,notes.trim())}.onSuccess(save).onFailure{err=tr("Enter sleep hours from 0 to 24","睡眠時間は0〜24時間で入力してください")}}){Text(tr("Save","保存"))}},dismissButton={TextButton(onClick=dismiss){Text(tr("Cancel","キャンセル"))}}) }
