@@ -15,3 +15,6 @@ Replace Code.gs in the existing project, save, then Manage deployments > Edit > 
 
 ### List catalog extension (v0.10)
 Replace Code.gs and deploy a new version of the existing deployment. No change to token, URL, or manifest. The connector creates Secretary List Catalog on the first list metadata write, with ID, Source name, Display name and Deleted columns. The original task rows are not renamed or deleted when collection metadata changes. Old Android clients ignore the optional catalog data. List writes compare the expected previous record; conflicting writes are rejected for user review.
+
+### Shared memory (v0.17.1)
+Deploy a new version of Code.gs on the existing deployment. The optional authenticated memoryPull action reads only rows with TRUE in column D of Secretary Memory. Exact header: Category, Topic, Memory, Share with Secretary AI, Updated. It returns a bounded read-only snapshot; task pulls never include the profile. No token or URL change. Keep the spreadsheet private.

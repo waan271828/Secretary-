@@ -136,6 +136,11 @@ internal class SheetsConnection(context:Context){
         val response=request(JSONObject().put("action","listPush").put("record",record.json()).put("expected",expected?.json()?:JSONObject.NULL))
         return CollectionPush(response.optBoolean("conflict"),response.optJSONObject("record")?.let{CollectionRecord.fromJson(it)})
     }
+    fun fetchSharedMemory():List<SharedMemoryRecord>{
+        val result=request(JSONObject().put("action","memoryPull"))
+        val array=result.optJSONArray("memory")?:throw SheetsFailure("Update Apps Script to support shared memory")
+        return decodeSharedMemory(array)
+    }
     private fun request(body:JSONObject):JSONObject{
         val url=endpoint
         require(validSheetsEndpoint(url))

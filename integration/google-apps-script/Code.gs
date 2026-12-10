@@ -19,6 +19,7 @@ function doPost(e) {
     const props = PropertiesService.getScriptProperties();
     if (!equalToken_(request.token, props.getProperty('SECRETARY_TOKEN'))) return reply_({ok:false});
     const book = SpreadsheetApp.openById(props.getProperty('SECRETARY_SPREADSHEET_ID'));
+    if (request.action === 'memoryPull') return memoryPull_(book);
     const sheet = book.getSheetByName(SHEET_NAME);
     if (!sheet || sheet.getLastRow() < 1 || sheet.getLastRow() > MAX_ROWS) return reply_({ok:false});
     if (request.action === 'listPush') return listPush_(book,request);
@@ -158,4 +159,27 @@ function listPush_(book,request){
     SpreadsheetApp.flush();
     return reply_({ok:true,version:2,record:r});
   }finally{lock.releaseLock();}
+}
+
+
+// Read only explicitly enabled memory records. Never include memory in routine task pulls.
+function memoryPull_(book) {
+  const sheet = book.getSheetByName('Secretary Memory');
+  if (!sheet) return reply_({ok:true,version:2,memory:[]});
+  const last = sheet.getLastRow();
+  if(last<1 || last>1000) return reply_({ok:false,error:'Invalid memory sheet size'});
+  const data=sheet.getRange(1,1,last,5).getValues();
+  const expected=['Category','Topic','Memory','Share with Secretary AI','Updated'];
+  if(JSON.stringify(data[0])!==JSON.stringify(expected)) return reply_({ok:false,error:'Invalid memory headers'});
+  const rows=[];
+  let size=0;
+  for(const row of data.slice(1)){
+    if(row[3]!==true || !String(row[2]).trim()) continue;
+    const category=String(row[0]),topic=String(row[1]),value=String(row[2]);
+    if(category.length>80||topic.length>200||value.length>4000) return reply_({ok:false,error:'Memory record too large'});
+    size+=category.length+topic.length+value.length;
+    if(rows.length>=200||size>60000) return reply_({ok:false,error:'Enabled memory exceeds the context limit'});
+    rows.push({category:category,topic:topic,value:value});
+  }
+  return reply_({ok:true,version:2,memory:rows});
 }
