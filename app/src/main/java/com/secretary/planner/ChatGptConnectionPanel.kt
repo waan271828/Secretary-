@@ -1,0 +1,154 @@
+package com.secretary.planner
+
+import android.content.Intent
+import android.net.Uri
+import androidx.compose.foundation.layout.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.CancellationException
+
+@Composable internal fun ChatGptConnectionPanel(){
+    val context=LocalContext.current
+    val vault=remember{ChatVault(context)}
+    val scope=rememberCoroutineScope()
+    var profiles by remember{mutableStateOf(ChatProfiles(emptyList(),null))}
+    var loaded by remember{mutableStateOf(false)}
+    var busy by remember{mutableStateOf(false)}
+    var message by remember{mutableStateOf("")}
+    var error by remember{mutableStateOf(false)}
+    var attempt by remember{mutableStateOf<LoginAttempt?>(null)}
+    var models by remember{mutableStateOf<List<ChatModel>>(emptyList())}
+    var selected by remember{mutableStateOf<String?>(null)}
+    var menu by remember{mutableStateOf(false)}
+    var accountMenu by remember{mutableStateOf(false)}
+    fun clearModels(){models=emptyList();selected=null}
+    fun report(e:Exception){
+        error=true
+        message=when(e){
+            is ChatAuthError->e.message.orEmpty()
+            is java.net.SocketTimeoutException->tr("Connection timed out.","接続がタイムアウトしました。")
+            is java.net.UnknownHostException->tr("OpenAI service is unreachable.","OpenAIに接続できません。")
+            is javax.net.ssl.SSLException->tr("Secure connection failed.","安全な接続に失敗しました。")
+            else->tr("Connection failed: ","接続失敗：")+e.javaClass.simpleName
+        }
+    }
+    LaunchedEffect(Unit){
+        try{profiles=withContext(Dispatchers.IO){vault.load()};loaded=true}
+        catch(e:CancellationException){throw e}catch(e:Exception){report(e)}
+    }
+    val active=profiles.active
+    fun launchWork(block:suspend ()->Unit){
+        if(busy||!loaded)return
+        busy=true;message="";error=false
+        scope.launch{
+            try{block()}catch(e:CancellationException){throw e}catch(e:Exception){report(e)}
+            finally{busy=false}
+        }
+    }
+    fun signIn(previous:ChatAccount?){
+        launchWork{
+            val pending=withContext(Dispatchers.IO){ChatProtocol.prepare(vault.hostId(),previous)}
+            attempt=pending
+            try{
+                context.startActivity(Intent(Intent.ACTION_VIEW,pending.url))
+                message=tr("Finish authorization in your browser, then return to Secretary.","ブラウザで認証を完了してからSecretaryに戻ってください。")
+                val account=withContext(Dispatchers.IO){
+                    val callback=pending.await()
+                    pending.close()
+                    ChatProtocol.exchange(pending,callback)
+                }
+                profiles=withContext(Dispatchers.IO){vault.update(account)}
+                clearModels()
+                message=if(account.planAllowed)tr("Signed in. ChatGPT plan access granted. Load models to test inference.","ログイン済み。ChatGPTプランの利用が許可されました。モデルを取得してテストしてください。")else tr("Signed in, but ChatGPT plan access was not granted.","ログイン済みですが、ChatGPTプランの利用が許可されていません。")
+            }finally{pending.close();attempt=null}
+        }
+    }
+    suspend fun freshAccount():ChatAccount{
+        val account=profiles.active?:throw ChatAuthError("No active account.")
+        if(!account.planAllowed)throw ChatAuthError("ChatGPT plan access was not granted.")
+        if(account.expiresAt>System.currentTimeMillis()+60_000)return account
+        val refreshed=withContext(Dispatchers.IO){ChatProtocol.refresh(account)}
+        profiles=withContext(Dispatchers.IO){vault.update(refreshed)}
+        if(!refreshed.planAllowed)throw ChatAuthError("ChatGPT plan permission is no longer available.")
+        return refreshed
+    }
+    // A browser switch stops the Activity but does not dispose this composition. If the
+    // user leaves the AI page, close the listener rather than leaving an OAuth port open.
+    val latestAttempt by rememberUpdatedState(attempt)
+    DisposableEffect(Unit){onDispose{latestAttempt?.close()}}
+    ElevatedCard(Modifier.fillMaxWidth()){
+        Column(Modifier.padding(18.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
+            Text(tr("ChatGPT connection","ChatGPT接続"),style=MaterialTheme.typography.titleLarge)
+            Text(tr("Experimental · Use your eligible ChatGPT plan, subject to OpenAI authorization. No API key is requested.","実験機能・OpenAIの認証により対象のChatGPTプランを利用します。APIキーは不要です。"),style=MaterialTheme.typography.bodySmall)
+            if(!loaded&&!error)CircularProgressIndicator(Modifier.size(24.dp))
+            if(active!=null){
+                Text(active.email.ifBlank{tr("ChatGPT account","ChatGPTアカウント")},style=MaterialTheme.typography.titleMedium)
+                Text(if(active.planAllowed)tr("Plan permission granted","プラン利用許可済み")else if(active.signedIn)tr("Identity connected · plan permission unavailable","ログイン済み・プラン未許可")else tr("Signed out","ログアウト済み"),style=MaterialTheme.typography.bodyMedium)
+            }
+            if(profiles.accounts.isNotEmpty()){
+                Box{
+                    OutlinedButton(onClick={accountMenu=true},enabled=!busy&&loaded,modifier=Modifier.fillMaxWidth()){Text(tr("Switch account","アカウントを切り替え"));Icon(Icons.Default.ArrowDropDown,null)}
+                    DropdownMenu(accountMenu,{accountMenu=false}){
+                        profiles.accounts.forEach{account->
+                            DropdownMenuItem(text={Text(account.email.ifBlank{tr("ChatGPT account","ChatGPTアカウント")}+" · "+account.clientId.takeLast(6))},onClick={
+                                accountMenu=false;launchWork{profiles=withContext(Dispatchers.IO){vault.select(account.clientId)};clearModels()}
+                            })
+                        }
+                    }
+                }
+            }
+            if(active?.planAllowed!=true){
+                Button(onClick={signIn(active)},enabled=loaded&&!busy,modifier=Modifier.fillMaxWidth()){
+                    Text(if(active?.signedIn==true)tr("Enable ChatGPT plan usage","ChatGPTプランの利用を許可")else tr("Continue with ChatGPT","ChatGPTで続行"))
+                }
+            }
+            if(active!=null)OutlinedButton(onClick={signIn(null)},enabled=loaded&&!busy,modifier=Modifier.fillMaxWidth()){Text(tr("Add account","アカウントを追加"))}
+            if(active?.planAllowed==true){
+                OutlinedButton(onClick={launchWork{
+                    val account=freshAccount()
+                    models=withContext(Dispatchers.IO){ChatProtocol.models(account)}
+                    selected=models.firstOrNull()?.slug
+                    message=if(models.isEmpty())tr("No selectable models were returned.","選択可能なモデルがありません。")else tr("Model catalog loaded.","モデル一覧を取得しました。")
+                }},enabled=!busy,modifier=Modifier.fillMaxWidth()){Text(tr("Load available models","利用可能なモデルを取得"))}
+                if(models.isNotEmpty()){
+                    Box{
+                        OutlinedButton(onClick={menu=true},enabled=!busy,modifier=Modifier.fillMaxWidth()){
+                            Text(models.find{it.slug==selected}?.name.orEmpty(),Modifier.weight(1f));Icon(Icons.Default.ArrowDropDown,null)
+                        }
+                        DropdownMenu(menu,{menu=false}){
+                            models.forEach{model->DropdownMenuItem(text={Text(model.name)},onClick={selected=model.slug;menu=false})}
+                        }
+                    }
+                    Button(onClick={launchWork{
+                        val account=freshAccount();val slug=selected?:throw ChatAuthError("Select a model.")
+                        val response=withContext(Dispatchers.IO){ChatProtocol.test(account,slug)}
+                        message=tr("Inference completed: ","推論完了：")+response
+                    }},enabled=!busy&&selected!=null,modifier=Modifier.fillMaxWidth()){Text(tr("Test AI connection","AI接続をテスト"))}
+                    Text(tr("This test uses your ChatGPT allowance and sends no planner data.","このテストはChatGPTの利用枠を使用し、予定データを送信しません。"),style=MaterialTheme.typography.bodySmall)
+                }
+            }
+            if(active?.signedIn==true)TextButton(onClick={launchWork{
+                val account=profiles.active?:return@launchWork
+                val revoked=withContext(Dispatchers.IO){ChatProtocol.revoke(account)}
+                profiles=withContext(Dispatchers.IO){vault.update(account.copy(idToken="",accessToken="",refreshToken="",scopes="",expiresAt=0))}
+                clearModels()
+                error=!revoked
+                message=if(revoked)tr("Signed out.","ログアウトしました。")else tr("Signed out locally. Remote revocation was not confirmed; disconnect Secretary in ChatGPT settings.","端末からログアウトしました。リモートの取り消しを確認できません。ChatGPTの設定から接続を解除してください。")
+            }},enabled=!busy){Text(tr("Sign out","ログアウト"))}
+            if(busy){
+                LinearProgressIndicator(Modifier.fillMaxWidth())
+                if(attempt!=null)TextButton(onClick={attempt?.close()}){Text(tr("Cancel sign-in","ログインをキャンセル"))}
+            }
+            if(message.isNotBlank())Text(message,color=if(error)MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,style=MaterialTheme.typography.bodyMedium)
+            TextButton(onClick={context.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse("https://chatgpt.com/settings/usage")))}){Text(tr("Manage ChatGPT usage","ChatGPTの使用量を管理"))}
+        }
+    }
+}
