@@ -97,7 +97,7 @@ import androidx.lifecycle.Lifecycle
     DisposableEffect(Unit){onDispose{latestAttempt?.close()}}
     if(active?.planAllowed==true){
         key(active.clientId){
-            AiWorkspace(state,models,selected,{selected=it},busy,asking,{asking=it},
+            AiWorkspace(active.subject,state,models,selected,{selected=it},busy,asking,{asking=it},
                 loadModels={launchWork{
                     val account=freshAccount()
                     models=withContext(Dispatchers.IO){ChatProtocol.models(account)}
