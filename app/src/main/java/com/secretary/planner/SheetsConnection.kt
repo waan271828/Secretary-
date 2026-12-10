@@ -33,6 +33,8 @@ internal fun validSheetsEndpoint(value:String):Boolean = runCatching {
         u.rawQuery==null && u.rawFragment==null && Regex("/macros/s/[A-Za-z0-9_-]+/exec").matches(u.path)
 }.getOrDefault(false)
 
+private class SheetsFailure(message:String):Exception(message)
+
 internal class SheetsConnection(context:Context){
     private val prefs=context.getSharedPreferences("secretary-sheets",Context.MODE_PRIVATE)
     private val alias="secretary-sheets-token"
@@ -45,6 +47,7 @@ internal class SheetsConnection(context:Context){
     private var conflicts by mutableIntStateOf(prefs.getInt("conflicts",0))
     private var invalid by mutableIntStateOf(prefs.getInt("invalid",0))
     private var failed by mutableStateOf(false)
+    private var diagnostic by mutableStateOf("")
     val configured:Boolean get()=validSheetsEndpoint(endpoint)&&prefs.contains("secret")
     private fun key():SecretKey {
         val ks=KeyStore.getInstance("AndroidKeyStore").apply{load(null)}
@@ -83,7 +86,7 @@ internal class SheetsConnection(context:Context){
     fun status():String=when{
         busy->tr("Refreshing tasks…","タスクを更新中…")
         !configured->tr("Not connected","未接続")
-        failed->tr("Refresh failed. Check URL, token and network.","更新に失敗しました。URL、トークン、通信を確認してください。")
+        failed->tr("Refresh failed: ","更新失敗：")+diagnostic
         lastTime==0L->tr("Configured · not yet refreshed","設定済み・未更新")
         else->{
             val stamp=Instant.ofEpochMilli(lastTime).atZone(ZoneId.systemDefault()).format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm"))
@@ -95,11 +98,23 @@ internal class SheetsConnection(context:Context){
         lastTime=System.currentTimeMillis();failed=false
         prefs.edit().putLong("last",lastTime).putInt("added",added).putInt("updated",updated).putInt("conflicts",conflicts).putInt("invalid",invalid).apply()
     }
-    fun fail(){failed=true}
+    fun fail(error:Exception){
+        diagnostic=when(error){
+            is SheetsFailure -> error.message.orEmpty()
+            is java.net.UnknownHostException -> "DNS: Google endpoint not reachable"
+            is java.net.SocketTimeoutException -> "Network timeout"
+            is javax.net.ssl.SSLException -> "TLS connection failed"
+            is java.io.IOException -> "Network I/O failed"
+            is org.json.JSONException -> "Response is not valid JSON"
+            else -> "Local processing failed: "+error.javaClass.simpleName
+        }
+        failed=true
+    }
     fun fetch():SheetImportResult{
         val url=endpoint
         require(validSheetsEndpoint(url))
-        val payload=JSONObject().put("action","pull").put("token",decrypt()).toString().toByteArray(Charsets.UTF_8)
+        val token=try{decrypt()}catch(e:Exception){throw SheetsFailure("Stored token cannot be decrypted; enter it again")}
+        val payload=JSONObject().put("action","pull").put("token",token).toString().toByteArray(Charsets.UTF_8)
         var current=URL(url);var post=true
         repeat(4){
             val c=current.openConnection() as HttpsURLConnection
@@ -110,22 +125,23 @@ internal class SheetsConnection(context:Context){
                 val code=c.responseCode
                 if(code in listOf(301,302,303)){
                     val next=URL(current,requireNotNull(c.getHeaderField("Location")))
-                    require(next.protocol=="https"&&next.host=="script.googleusercontent.com"&&next.userInfo==null&&next.port==-1)
+                    if(next.protocol!="https"||next.host!="script.googleusercontent.com"||next.userInfo!=null||next.port!=-1)throw SheetsFailure("Unexpected redirect; verify deployment access is Anyone")
                     current=next;post=false
                 }else{
-                    require(code==200)
+                    if(code!=200)throw SheetsFailure("HTTP $code · check deployment URL and access")
                     val data=c.inputStream.use{input->
                         val out=java.io.ByteArrayOutputStream();val buffer=ByteArray(8192)
                         while(true){val n=input.read(buffer);if(n<0)break;require(out.size()+n<=12*1024*1024);out.write(buffer,0,n)}
                         out.toString("UTF-8")
                     }
                     val result=JSONObject(data)
-                    require(result.optBoolean("ok")&&result.optInt("version")==1)
+                    if(!result.optBoolean("ok"))throw SheetsFailure(if(result.optString("error")=="Unable to read task sheet")"Apps Script cannot read sheet; check authorization and spreadsheet ID" else "Apps Script rejected request; check SECRETARY_TOKEN and script properties")
+                    if(result.optInt("version")!=1)throw SheetsFailure("Unsupported connector version")
                     return SheetImport.decode(result.getString("csv"))
                 }
             }finally{c.disconnect()}
         }
-        error("Too many redirects")
+        throw SheetsFailure("Too many redirects")
     }
 }
 
