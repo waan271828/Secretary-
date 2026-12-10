@@ -1,5 +1,6 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
- <application android:allowBackup="false" android:label="Secretary" android:theme="@style/Theme.Secretary" android:icon="@drawable/ic_secretary">
+ <uses-permission android:name="android.permission.INTERNET"/>
+ <application android:usesCleartextTraffic="false" android:allowBackup="false" android:label="Secretary" android:theme="@style/Theme.Secretary" android:icon="@drawable/ic_secretary">
   <activity android:name=".MainActivity" android:exported="true" android:windowSoftInputMode="adjustResize">
    <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
   </activity>

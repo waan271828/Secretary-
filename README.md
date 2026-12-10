@@ -10,6 +10,7 @@ A native Android personal planner built with Kotlin and Jetpack Compose. Android
 - Material 3 motion: animated screen transitions, task completion feedback, strikethrough, task reordering, undo, haptics, and animated focus progress.
 - JSON backup for planner data, including imported-task deletion markers.
 - Full-screen Material 3 task editor with native date/time pickers, quick duration and category chips, recurrence interval and weekday controls.
+- Optional authenticated Google Sheets refresh over HTTPS, on demand or on app launch; Android Keystore encrypted token.
 - Ordered background persistence and lightweight rendering transitions; CI distributes a non-debuggable release APK signed with the same permanent certificate.
 
 ## Build and install
@@ -18,7 +19,7 @@ Download the Secretary-release-apk artifact from GitHub Actions and extract app-
 CI builds use a persistent signing key. Export a backup and uninstall the old debug-signed version once when migrating to the permanent certificate. Subsequent updates signed with that certificate preserve app data.
 
 ## Limitations
-CSV refresh is one-way; conflicting local versions are kept. Deletions recorded before v0.4 cannot be reconstructed. Live Sheets sync and ChatGPT sign-in are not implemented.
+CSV refresh is one-way; conflicting local versions are kept. Deletions recorded before v0.4 cannot be reconstructed. Google Sheets can also be refreshed directly through the optional read-only [Apps Script connector](integration/google-apps-script/README.md). Two-way synchronization and ChatGPT sign-in are not implemented.
 The focus timer stores its deadline locally and reconciles on reopening; background alerts and Android Live Updates are future work. Timer preferences and history are local, separate from planner JSON backups.
 
 ## CI signing
