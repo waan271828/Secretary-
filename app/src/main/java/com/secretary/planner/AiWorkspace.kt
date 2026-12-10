@@ -12,6 +12,8 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.outlined.*
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -127,20 +129,22 @@ private fun AiScope.label()=when(this){
             finally{setAsking(false)}
         }
     }
-    Card(Modifier.fillMaxWidth(),shape=androidx.compose.foundation.shape.RoundedCornerShape(24.dp),colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surfaceContainerLow)){
-        Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
-            Text(tr("AI workspace","AIワークスペース"),style=MaterialTheme.typography.titleLarge)
+    var controlsOpen by remember{mutableStateOf(false)}
+    Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(10.dp)){
+            Text(memory.active?.title?.ifBlank{tr("New conversation","新しい会話")}?:tr("New conversation","新しい会話"),style=MaterialTheme.typography.titleMedium)
             Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                OutlinedButton(onClick={chatsOpen=true},enabled=!disabled,modifier=Modifier.weight(1f)){Icon(Icons.Default.History,null);Spacer(Modifier.width(4.dp));Text(tr("Chats","会話"))}
-                OutlinedButton(onClick={profileOpen=true},enabled=!disabled,modifier=Modifier.weight(1f)){Icon(Icons.Default.Person,null);Spacer(Modifier.width(4.dp));Text(tr("Memory","記憶"))}
+                FilledTonalButton(onClick={chatsOpen=true},enabled=!disabled,modifier=Modifier.weight(1f)){Icon(Icons.Outlined.History,null);Spacer(Modifier.width(4.dp));Text(tr("Chats","会話"))}
+                FilledTonalButton(onClick={profileOpen=true},enabled=!disabled,modifier=Modifier.weight(1f)){Icon(Icons.Outlined.Person,null);Spacer(Modifier.width(4.dp));Text(tr("Memory","記憶"))}
             }
+            TextButton(onClick={controlsOpen=!controlsOpen},modifier=Modifier.fillMaxWidth()){Icon(Icons.Outlined.Tune,null);Spacer(Modifier.width(8.dp));Text(tr("Model, memory & privacy","モデル・記憶・プライバシー"));Spacer(Modifier.weight(1f));Icon(if(controlsOpen)Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,null)}
+            if(controlsOpen){
             OutlinedButton(onClick={loadShared()},enabled=!disabled,modifier=Modifier.fillMaxWidth()){
                 Icon(Icons.Default.Sync,null);Spacer(Modifier.width(8.dp));Text(tr("Load shared memory from Sheets","Sheetsから共有メモリを取得"))
             }
             sharedMemory?.let{rows->
                 TextButton(onClick={sharedOpen=true},enabled=!disabled){Text(tr("Review loaded shared memory","共有メモリを確認")+" ("+rows.size+")")}
             }
-            Text(memory.active?.title?.ifBlank{tr("New conversation","新しい会話")}?:tr("New conversation","新しい会話"),style=MaterialTheme.typography.titleMedium)
+            }
             if(!memoryLoaded&&!error)LinearProgressIndicator(Modifier.fillMaxWidth())
             if(memoryLoaded&&memory.active!=null)Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
                 TextButton(onClick={saveMemory(memory.copy(activeId=null)){resetProposal();prompt="";shareHistory=false}},enabled=!disabled){Text(tr("New chat","新しい会話"))}
@@ -159,23 +163,23 @@ private fun AiScope.label()=when(this){
                 Text(tr("Data shared per request","送信するデータ"),Modifier.weight(1f),style=MaterialTheme.typography.labelLarge)
                 TextButton(onClick={sharingOpen=true},enabled=!disabled){Text(tr("Choose","選択")+" (${scopes.size})")}
             }
-            Text(if(scopes.isEmpty())tr("No planner data selected.","予定データは未選択です。")else scopes.sortedBy{it.ordinal}.joinToString(" · "){it.label()},style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(if(scopes.isEmpty())tr("No planner data selected.","予定データは未選択です。")else scopes.sortedBy{it.ordinal}.joinToString(" · "){it.label()}+(if(shareHistory)" · "+tr("Conversation history","会話履歴") else ""),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+            if(controlsOpen){
             Row(verticalAlignment=Alignment.CenterVertically){
                 Checkbox(shareHistory,{shareHistory=it},enabled=!disabled)
                 Text(tr("Include last four conversation turns","直近4往復の会話を含める"),style=MaterialTheme.typography.bodySmall)
             }
             Text(tr("Your profile and previous messages are shared only when selected. Earlier replies can contain previously shared planner data. Saved chats remain encrypted on this device.","プロフィールと過去の会話は選択時のみ送信されます。過去の応答に以前の予定データが含まれる場合があります。保存した会話は端末内で暗号化されます。"),style=MaterialTheme.typography.bodySmall)
+            }
             if(history.isEmpty()){
                 OutlinedButton(onClick={prompt=tr("Analyze today's workload and suggest priorities.","今日の作業量を分析し優先順位を提案して。")},enabled=!disabled,modifier=Modifier.fillMaxWidth()){Text(tr("Analyze my day","今日を分析"))}
                 OutlinedButton(onClick={prompt=tr("Propose a realistic schedule for my remaining tasks, including recovery breaks.","残りのタスクと休憩の現実的な計画を提案して。")},enabled=!disabled,modifier=Modifier.fillMaxWidth()){Text(tr("Plan my day","今日の計画を提案"))}
                 OutlinedButton(onClick={prompt=tr("Review my goals and propose specific next tasks that advance them without neglecting urgent obligations.","目標を確認し、急ぎの用事を守りながら前進する具体的なタスクを提案して。");scopes=scopes+setOf(AiScope.GOALS,AiScope.BACKLOG,AiScope.TODAY)},enabled=!disabled,modifier=Modifier.fillMaxWidth()){Text(tr("Plan toward my goals","目標に向けた計画"))}
             }
             history.takeLast(4).forEach{turn->
-                HorizontalDivider()
-                Text(tr("You","あなた"),style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.primary)
-                Text(turn.question)
-                Text("Secretary AI",style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.primary)
-                SelectionContainer{Text(turn.answer)}
+                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.End){Surface(shape=RoundedCornerShape(20.dp),color=MaterialTheme.colorScheme.primaryContainer){Text(turn.question,Modifier.padding(12.dp),style=MaterialTheme.typography.bodyLarge)}}
+                Text("Secretary AI",style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.primary)
+                SelectionContainer{Text(turn.answer,style=MaterialTheme.typography.bodyLarge)}
             }
             proposal?.let{result->
                 result.warning?.let{Text(it,color=MaterialTheme.colorScheme.error,style=MaterialTheme.typography.bodySmall)}
@@ -183,12 +187,13 @@ private fun AiScope.label()=when(this){
                     Text(tr("Review proposed changes","変更提案を確認")+" (${result.changes.size})")
                 }
             }
-            OutlinedTextField(prompt,{prompt=it.take(4000)},label={Text(tr("Ask Secretary","Secretaryに質問"))},modifier=Modifier.fillMaxWidth(),minLines=2,maxLines=6,enabled=!disabled)
-            Button(onClick={send()},enabled=!disabled&&selected!=null&&prompt.isNotBlank(),modifier=Modifier.fillMaxWidth()){Icon(Icons.Default.Send,null);Spacer(Modifier.width(8.dp));Text(tr("Send","送信"))}
+            Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                OutlinedTextField(prompt,{prompt=it.take(4000)},placeholder={Text(tr("Ask Secretary","Secretaryに質問"))},modifier=Modifier.weight(1f),shape=RoundedCornerShape(24.dp),minLines=1,maxLines=6,enabled=!disabled)
+                FilledIconButton(onClick={send()},enabled=!disabled&&selected!=null&&prompt.isNotBlank()){Icon(Icons.Outlined.Send,tr("Send","送信"))}
+            }
             if(asking)LinearProgressIndicator(Modifier.fillMaxWidth())
             if(status.isNotBlank())Text(status,color=if(error)MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
             if(history.isNotEmpty())Text(tr("Showing the latest four turns. All saved turns are available in Full history.","直近4往復を表示中。全履歴から保存済み会話を確認できます。"),style=MaterialTheme.typography.bodySmall)
-        }
     }
     if(sharingOpen)AlertDialog(onDismissRequest={sharingOpen=false},title={Text(tr("Choose data to share","送信するデータを選択"))},text={
         Column(Modifier.heightIn(max=440.dp).verticalScroll(rememberScrollState())){

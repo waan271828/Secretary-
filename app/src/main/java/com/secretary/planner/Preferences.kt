@@ -8,6 +8,7 @@ import androidx.compose.runtime.*
 import androidx.compose.material3.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.background
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.Alignment
 import androidx.compose.material.icons.Icons
@@ -50,14 +51,14 @@ internal fun localizedSuggestions(state:State,day:LocalDate):List<String>{
    FilterChip(selected=appTheme==mode,onClick={appTheme=mode;prefs.edit().putString("theme",mode).apply()},label={Text(when(mode){"light"->tr("Light","ライト");"dark"->tr("Dark","ダーク");else->tr("System","システム")})})
   }
  }
- Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){
+ Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){
   Text(tr("Dynamic colors (Android 12+)","ダイナミックカラー（Android 12+）"),Modifier.weight(1f))
   Switch(checked=dynamicPalette,onCheckedChange={dynamicPalette=it;prefs.edit().putBoolean("dynamic",it).apply()})
  }
  Text(tr("Accent color","アクセントカラー"),style=MaterialTheme.typography.titleMedium)
- secretaryPalettes.forEach{palette->
+ secretaryPalettes.chunked(2).forEach{group-> Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){group.forEach{palette->
   FilterChip(selected=!dynamicPalette&&accentChoice==palette.id,onClick={accentChoice=palette.id;dynamicPalette=false;prefs.edit().putString("accent",palette.id).putBoolean("dynamic",false).apply()},label={Text(paletteName(palette.id))},leadingIcon={Box(Modifier.size(18.dp).background(palette.light,CircleShape))})
- }
+ }}}
  Text(tr("App icon","アプリアイコン"),style=MaterialTheme.typography.titleMedium)
  val context=LocalContext.current
  (0..2).forEach{row->
@@ -70,7 +71,7 @@ internal fun localizedSuggestions(state:State,day:LocalDate):List<String>{
      iconChoice=i;prefs.edit().putInt("iconChoice",i).apply()
     }){
      Box(contentAlignment=Alignment.Center){
-      Icon(painterResource(secretaryIcons[i]),tr("App icon","アイコン")+" "+(i+1),Modifier.size(38.dp),tint=Color.Unspecified)
+      Icon(painterResource(secretaryIcons[i]),tr("App icon","アイコン")+" "+(i+1),Modifier.size(38.dp).clip(CircleShape),tint=Color.Unspecified)
       if(iconChoice==i)Icon(Icons.Default.Check,tr("Selected","選択済み"),Modifier.size(18.dp).align(Alignment.BottomEnd).background(MaterialTheme.colorScheme.primary,CircleShape),tint=MaterialTheme.colorScheme.onPrimary)
      }
     }

@@ -8,6 +8,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -66,8 +67,7 @@ internal fun newReferenceItem(list:String,listId:String,title:String,english:Str
         Row(Modifier.fillMaxWidth().padding(horizontal=12.dp,vertical=8.dp),verticalAlignment=Alignment.CenterVertically){
             IconButton(onClick={back()}){Icon(Icons.Default.ArrowBack,tr("Back","戻る"))}
             Column(Modifier.weight(1f)){
-                Text(current?.displayName()?:tr("Lists","リスト"),style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold)
-                if(selected==null)Text(tr("Saved collections · separate from your plan","保存したリスト・予定とは別"),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(current?.displayName()?:tr("Lists","リスト"),style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Medium)
             }
             if(selected!=null){
                 IconButton(onClick={editing=null;editorOpen=true}){Icon(Icons.Default.Add,tr("Add item","項目を追加"))}
@@ -84,12 +84,12 @@ internal fun newReferenceItem(list:String,listId:String,title:String,english:Str
                 FilterChip(!archived,{archived=false},label={Text(tr("Lists","リスト"))})
                 FilterChip(archived,{archived=true},label={Text(tr("Deleted","削除済み"))})
             }
-            LazyColumn(Modifier.weight(1f).fillMaxWidth(),contentPadding=PaddingValues(horizontal=18.dp,vertical=8.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+            LazyColumn(Modifier.weight(1f).fillMaxWidth(),contentPadding=PaddingValues(horizontal=18.dp,vertical=8.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
                 if(records.isEmpty())item{Text(if(archived)tr("No deleted lists","削除済みリストはありません")else tr("Tap + to create a list","＋を押してリストを作成"),modifier=Modifier.padding(12.dp))}
                 items(records,key={it.id}){record->
-                    Surface(shape=RoundedCornerShape(18.dp),color=MaterialTheme.colorScheme.surfaceContainer,modifier=Modifier.fillMaxWidth().clickable(enabled=!record.deleted){selected=record.id;query="";showDone=false}){
-                        Row(Modifier.padding(start=16.dp,top=8.dp,bottom=8.dp,end=4.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)){
-                            Icon(Icons.Default.FolderOpen,null,tint=MaterialTheme.colorScheme.onSurfaceVariant)
+                    Surface(shape=RoundedCornerShape(18.dp),color=MaterialTheme.colorScheme.surfaceContainerLow,modifier=Modifier.fillMaxWidth().clickable(enabled=!record.deleted){selected=record.id;query="";showDone=false}){
+                        Row(Modifier.padding(start=16.dp,top=2.dp,bottom=2.dp,end=4.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)){
+                            Icon(Icons.Outlined.Folder,null,tint=MaterialTheme.colorScheme.onSurfaceVariant)
                             Column(Modifier.weight(1f)){
                                 Text(record.displayName(),style=MaterialTheme.typography.titleMedium)
                                 if(record.id in pendingLists)Text(tr("Pending sync","同期待ち"),style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
@@ -98,7 +98,7 @@ internal fun newReferenceItem(list:String,listId:String,title:String,english:Str
                             else {
                                 var menu by remember{mutableStateOf(false)}
                                 Box{
-                                    IconButton(onClick={menu=true}){Icon(Icons.Default.MoreVert,tr("List actions","リストの操作"))}
+                                    IconButton(onClick={menu=true}){Icon(Icons.Outlined.MoreHoriz,tr("List actions","リストの操作"))}
                                     DropdownMenu(menu,{menu=false}){
                                         DropdownMenuItem(text={Text(tr("Rename","名前を変更"))},onClick={menu=false;editingCollection=record;collectionEditor=true})
                                         DropdownMenuItem(text={Text(tr("Delete list","リストを削除"))},onClick={menu=false;deleteCollection=record})
@@ -120,7 +120,7 @@ internal fun newReferenceItem(list:String,listId:String,title:String,english:Str
             LazyColumn(Modifier.weight(1f).fillMaxWidth(),contentPadding=PaddingValues(start=18.dp,end=18.dp,bottom=28.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
                 if(visible.isEmpty())item{Text(tr("No items to show","表示する項目がありません"),modifier=Modifier.padding(12.dp),color=MaterialTheme.colorScheme.onSurfaceVariant)}
                 items(visible,key={it.id}){entry->
-                    Surface(shape=RoundedCornerShape(16.dp),color=MaterialTheme.colorScheme.surfaceContainer,modifier=Modifier.fillMaxWidth()){
+                    Surface(shape=RoundedCornerShape(16.dp),color=MaterialTheme.colorScheme.surfaceContainerLow,modifier=Modifier.fillMaxWidth()){
                         Row(Modifier.padding(horizontal=4.dp,vertical=8.dp),verticalAlignment=Alignment.CenterVertically){
                             val done=entry.isDone(entry.date)
                             Checkbox(checked=done,onCheckedChange={checked->save(entry.copy(completed=if(checked)entry.completed+entry.date else entry.completed-entry.date))})
@@ -130,7 +130,7 @@ internal fun newReferenceItem(list:String,listId:String,title:String,english:Str
                             }
                             var menu by remember{mutableStateOf(false)}
                             Box{
-                                IconButton(onClick={menu=true}){Icon(Icons.Default.MoreVert,tr("Item actions","項目の操作"))}
+                                IconButton(onClick={menu=true}){Icon(Icons.Outlined.MoreHoriz,tr("Item actions","項目の操作"))}
                                 DropdownMenu(menu,{menu=false}){
                                     DropdownMenuItem(text={Text(tr("Edit","編集"))},onClick={menu=false;editing=entry;editorOpen=true})
                                     DropdownMenuItem(text={Text(tr("Delete","削除"))},onClick={menu=false;remove(entry)})
@@ -147,7 +147,7 @@ internal fun newReferenceItem(list:String,listId:String,title:String,english:Str
         val name=record.sourceName
         var title by remember(editing){mutableStateOf(editing?.title.orEmpty())}
         var english by remember(editing){mutableStateOf(editing?.english.orEmpty())}
-        AlertDialog(onDismissRequest={editorOpen=false},title={Text(if(editing==null)tr("Add item","項目を追加")else tr("Edit item","項目を編集"))},text={
+        SecretaryPanel(onDismissRequest={editorOpen=false},title={Text(if(editing==null)tr("Add item","項目を追加")else tr("Edit item","項目を編集"))},text={
             Column(verticalArrangement=Arrangement.spacedBy(12.dp)){
                 Text(record.displayName(),style=MaterialTheme.typography.labelLarge)
                 OutlinedTextField(title,{title=it},label={Text(tr("Name","名前"))},modifier=Modifier.fillMaxWidth())
@@ -164,7 +164,7 @@ internal fun newReferenceItem(list:String,listId:String,title:String,english:Str
         val original=editingCollection
         var name by remember(original){mutableStateOf(original?.displayName().orEmpty())}
         val valid=CollectionCatalog.validName(name)&&catalog.values.none{it.id!=original?.id&&!it.deleted&&it.displayName().equals(name.trim(),ignoreCase=true)}
-        AlertDialog(onDismissRequest={collectionEditor=false},title={Text(if(original==null)tr("New list","新しいリスト")else tr("Rename list","リストの名前を変更"))},text={
+        SecretaryPanel(onDismissRequest={collectionEditor=false},title={Text(if(original==null)tr("New list","新しいリスト")else tr("Rename list","リストの名前を変更"))},text={
             OutlinedTextField(name,{name=it.take(100)},label={Text(tr("List name","リスト名"))},singleLine=true,modifier=Modifier.fillMaxWidth(),isError=name.isNotBlank()&&!valid)
         },confirmButton={TextButton(enabled=valid,onClick={changeCollection(original?.copy(name=name.trim())?:CollectionCatalog.create(name));collectionEditor=false;archived=false}){Text(tr("Save","保存"))}},dismissButton={TextButton(onClick={collectionEditor=false}){Text(tr("Cancel","キャンセル"))}})
     }

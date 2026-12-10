@@ -18,6 +18,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.background
 import androidx.compose.ui.text.font.FontFamily
 import java.time.LocalDate
 import java.time.LocalTime
@@ -174,4 +179,23 @@ internal val SecretaryTypography = Typography().let { base ->
         labelMedium=base.labelMedium.copy(fontWeight=FontWeight.Normal,letterSpacing=0.sp),
         labelSmall=base.labelSmall.copy(fontWeight=FontWeight.Normal,letterSpacing=0.sp)
     )
+}
+
+/** Full-screen preferences and editors, with pinned actions and scrollable content. */
+@Composable internal fun SecretaryPanel(onDismissRequest:()->Unit,title:@Composable ()->Unit,text:@Composable ()->Unit,confirmButton:@Composable ()->Unit,dismissButton:(@Composable ()->Unit)?=null,scrollContent:Boolean=true){
+ Dialog(onDismissRequest=onDismissRequest,properties=DialogProperties(usePlatformDefaultWidth=false,decorFitsSystemWindows=false)){
+  Surface(Modifier.fillMaxSize(),color=MaterialTheme.colorScheme.background){
+   Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding().padding(horizontal=20.dp)){
+    Row(Modifier.fillMaxWidth().padding(vertical=8.dp),verticalAlignment=Alignment.CenterVertically){
+     IconButton(onClick=onDismissRequest){Icon(Icons.Outlined.ArrowBack,tr("Back","戻る"))}
+     Box(Modifier.weight(1f)){ProvideTextStyle(MaterialTheme.typography.headlineSmall){title()}}
+    }
+    Box(Modifier.weight(1f).fillMaxWidth().then(if(scrollContent)Modifier.verticalScroll(rememberScrollState()) else Modifier)){text()}
+    HorizontalDivider(color=MaterialTheme.colorScheme.outlineVariant)
+    Row(Modifier.fillMaxWidth().padding(vertical=12.dp),horizontalArrangement=Arrangement.spacedBy(8.dp,Alignment.End),verticalAlignment=Alignment.CenterVertically){
+     dismissButton?.invoke();confirmButton()
+    }
+   }
+  }
+ }
 }

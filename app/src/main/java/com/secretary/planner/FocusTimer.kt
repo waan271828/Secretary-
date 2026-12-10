@@ -1,6 +1,12 @@
 package com.secretary.planner
 import android.content.Context
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
@@ -59,6 +65,7 @@ internal class FocusTimer(private val context:Context) {
   end=0;remaining=duration;save()
  }
  fun startPause(){if(running){tick();if(running)end=0}else end=System.currentTimeMillis()+remaining.coerceAtLeast(1)*1000;save()}
+ fun skip(){end=0;phase=if(phase==Phase.FOCUS)Phase.SHORT else Phase.FOCUS;remaining=duration;save()}
  fun reset(){end=0;remaining=duration;save()}
  fun select(value:Phase){if(!running){phase=value;remaining=duration;save()}}
  fun attach(id:String){if(!running && remaining==duration){taskId=id;save()}}
@@ -92,24 +99,21 @@ private fun Phase.display()=when(this){Phase.FOCUS->tr("Focus","集中");Phase.S
   }
   SecretaryTimerRing(timer,tasks.find{it.id==timer.taskId}?.displayTitle(),{timer.startPause()})
   Box(Modifier.fillMaxWidth()){
-   OutlinedButton(onClick={taskMenu=true},enabled=!timer.running&&timer.remaining==timer.duration,modifier=Modifier.fillMaxWidth()){Text(tasks.find{it.id==timer.taskId}?.displayTitle() ?: tr("Choose task (optional)","タスクを選択（任意）"),maxLines=1)}
-   DropdownMenu(expanded=taskMenu,onDismissRequest={taskMenu=false}){
-    DropdownMenuItem(text={Text(tr("No task","タスクなし"))},onClick={timer.attach("");taskMenu=false})
-    tasks.filter{!it.isDone(LocalDate.now())}.take(60).forEach{t->DropdownMenuItem(text={Text(t.displayTitle(),maxLines=1)},onClick={timer.attach(t.id);taskMenu=false})}
-   }
+   FilledTonalButton(onClick={taskMenu=true},enabled=!timer.running&&timer.remaining==timer.duration,modifier=Modifier.fillMaxWidth()){Text(tasks.find{it.id==timer.taskId}?.displayTitle() ?: tr("Choose task (optional)","タスクを選択（任意）"),maxLines=1)}
+   if(taskMenu)FocusTaskPicker(tasks.filter{!it.isDone(LocalDate.now())},timer.taskId,{taskMenu=false},{id->timer.attach(id);taskMenu=false})
   }
-  OutlinedButton(onClick={settings=true},enabled=!timer.running&&timer.remaining==timer.duration,modifier=Modifier.fillMaxWidth()){Text(tr("Timer settings","タイマー設定"))}
+  FilledTonalButton(onClick={settings=true},enabled=!timer.running&&timer.remaining==timer.duration,modifier=Modifier.fillMaxWidth()){Text(tr("Timer settings","タイマー設定"))}
   FocusSummary(timer)
   Text(tr("Timer continues by saved deadline. Completion is recorded when the app is active or reopened.","保存した終了時刻に基づき計測を継続し、アプリ起動中または再起動時に完了を記録します。"),style=MaterialTheme.typography.bodySmall)
  }
  if(settings){
   var f by remember{mutableStateOf(timer.focus.toString())};var b by remember{mutableStateOf(timer.short.toString())};var l by remember{mutableStateOf(timer.long.toString())};var c by remember{mutableStateOf(timer.cycle.toString())}
   val valid=(f.toIntOrNull()?:0) in 1..180 && (b.toIntOrNull()?:0) in 1..60 && (l.toIntOrNull()?:0) in 1..120 && (c.toIntOrNull()?:0) in 1..12
-  AlertDialog(onDismissRequest={settings=false},title={Text(tr("Timer settings","タイマー設定"))},text={Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
-   OutlinedTextField(f,{f=it},label={Text(tr("Focus (min)","集中（分）"))},singleLine=true)
-   OutlinedTextField(b,{b=it},label={Text(tr("Short break (min)","短い休憩（分）"))},singleLine=true)
-   OutlinedTextField(l,{l=it},label={Text(tr("Long break (min)","長い休憩（分）"))},singleLine=true)
-   OutlinedTextField(c,{c=it},label={Text(tr("Sessions before long break","長い休憩までの回数"))},singleLine=true)
+  SecretaryPanel(onDismissRequest={settings=false},title={Text(tr("Timer settings","タイマー設定"))},text={Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
+   OutlinedTextField(f,{f=it},modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(18.dp),keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number),label={Text(tr("Focus (min)","集中（分）"))},singleLine=true)
+   OutlinedTextField(b,{b=it},modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(18.dp),keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number),label={Text(tr("Short break (min)","短い休憩（分）"))},singleLine=true)
+   OutlinedTextField(l,{l=it},modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(18.dp),keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number),label={Text(tr("Long break (min)","長い休憩（分）"))},singleLine=true)
+   OutlinedTextField(c,{c=it},modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(18.dp),keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number),label={Text(tr("Sessions before long break","長い休憩までの回数"))},singleLine=true)
   }},confirmButton={TextButton(enabled=valid,onClick={timer.configure(f.toInt(),b.toInt(),l.toInt(),c.toInt());settings=false}){Text(tr("Save","保存"))}},dismissButton={TextButton(onClick={settings=false}){Text(tr("Cancel","キャンセル"))}})
  }
 }
@@ -134,17 +138,32 @@ private fun Phase.display()=when(this){Phase.FOCUS->tr("Focus","集中");Phase.S
     if(ring>0f)drawArc(Brush.linearGradient(gradient,start=Offset(0f,size.height),end=Offset(size.width,0f)),-90f,ring*360f,false,origin,Size(d,d),style=Stroke(stroke,cap=StrokeCap.Round))
    }
    Column(Modifier.padding(28.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(4.dp)){
-    Text(title?:timer.phase.display(),maxLines=2,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis,style=MaterialTheme.typography.titleMedium,textAlign=androidx.compose.ui.text.style.TextAlign.Center)
+    Text(timer.phase.display(),maxLines=2,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis,style=MaterialTheme.typography.titleMedium,textAlign=androidx.compose.ui.text.style.TextAlign.Center)
     Text(String.format(Locale.ROOT,"%02d:%02d",timer.remaining/60,timer.remaining%60),style=MaterialTheme.typography.displayLarge.copy(fontSize=48.sp,letterSpacing=(-1).sp),fontWeight=FontWeight.Medium)
     Row(verticalAlignment=Alignment.CenterVertically){
-     IconButton(onClick={timer.reset()}){Icon(Icons.Outlined.Refresh,tr("Reset","リセット"))}
+     IconButton(onClick={timer.reset()}){Icon(Icons.Outlined.Replay,tr("Reset","リセット"))}
      FilledIconButton(onClick=onPlay,modifier=Modifier.size(56.dp),shape=CircleShape,colors=IconButtonDefaults.filledIconButtonColors(containerColor=colors.onBackground,contentColor=colors.background)){
       Icon(if(timer.running)Icons.Default.Pause else Icons.Default.PlayArrow,if(timer.running)tr("Pause","一時停止")else tr("Start / resume","開始・再開"))
      }
-     Spacer(Modifier.width(48.dp))
+     IconButton(onClick={timer.skip()}){Icon(Icons.Outlined.SkipNext,tr("Skip phase","フェーズをスキップ"))}
     }
     if(timer.count>0)Text(tr("Sessions","セッション")+": "+timer.count,style=MaterialTheme.typography.bodySmall,color=colors.onSurfaceVariant)
    }
   }
  }
+}
+
+@Composable internal fun FocusTaskPicker(tasks:List<Task>,selected:String,dismiss:()->Unit,choose:(String)->Unit){
+ var query by remember{mutableStateOf("")}
+ SecretaryPanel(onDismissRequest=dismiss,title={Text(tr("Choose task","タスクを選択"))},confirmButton={TextButton(onClick=dismiss){Text(tr("Close","閉じる"))}},scrollContent=false,text={
+  Column(Modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(8.dp)){
+   OutlinedTextField(query,{query=it},modifier=Modifier.fillMaxWidth(),singleLine=true,shape=RoundedCornerShape(24.dp),placeholder={Text(tr("Search tasks","タスクを検索"))},leadingIcon={Icon(Icons.Outlined.Search,null)})
+   LazyColumn(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(6.dp)){
+    item{Surface(onClick={choose("")},shape=RoundedCornerShape(20.dp),color=MaterialTheme.colorScheme.surfaceContainerLow){Row(Modifier.fillMaxWidth().padding(14.dp),verticalAlignment=Alignment.CenterVertically){Text(tr("No task / automatic","タスクなし・自動"),Modifier.weight(1f));if(selected.isEmpty())Icon(Icons.Outlined.Check,null)}}}
+    items(tasks.filter{it.displayTitle().contains(query,true)||it.title.contains(query,true)},key={it.id}){task->
+     Surface(onClick={choose(task.id)},shape=RoundedCornerShape(20.dp),color=MaterialTheme.colorScheme.surfaceContainerLow){Row(Modifier.fillMaxWidth().padding(14.dp),verticalAlignment=Alignment.CenterVertically){Text(task.displayTitle(),Modifier.weight(1f));if(task.id==selected)Icon(Icons.Outlined.Check,null)}}
+    }
+   }
+  }
+ })
 }

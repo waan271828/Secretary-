@@ -21,6 +21,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.unit.dp
 import java.time.*
 import java.time.format.DateTimeFormatter
@@ -214,19 +215,19 @@ class TodayWidget:AppWidgetProvider(){
     var permission by remember{mutableStateOf(DeviceFeatures.allowed(c))}
     val request=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()){permission=it;changed();DeviceFeatures.scheduleFocus(c,c.getSharedPreferences("secretary-focus",Context.MODE_PRIVATE).getLong("end",0))}
     fun save(){p.edit().putBoolean("taskReminders",task).putBoolean("focusAlerts",focus).putBoolean("backgroundSync",bg).apply();changed();DeviceFeatures.scheduleFocus(c,c.getSharedPreferences("secretary-focus",Context.MODE_PRIVATE).getLong("end",0))}
-    AlertDialog(onDismissRequest=dismiss,title={Text(tr("Android integration","Android連携"))},text={
-        Column(Modifier.heightIn(max=450.dp).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(10.dp)){
+    SecretaryPanel(onDismissRequest=dismiss,title={Text(tr("Android integration","Android連携"))},text={
+        Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(10.dp)){
             if(!permission&&Build.VERSION.SDK_INT>=33)Button(onClick={request.launch(Manifest.permission.POST_NOTIFICATIONS)}){Text(tr("Allow notifications","通知を許可"))}
-            Row{Text(tr("Task reminders","タスク通知"),Modifier.weight(1f));Switch(task,{task=it;save()})}
-            Row{Text(tr("Focus timer alarm","集中タイマーアラーム"),Modifier.weight(1f));Switch(focus,{focus=it;save()})}
+            Row(verticalAlignment=Alignment.CenterVertically){Text(tr("Task reminders","タスク通知"),Modifier.weight(1f));Switch(task,{task=it;save()})}
+            Row(verticalAlignment=Alignment.CenterVertically){Text(tr("Focus timer alarm","集中タイマーアラーム"),Modifier.weight(1f));Switch(focus,{focus=it;save()})}
             Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                OutlinedButton(onClick={DeviceFeatures.testAlarm(c)},enabled=permission,modifier=Modifier.weight(1f)){Text(tr("Test sound","音のテスト"))}
-                OutlinedButton(onClick={DeviceFeatures.alarmSettings(c)},modifier=Modifier.weight(1f)){Text(tr("Sound settings","音の設定"))}
+                FilledTonalButton(onClick={DeviceFeatures.testAlarm(c)},enabled=permission,modifier=Modifier.weight(1f)){Text(tr("Test sound","音のテスト"))}
+                FilledTonalButton(onClick={DeviceFeatures.alarmSettings(c)},modifier=Modifier.weight(1f)){Text(tr("Sound settings","音の設定"))}
             }
-            Row{Text(tr("Background sync","バックグラウンド同期"),Modifier.weight(1f));Switch(bg,{bg=it;save()})}
+            Row(verticalAlignment=Alignment.CenterVertically){Text(tr("Background sync","バックグラウンド同期"),Modifier.weight(1f));Switch(bg,{bg=it;save()})}
             Text(tr("Background sync is approximate (15 minutes or longer). Exact alarms require Android permission; without it alerts may be delayed.","バックグラウンド同期は約15分以上の間隔です。正確な通知には権限が必要です。"),style=MaterialTheme.typography.bodySmall)
-            if(Build.VERSION.SDK_INT>=31&&!DeviceFeatures.exact(c))OutlinedButton(onClick={runCatching{c.startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,Uri.parse("package:"+c.packageName)))}}){Text(tr("Allow exact alarms","正確なアラームを許可"))}
-            OutlinedButton(onClick={val manager=AppWidgetManager.getInstance(c);if(manager.isRequestPinAppWidgetSupported)manager.requestPinAppWidget(ComponentName(c,TodayWidget::class.java),null,null)},enabled=AppWidgetManager.getInstance(c).isRequestPinAppWidgetSupported){Text(tr("Add Today widget","今日のウィジェットを追加"))}
+            if(Build.VERSION.SDK_INT>=31&&!DeviceFeatures.exact(c))FilledTonalButton(onClick={runCatching{c.startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,Uri.parse("package:"+c.packageName)))}}){Text(tr("Allow exact alarms","正確なアラームを許可"))}
+            FilledTonalButton(onClick={val manager=AppWidgetManager.getInstance(c);if(manager.isRequestPinAppWidgetSupported)manager.requestPinAppWidget(ComponentName(c,TodayWidget::class.java),null,null)},enabled=AppWidgetManager.getInstance(c).isRequestPinAppWidgetSupported){Text(tr("Add Today widget","今日のウィジェットを追加"))}
             Text(tr("Or add Secretary from your launcher widget picker.","ホーム画面のウィジェット一覧からも追加できます。"),style=MaterialTheme.typography.bodySmall)
         }
     },confirmButton={TextButton(onClick=dismiss){Text(tr("Close","閉じる"))}})
