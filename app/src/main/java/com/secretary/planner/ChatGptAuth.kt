@@ -193,7 +193,43 @@ internal class LoginAttempt internal constructor(
     }
 }
 
+internal fun networkDiagnostic(stage:String,host:String,e:Exception):String {
+    val cause=generateSequence<Throwable>(e){it.cause}.take(10).toList()
+    val detail=when {
+        cause.any{it is java.net.UnknownHostException}->"DNS resolution failed"
+        cause.any{it is java.net.SocketTimeoutException}->"Connection timed out"
+        cause.any{it is javax.net.ssl.SSLException}->"TLS verification or handshake failed"
+        cause.any{it is java.net.ConnectException}->"Connection refused or unreachable"
+        cause.any{it is java.io.IOException}->"Network I/O failed"
+        e is ChatAuthError->e.message.orEmpty()
+        else->e.javaClass.simpleName
+    }
+    return "$stage · $host: $detail"
+}
 internal object ChatProtocol{
+    private inline fun <T> stage(name:String,host:String,block:()->T):T{
+        try{return block()}catch(e:kotlinx.coroutines.CancellationException){throw e}
+        catch(e:Exception){throw ChatAuthError(networkDiagnostic(name,host,e))}
+    }
+    // No credentials, account identifiers, or planner data are sent by these probes.
+    // The HTTP response need not be successful: even 401 proves connectivity.
+    fun diagnose():String{
+        val report=mutableListOf<String>()
+        for((host,path) in listOf("auth.openai.com" to "/.well-known/openid-configuration","api.openai.com" to "/v1/models")){
+            try{
+                val addresses=InetAddress.getAllByName(host)
+                report.add("$host · DNS OK (${addresses.size} addresses)")
+            }catch(e:Exception){report.add(networkDiagnostic("DNS",host,e))}
+            try{
+                val c=connect("https://"+host+path)
+                try{
+                    c.connectTimeout=8000;c.readTimeout=8000
+                    report.add("$host · HTTPS ${c.responseCode}")
+                }finally{c.disconnect()}
+            }catch(e:Exception){report.add(networkDiagnostic("HTTPS",host,e))}
+        }
+        return report.joinToString("\n")
+    }
     fun prepare(host:String,previous:ChatAccount?):LoginAttempt{
         val server=ServerSocket(0,4,InetAddress.getByName("127.0.0.1"))
         try{
@@ -246,7 +282,7 @@ internal object ChatProtocol{
         try{checkStatus(c);return JSONObject(readLimited(c))}finally{c.disconnect()}
     }
     private fun discovery():JSONObject{
-        val d=json("$AUTH/.well-known/openid-configuration")
+        val d=stage("OpenID discovery","auth.openai.com"){json("$AUTH/.well-known/openid-configuration")}
         requireAuth(d.optString("issuer")==AUTH,"Unexpected OpenID issuer.")
         requireAuth(d.optString("token_endpoint")==TOKEN_ENDPOINT,"Unexpected token endpoint.")
         return d
@@ -255,11 +291,12 @@ internal object ChatProtocol{
         val d=discovery()
         val jwksUri=d.getString("jwks_uri")
         requireAuth(URI(jwksUri).host=="auth.openai.com","Unexpected signing-key host.")
-        return verifyIdentity(idToken,client,nonce,access,json(jwksUri),System.currentTimeMillis()/1000)
+        val keys=stage("Signing keys","auth.openai.com"){json(jwksUri)}
+        return stage("Identity validation","auth.openai.com"){verifyIdentity(idToken,client,nonce,access,keys,System.currentTimeMillis()/1000)}
     }
     fun exchange(attempt:LoginAttempt,callback:AuthCallback):ChatAccount{
-        val response=json(TOKEN_ENDPOINT,form(linkedMapOf("grant_type" to "authorization_code","client_id" to callback.clientId,
-            "code" to callback.code,"code_verifier" to attempt.verifier,"redirect_uri" to attempt.redirect,"resource" to RESOURCE)))
+        val response=stage("Authorization code exchange","auth.openai.com"){json(TOKEN_ENDPOINT,form(linkedMapOf("grant_type" to "authorization_code","client_id" to callback.clientId,
+            "code" to callback.code,"code_verifier" to attempt.verifier,"redirect_uri" to attempt.redirect,"resource" to RESOURCE)))}
         val id=response.optString("id_token");val access=response.optString("access_token")
         requireAuth(id.isNotBlank(),"Missing identity token.")
         val identity=validatedIdentity(id,callback.clientId,attempt.nonce,access)
@@ -272,7 +309,7 @@ internal object ChatProtocol{
     }
     fun refresh(account:ChatAccount):ChatAccount{
         requireAuth(account.planAllowed&&account.refreshToken.isNotBlank(),"Sign in again to enable ChatGPT plan usage.")
-        val result=json(TOKEN_ENDPOINT,form(mapOf("grant_type" to "refresh_token","client_id" to account.clientId,"refresh_token" to account.refreshToken,"resource" to RESOURCE)))
+        val result=stage("Token refresh","auth.openai.com"){json(TOKEN_ENDPOINT,form(mapOf("grant_type" to "refresh_token","client_id" to account.clientId,"refresh_token" to account.refreshToken,"resource" to RESOURCE)))}
         val access=result.optString("access_token")
         requireAuth(access.isNotBlank()&&result.optString("token_type").equals("Bearer",true),"Refresh returned no bearer token.")
         return account.copy(accessToken=access,refreshToken=result.optString("refresh_token").ifBlank{account.refreshToken},
@@ -289,12 +326,13 @@ internal object ChatProtocol{
     }
     fun models(account:ChatAccount):List<ChatModel>{
         requireAuth(account.planAllowed,"ChatGPT plan access was not granted.")
-        val models=json("$RESOURCE/models",token=account.accessToken).getJSONArray("models")
+        val models=stage("Model discovery","api.openai.com"){json("$RESOURCE/models",token=account.accessToken).getJSONArray("models")}
         return (0 until models.length()).map{models.getJSONObject(it)}.filter{it.optString("visibility")=="list"}.mapNotNull{
             val slug=it.optString("slug");if(slug.isBlank())null else ChatModel(slug,it.optString("display_name").ifBlank{slug})
         }.distinctBy{it.slug}
     }
-    fun test(account:ChatAccount,model:String):String{
+    fun test(account:ChatAccount,model:String):String=stage("Inference","api.openai.com"){testRequest(account,model)}
+    private fun testRequest(account:ChatAccount,model:String):String{
         requireAuth(account.planAllowed,"ChatGPT plan access was not granted.")
         val body=JSONObject().put("model",model).put("store",false).put("stream",true)
             .put("input",JSONArray().put(JSONObject().put("role","user").put("content","Say exactly: Secretary connection successful.")))

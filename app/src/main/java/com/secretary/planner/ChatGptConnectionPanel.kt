@@ -14,11 +14,14 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
+import androidx.lifecycle.Lifecycle
 
 @Composable internal fun ChatGptConnectionPanel(){
     val context=LocalContext.current
     val vault=remember{ChatVault(context)}
     val scope=rememberCoroutineScope()
+    val activity=context as? MainActivity
     var profiles by remember{mutableStateOf(ChatProfiles(emptyList(),null))}
     var loaded by remember{mutableStateOf(false)}
     var busy by remember{mutableStateOf(false)}
@@ -60,11 +63,17 @@ import kotlinx.coroutines.CancellationException
             try{
                 context.startActivity(Intent(Intent.ACTION_VIEW,pending.url))
                 message=tr("Finish authorization in your browser, then return to Secretary.","ブラウザで認証を完了してからSecretaryに戻ってください。")
-                val account=withContext(Dispatchers.IO){
-                    val callback=pending.await()
-                    pending.close()
-                    ChatProtocol.exchange(pending,callback)
+                val callback=withContext(Dispatchers.IO){pending.await()}
+                pending.close()
+                message=tr("Browser callback received. Return to Secretary to finish secure sign-in.","ブラウザ認証を受信しました。Secretaryに戻ってログインを完了してください。")
+                // Avoid starting the token exchange while the browser is foregrounded.
+                val deadline=android.os.SystemClock.elapsedRealtime()+120_000
+                while(activity!=null&&!activity.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)){
+                    if(android.os.SystemClock.elapsedRealtime()>=deadline)throw ChatAuthError("Return to Secretary and start sign-in again.")
+                    delay(200)
                 }
+                message=tr("Exchanging authorization code and verifying identity…","認証コードの交換と本人確認中…")
+                val account=withContext(Dispatchers.IO){ChatProtocol.exchange(pending,callback)}
                 profiles=withContext(Dispatchers.IO){vault.update(account)}
                 clearModels()
                 message=if(account.planAllowed)tr("Signed in. ChatGPT plan access granted. Load models to test inference.","ログイン済み。ChatGPTプランの利用が許可されました。モデルを取得してテストしてください。")else tr("Signed in, but ChatGPT plan access was not granted.","ログイン済みですが、ChatGPTプランの利用が許可されていません。")
@@ -147,7 +156,8 @@ import kotlinx.coroutines.CancellationException
                 LinearProgressIndicator(Modifier.fillMaxWidth())
                 if(attempt!=null)TextButton(onClick={attempt?.close()}){Text(tr("Cancel sign-in","ログインをキャンセル"))}
             }
-            if(message.isNotBlank())Text(message,color=if(error)MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,style=MaterialTheme.typography.bodyMedium)
+            if(message.isNotBlank())androidx.compose.foundation.text.selection.SelectionContainer{Text(message,color=if(error)MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,style=MaterialTheme.typography.bodyMedium)}
+            OutlinedButton(onClick={launchWork{message=withContext(Dispatchers.IO){ChatProtocol.diagnose()}}},enabled=loaded&&!busy,modifier=Modifier.fillMaxWidth()){Text(tr("Test network connection","ネットワーク接続をテスト"))}
             TextButton(onClick={context.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse("https://chatgpt.com/settings/usage")))}){Text(tr("Manage ChatGPT usage","ChatGPTの使用量を管理"))}
         }
     }
