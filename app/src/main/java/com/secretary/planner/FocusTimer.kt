@@ -1,0 +1,109 @@
+package com.secretary.planner
+import android.content.Context
+import androidx.compose.runtime.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.font.FontWeight
+import java.time.LocalDate
+import java.util.Locale
+import kotlin.math.ceil
+
+enum class Phase { FOCUS, SHORT, LONG }
+internal class FocusTimer(context:Context) {
+ private val p=context.getSharedPreferences("secretary-focus",Context.MODE_PRIVATE)
+ var focus by mutableIntStateOf(p.getInt("focus",25)); private set
+ var short by mutableIntStateOf(p.getInt("short",5)); private set
+ var long by mutableIntStateOf(p.getInt("long",15)); private set
+ var cycle by mutableIntStateOf(p.getInt("cycle",4)); private set
+ var phase by mutableStateOf(runCatching{Phase.valueOf(p.getString("phase","FOCUS")!!)}.getOrDefault(Phase.FOCUS)); private set
+ var remaining by mutableLongStateOf(p.getLong("remaining",focus*60L)); private set
+ var end by mutableLongStateOf(p.getLong("end",0)); private set
+ var count by mutableIntStateOf(p.getInt("count",0)); private set
+ var taskId by mutableStateOf(p.getString("task","") ?: ""); private set
+ var revision by mutableIntStateOf(0); private set
+ val duration:Long get()=when(phase){Phase.FOCUS->focus;Phase.SHORT->short;Phase.LONG->long}*60L
+ val running:Boolean get()=end>0
+ fun save(){p.edit().putInt("focus",focus).putInt("short",short).putInt("long",long).putInt("cycle",cycle).putString("phase",phase.name).putLong("remaining",remaining).putLong("end",end).putInt("count",count).putString("task",taskId).apply()}
+ fun tick(){if(end>0){remaining=ceil((end-System.currentTimeMillis())/1000.0).toLong().coerceAtLeast(0);if(remaining==0L)finish()}}
+ private fun finish(){
+  val completedAt=java.time.Instant.ofEpochMilli(end).atZone(java.time.ZoneId.systemDefault()).toLocalDate()
+  if(phase==Phase.FOCUS){
+   count++
+   val key="minutes:"+completedAt
+   val taskKey="taskMinutes:"+completedAt+":"+taskId
+   val e=p.edit().putInt(key,p.getInt(key,0)+focus)
+   if(taskId.isNotEmpty())e.putInt(taskKey,p.getInt(taskKey,0)+focus)
+   e.apply();revision++
+   phase=if(count%cycle==0)Phase.LONG else Phase.SHORT
+  }else phase=Phase.FOCUS
+  end=0;remaining=duration;save()
+ }
+ fun startPause(){if(running){tick();if(running)end=0}else end=System.currentTimeMillis()+remaining.coerceAtLeast(1)*1000;save()}
+ fun reset(){end=0;remaining=duration;save()}
+ fun select(value:Phase){if(!running){phase=value;remaining=duration;save()}}
+ fun attach(id:String){if(!running && remaining==duration){taskId=id;save()}}
+ fun configure(f:Int,b:Int,l:Int,c:Int){if(!running && remaining==duration){focus=f.coerceIn(1,180);short=b.coerceIn(1,60);long=l.coerceIn(1,120);cycle=c.coerceIn(1,12);remaining=duration;save()}}
+ fun minutes(day:LocalDate):Int { val observed=revision;return p.getInt("minutes:"+day,0) }
+ fun taskMinutes(day:LocalDate,id:String):Int { val observed=revision;return p.getInt("taskMinutes:"+day+":"+id,0) }
+}
+private fun Phase.display()=when(this){Phase.FOCUS->tr("Focus","集中");Phase.SHORT->tr("Short break","短い休憩");Phase.LONG->tr("Long break","長い休憩")}
+@Composable internal fun FocusSummary(timer:FocusTimer){
+ val day=LocalDate.now()
+ Card(Modifier.fillMaxWidth()){Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+  Text(tr("Focus time","集中時間"),style=MaterialTheme.typography.titleLarge)
+  Text(minutesLabel(timer.minutes(day)),style=MaterialTheme.typography.headlineMedium,fontWeight=FontWeight.Bold)
+  Text(tr("Last 7 days","過去7日間"),style=MaterialTheme.typography.labelLarge)
+  val values=(6 downTo 0).map{timer.minutes(day.minusDays(it.toLong()))}
+  val max=maxOf(1,values.maxOrNull()?:1)
+  values.forEachIndexed{i,v->Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
+   Text(day.minusDays((6-i).toLong()).toString().takeLast(5),Modifier.width(48.dp))
+   LinearProgressIndicator(progress={v.toFloat()/max},modifier=Modifier.weight(1f))
+   Text(minutesLabel(v))
+  }}
+ }}
+}
+@Composable internal fun FocusScreen(timer:FocusTimer,tasks:List<Task>){
+ var settings by remember{mutableStateOf(false)}
+ var taskMenu by remember{mutableStateOf(false)}
+ Column(Modifier.fillMaxWidth(),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(16.dp)){
+  Text(tr("Pomodoro","ポモドーロ"),style=MaterialTheme.typography.headlineLarge,fontWeight=FontWeight.Bold)
+  Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
+   Phase.entries.forEach{ph->FilterChip(selected=timer.phase==ph,onClick={timer.select(ph)},enabled=!timer.running,label={Text(ph.display())})}
+  }
+  Box(Modifier.size(264.dp),contentAlignment=Alignment.Center){
+   CircularProgressIndicator(progress={timer.remaining.toFloat()/timer.duration.coerceAtLeast(1)},modifier=Modifier.fillMaxSize(),strokeWidth=15.dp,trackColor=MaterialTheme.colorScheme.surfaceVariant)
+   Column(horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(4.dp)){
+    Text(String.format(Locale.ROOT,"%02d:%02d",timer.remaining/60,timer.remaining%60),style=MaterialTheme.typography.displayLarge,fontWeight=FontWeight.Medium)
+    Text(timer.phase.display(),style=MaterialTheme.typography.titleMedium)
+    Text(tr("Completed sessions","完了セッション")+": "+timer.count,style=MaterialTheme.typography.labelMedium)
+   }
+  }
+  Row(horizontalArrangement=Arrangement.spacedBy(12.dp)){
+   FilledTonalButton(onClick={timer.reset()}){Text(tr("Reset","リセット"))}
+   Button(onClick={timer.startPause()},modifier=Modifier.height(56.dp).weight(1f)){Text(if(timer.running)tr("Pause","一時停止")else tr("Start / resume","開始・再開"))}
+  }
+  Box(Modifier.fillMaxWidth()){
+   OutlinedButton(onClick={taskMenu=true},enabled=!timer.running&&timer.remaining==timer.duration,modifier=Modifier.fillMaxWidth()){Text(tasks.find{it.id==timer.taskId}?.displayTitle() ?: tr("Choose task (optional)","タスクを選択（任意）"),maxLines=1)}
+   DropdownMenu(expanded=taskMenu,onDismissRequest={taskMenu=false}){
+    DropdownMenuItem(text={Text(tr("No task","タスクなし"))},onClick={timer.attach("");taskMenu=false})
+    tasks.filter{!it.isDone(LocalDate.now())}.take(60).forEach{t->DropdownMenuItem(text={Text(t.displayTitle(),maxLines=1)},onClick={timer.attach(t.id);taskMenu=false})}
+   }
+  }
+  OutlinedButton(onClick={settings=true},enabled=!timer.running&&timer.remaining==timer.duration,modifier=Modifier.fillMaxWidth()){Text(tr("Timer settings","タイマー設定"))}
+  FocusSummary(timer)
+  Text(tr("Timer continues by saved deadline. Completion is recorded when the app is active or reopened.","保存した終了時刻に基づき計測を継続し、アプリ起動中または再起動時に完了を記録します。"),style=MaterialTheme.typography.bodySmall)
+ }
+ if(settings){
+  var f by remember{mutableStateOf(timer.focus.toString())};var b by remember{mutableStateOf(timer.short.toString())};var l by remember{mutableStateOf(timer.long.toString())};var c by remember{mutableStateOf(timer.cycle.toString())}
+  val valid=(f.toIntOrNull()?:0) in 1..180 && (b.toIntOrNull()?:0) in 1..60 && (l.toIntOrNull()?:0) in 1..120 && (c.toIntOrNull()?:0) in 1..12
+  AlertDialog(onDismissRequest={settings=false},title={Text(tr("Timer settings","タイマー設定"))},text={Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
+   OutlinedTextField(f,{f=it},label={Text(tr("Focus (min)","集中（分）"))},singleLine=true)
+   OutlinedTextField(b,{b=it},label={Text(tr("Short break (min)","短い休憩（分）"))},singleLine=true)
+   OutlinedTextField(l,{l=it},label={Text(tr("Long break (min)","長い休憩（分）"))},singleLine=true)
+   OutlinedTextField(c,{c=it},label={Text(tr("Sessions before long break","長い休憩までの回数"))},singleLine=true)
+  }},confirmButton={TextButton(enabled=valid,onClick={timer.configure(f.toInt(),b.toInt(),l.toInt(),c.toInt());settings=false}){Text(tr("Save","保存"))}},dismissButton={TextButton(onClick={settings=false}){Text(tr("Cancel","キャンセル"))}})
+ }
+}
