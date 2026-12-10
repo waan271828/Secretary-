@@ -30,3 +30,6 @@ Opt-in task writes using the v2 Apps Script connector, persistent pending change
 
 ## v0.8 — Task library and sync visibility
 Search Japanese titles or English translations, browse source lists, filter active/completed/recurring tasks, and open task details from the library. Conflict review shows changed field values rather than a generic summary. The sync toolbar indicates pending changes or conflicts. Auto-sync runs while the app UI is open, including periodic refreshes and bounded retry backoff. No new Apps Script deployment is required. The library treats recurring series as active even if an individual occurrence is complete.
+
+## v0.9 — Separate reference lists
+Only the original タスク (Tasks) and 宿題 (Homework) lists, plus ordinary local tasks, appear in planning, calendar, task search, focus selection and productivity metrics. Other imported lists are accessible through the toolbar Lists icon. Browse, search within a collection, create, edit, check off and delete entries without scheduling them; source list names and IDs are preserved during sync. Existing list entries are not migrated or rewritten. Empty collections with no local entries cannot be discovered by the v2 connector after app restart; new collection creation is not supported. Existing Apps Script v2 deployment remains compatible.

@@ -19,7 +19,7 @@ import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 
 internal enum class LibraryFilter { ACTIVE, ALL, COMPLETED, RECURRING }
-internal fun libraryList(task:Task)=task.source["Список"]?.takeIf{it.isNotBlank()}?:"タスク"
+internal fun libraryList(task:Task)=task.listName()
 internal fun libraryCompleted(task:Task)=task.repeat==Repeat.NONE&&task.isDone(task.date)
 internal fun libraryResults(tasks:List<Task>,query:String,list:String?,filter:LibraryFilter):List<Task>{
     val words=query.trim().split(Regex("\\s+")).filter{it.isNotBlank()}

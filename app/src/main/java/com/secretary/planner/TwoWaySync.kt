@@ -10,7 +10,7 @@ internal object TwoWaySync {
         val next=after.tasks.associateBy{it.id}
         val pending=before.pendingSync.toMutableMap()
         for(id in old.keys+next.keys){
-            if(old[id]!=next[id] && id !in pending)pending[id]=old[id]?.source?:emptyMap()
+            if(old[id]!=next[id] && id !in pending)pending[id]=old[id]?.source?.takeIf{!it["ID"].isNullOrBlank()}?:emptyMap()
         }
         return after.copy(pendingSync=pending)
     }
@@ -20,7 +20,7 @@ internal object TwoWaySync {
         val keys=source.keys.toList()
         return runCatching{SheetImport.decode(keys.joinToString(","){quote(it)}+"\n"+keys.joinToString(","){quote(source[it].orEmpty())}).tasks.single()}.getOrNull()
     }
-    private fun semantic(task:Task)=task.copy(id="",source=emptyMap())
+    private fun semantic(task:Task)=task.copy(id="",source=mapOf("Список" to task.listName()))
     private fun rowFields(t:Task):Map<String,String>{
         val area=when(t.area){Area.STUDY->"Учёба";Area.JAPANESE->"Японский";Area.PROJECT->"Проекты";Area.JAPAN->"Переезд";Area.REST->"Отдых";Area.OTHER->"Другое"}
         return linkedMapOf("Задача" to t.title,"English / заметки" to t.english,"Статус" to if(t.isDone(t.date))"Выполнено" else "Открыто",
@@ -47,7 +47,7 @@ internal object TwoWaySync {
         val desired=rowFields(local)
         val before=old?.let(::rowFields)?:emptyMap()
         val patch=desired.filter{(k,v)->before[k]!=v}.toMutableMap()
-        if(remote==null){patch["Список"]="タスク";patch["ID списка (источник)"]="~default"}
+        if(remote==null){patch["Список"]=local.listName();patch["ID списка (источник)"]=local.source["ID списка (источник)"]?.takeIf{it.isNotBlank()}?:if(local.isActionable())"~default" else ""}
         val history=if(old==null||old.completed!=local.completed||old.skipped!=local.skipped)mapOf("completed" to local.completed.sorted().map{it.toString()},"skipped" to local.skipped.sorted().map{it.toString()})else null
         if(patch.isEmpty()&&history==null)return if(remote!=null)Decision(already=remote)else Decision(conflict=true)
         return Decision(write=Write(rawId,remote?.source,patch,history,false))
