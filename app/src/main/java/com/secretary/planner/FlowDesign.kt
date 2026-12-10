@@ -17,16 +17,18 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.font.FontFamily
 import java.time.LocalDate
 import java.time.LocalTime
 
 internal data class FlowDestination(val tab:Int,val title:String,val icon:ImageVector)
 internal fun flowDestinations()=listOf(
-    FlowDestination(0,tr("Today","今日"),Icons.Outlined.Today),
+    FlowDestination(0,tr("Today","今日"),Icons.Outlined.Home),
     FlowDestination(1,tr("Calendar","予定"),Icons.Outlined.DateRange),
     FlowDestination(4,tr("Focus","集中"),Icons.Outlined.Timer),
     FlowDestination(5,"AI",Icons.Outlined.AutoAwesome),
-    FlowDestination(8,tr("More","その他"),Icons.Outlined.GridView)
+    FlowDestination(8,tr("More","その他"),Icons.Outlined.MoreHoriz)
 )
 internal fun flowSelected(tab:Int)=if(tab in setOf(0,1,4,5))tab else 8
 
@@ -38,7 +40,7 @@ internal fun flowSelected(tab:Int)=if(tab in setOf(0,1,4,5))tab else 8
     val work=tasks.filter{!it.isDone(day)&&it.area!=Area.REST}.sumOf{it.minutes}
     val rest=tasks.filter{!it.isDone(day)&&it.area==Area.REST}.sumOf{it.minutes}
     Surface(Modifier.fillMaxWidth(),shape=RoundedCornerShape(26.dp),color=colors.surfaceContainerLow){
-        Column(Modifier.padding(18.dp),verticalArrangement=Arrangement.spacedBy(14.dp)){
+        Column(Modifier.padding(18.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
             Row(verticalAlignment=Alignment.CenterVertically){
                 Column(Modifier.weight(1f)){
                     Text(tr("Daily progress","今日の進捗"),style=MaterialTheme.typography.labelLarge,color=colors.onSurfaceVariant)
@@ -103,7 +105,7 @@ internal fun flowSelected(tab:Int)=if(tab in setOf(0,1,4,5))tab else 8
 }
 @Composable internal fun FlowSectionTitle(title:String,count:Int?=null,expanded:Boolean?=null,onToggle:(()->Unit)?=null){
     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
-        Text(title,style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.SemiBold,modifier=Modifier.weight(1f))
+        Text(title,style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Medium,modifier=Modifier.weight(1f))
         if(count!=null)Text(count.toString(),style=MaterialTheme.typography.labelLarge,color=MaterialTheme.colorScheme.onSurfaceVariant)
         if(onToggle!=null)IconButton(onClick=onToggle){
             Icon(if(expanded==true)Icons.Default.ExpandLess else Icons.Default.ExpandMore,if(expanded==true)tr("Collapse","折りたたむ")else tr("Expand","展開"))
@@ -114,23 +116,21 @@ internal fun flowSelected(tab:Int)=if(tab in setOf(0,1,4,5))tab else 8
     Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(14.dp)){
         Text(tr("Your workspace","ワークスペース"),style=MaterialTheme.typography.headlineMedium,fontWeight=FontWeight.SemiBold)
         FlowSectionTitle(tr("Planning","計画"))
-        FlowLink(Icons.Default.Flag,tr("Goals","目標"),tr("Track long-term progress","長期目標の進捗"),{onGo(2)},goalCount.toString())
-        FlowLink(Icons.Default.BarChart,tr("Statistics","統計"),tr("Activity, rest and focus time","活動・休憩・集中時間"),{onGo(3)})
-        FlowLink(Icons.Default.Search,tr("Task library","タスク一覧"),tr("Find any task","すべてのタスクを検索"),{onGo(6)})
-        FlowLink(Icons.Default.Bolt,tr("Daily check-in","今日の振り返り"),tr("Energy, sleep and motivation","活力・睡眠・意欲"),onCheckIn)
+        FlowLink(Icons.Outlined.Flag,tr("Goals","目標"),tr("Track long-term progress","長期目標の進捗"),{onGo(2)},goalCount.toString())
+        FlowLink(Icons.Outlined.BarChart,tr("Statistics","統計"),tr("Activity, rest and focus time","活動・休憩・集中時間"),{onGo(3)})
+        FlowLink(Icons.Outlined.Search,tr("Task library","タスク一覧"),tr("Find any task","すべてのタスクを検索"),{onGo(6)})
+        FlowLink(Icons.Outlined.Bolt,tr("Daily check-in","今日の振り返り"),tr("Energy, sleep and motivation","活力・睡眠・意欲"),onCheckIn)
         FlowSectionTitle(tr("Collections","コレクション"))
-        FlowLink(Icons.Default.List,tr("Reference lists","参考リスト"),tr("Books, media, ideas and more","本・メディア・アイデアなど"),{onGo(7)},listCount.toString())
+        FlowLink(Icons.Outlined.List,tr("Reference lists","参考リスト"),tr("Books, media, ideas and more","本・メディア・アイデアなど"),{onGo(7)},listCount.toString())
         FlowSectionTitle(tr("Preferences","設定"))
-        FlowLink(Icons.Default.Settings,tr("Settings","設定"),tr("Appearance, language and connections","外観・言語・接続"),onSettings)
-        FlowLink(Icons.Default.Widgets,tr("Reminders & widgets","通知・ウィジェット"),tr("Home screen and notifications","ホーム画面と通知"),onDevice)
+        FlowLink(Icons.Outlined.Settings,tr("Settings","設定"),tr("Appearance, language and connections","外観・言語・接続"),onSettings)
+        FlowLink(Icons.Outlined.Widgets,tr("Reminders & widgets","通知・ウィジェット"),tr("Home screen and notifications","ホーム画面と通知"),onDevice)
     }
 }
 @Composable private fun FlowLink(icon:ImageVector,title:String,subtitle:String,onClick:()->Unit,count:String?=null){
     Surface(onClick=onClick,modifier=Modifier.fillMaxWidth(),color=MaterialTheme.colorScheme.surfaceContainerLow,shape=RoundedCornerShape(20.dp)){
-        Row(Modifier.padding(16.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(14.dp)){
-            Surface(color=MaterialTheme.colorScheme.secondaryContainer,shape=RoundedCornerShape(14.dp)){
-                Box(Modifier.size(44.dp),contentAlignment=Alignment.Center){Icon(icon,null,tint=MaterialTheme.colorScheme.onSecondaryContainer)}
-            }
+        Row(Modifier.padding(horizontal=14.dp,vertical=10.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)){
+            Icon(icon,null,Modifier.size(22.dp),tint=MaterialTheme.colorScheme.onSurfaceVariant)
             Column(Modifier.weight(1f)){
                 Text(title,style=MaterialTheme.typography.titleMedium)
                 Text(subtitle,style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
@@ -159,4 +159,19 @@ internal fun secretaryScheme(dark:Boolean,id:String):ColorScheme{
         secondary=p.light,onSecondary=Color.White,secondaryContainer=p.lightContainer,onSecondaryContainer=Color.Black,
         tertiary=p.light,background=Color.White,surface=Color.White,surfaceContainerLowest=Color.White,surfaceContainerLow=p.lightContainer,surfaceContainer=p.lightContainer,surfaceContainerHigh=Color(0xFFEDEDED),surfaceContainerHighest=Color(0xFFE4E4E4),onSurface=Color.Black,onBackground=Color.Black,onSurfaceVariant=Color(0xFF444444),surfaceVariant=Color(0xFFD9D9D9))
     return base
+}
+
+internal val SecretaryTypography = Typography().let { base ->
+    base.copy(
+        headlineLarge=base.headlineLarge.copy(fontFamily=FontFamily.SansSerif,fontWeight=FontWeight.Medium,letterSpacing=(-0.5).sp),
+        headlineMedium=base.headlineMedium.copy(fontWeight=FontWeight.Medium,letterSpacing=(-0.3).sp),
+        titleLarge=base.titleLarge.copy(fontWeight=FontWeight.Medium,letterSpacing=0.sp),
+        titleMedium=base.titleMedium.copy(fontWeight=FontWeight.Normal,letterSpacing=0.sp),
+        bodyLarge=base.bodyLarge.copy(letterSpacing=0.sp),
+        bodyMedium=base.bodyMedium.copy(letterSpacing=0.sp),
+        bodySmall=base.bodySmall.copy(letterSpacing=0.sp),
+        labelLarge=base.labelLarge.copy(fontWeight=FontWeight.Normal,letterSpacing=0.sp),
+        labelMedium=base.labelMedium.copy(fontWeight=FontWeight.Normal,letterSpacing=0.sp),
+        labelSmall=base.labelSmall.copy(fontWeight=FontWeight.Normal,letterSpacing=0.sp)
+    )
 }

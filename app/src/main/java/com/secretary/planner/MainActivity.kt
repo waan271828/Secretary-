@@ -29,6 +29,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.outlined.*
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.LocalContext
 import android.os.Build
 import android.content.Context
@@ -84,7 +86,7 @@ class MainActivity: ComponentActivity() {
             LaunchedEffect(Unit) { appLanguage=prefs.getString("language","en") ?: "en"; appTheme=prefs.getString("theme","system") ?: "system"; dynamicPalette=prefs.getBoolean("dynamic",true);accentChoice=prefs.getString("accent","blue")?:"blue";compactTasks=prefs.getBoolean("compactTasks",true); iconChoice=prefs.getInt("iconChoice",0).coerceIn(0,11) }
             val dark = when(appTheme) { "dark" -> true; "light" -> false; else -> isSystemInDarkTheme() }
             val scheme = if(dynamicPalette && Build.VERSION.SDK_INT>=31) { if(dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context) } else secretaryScheme(dark,accentChoice)
-            MaterialTheme(colorScheme=scheme, shapes=Shapes(extraSmall=RoundedCornerShape(12.dp),small=RoundedCornerShape(18.dp),medium=RoundedCornerShape(24.dp),large=RoundedCornerShape(32.dp),extraLarge=RoundedCornerShape(36.dp))) { Secretary(store,loaded.getOrDefault(State()),loaded.exceptionOrNull()?.message) }
+            MaterialTheme(colorScheme=scheme, typography=SecretaryTypography, shapes=Shapes(extraSmall=RoundedCornerShape(12.dp),small=RoundedCornerShape(18.dp),medium=RoundedCornerShape(24.dp),large=RoundedCornerShape(32.dp),extraLarge=RoundedCornerShape(36.dp))) { Secretary(store,loaded.getOrDefault(State()),loaded.exceptionOrNull()?.message) }
         }
     }
 }
@@ -306,25 +308,20 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
     val referenceItems=remember(state.tasks){state.tasks.filterNot{it.isActionable()}}
     BackHandler(enabled=tab!=0){tab=if(tab in setOf(2,3,6,7))8 else 0}
     val destinations=flowDestinations()
-    val pageTitle=when(tab){0->"Secretary";1->tr("Calendar","カレンダー");2->tr("Goals","目標");3->tr("Statistics","統計");4->tr("Focus","集中");5->"Secretary AI";6->tr("Task library","タスク一覧");7->tr("Reference lists","参考リスト");else->tr("More","その他")}
-    Scaffold(containerColor = bg, snackbarHost={SnackbarHost(snackbar)}, topBar = {
-        TopAppBar(title={Row(verticalAlignment=Alignment.CenterVertically){Icon(painterResource(secretaryIcons[iconChoice]),null,Modifier.size(32.dp),tint=Color.Unspecified);Spacer(Modifier.width(8.dp));Text(pageTitle,fontWeight=FontWeight.SemiBold,style=MaterialTheme.typography.titleLarge)}},navigationIcon={
-            if(tab in setOf(2,3,6,7))IconButton(onClick={tab=8}){Icon(Icons.Default.ArrowBack,tr("Back","戻る"))}
-        },actions={
-            if(sheets.configured){IconButton(onClick={if(syncConflicts.isNotEmpty()&&!sheets.busy)conflictsOpen=true else refreshSheets()},enabled=!sheets.busy&&!readBlocked&&!saveFailed){if(sheets.busy)CircularProgressIndicator(Modifier.size(20.dp),strokeWidth=2.dp)else BadgedBox(badge={if(syncConflicts.isNotEmpty())Badge(containerColor=MaterialTheme.colorScheme.error){Text("!")}else if(sheets.pendingCount>0)Badge{Text(sheets.pendingCount.coerceAtMost(99).toString())}else if(sheets.failureCount>0)Badge(containerColor=MaterialTheme.colorScheme.error)}){Icon(Icons.Default.Sync,contentDescription=tr("Sync tasks","タスクを同期"))}}}
-            IconButton(onClick={tab=if(tab==6)0 else 6}){Icon(Icons.Default.Search,tr("Task library","タスク一覧"),tint=if(tab==6)lavender else muted)}
-            IconButton(onClick={tab=if(tab==7)0 else 7}){Icon(Icons.Default.List,tr("Reference lists","参考リスト"),tint=if(tab==7)lavender else muted)}
-        },colors=TopAppBarDefaults.topAppBarColors(containerColor=bg))
+    Scaffold(containerColor = bg, snackbarHost={SnackbarHost(snackbar)}, modifier=Modifier.statusBarsPadding(), topBar = {
+        if(tab in setOf(2,3,6,7)) Row(Modifier.fillMaxWidth().padding(horizontal=8.dp),verticalAlignment=Alignment.CenterVertically){
+            IconButton(onClick={tab=8}){Icon(Icons.Outlined.ArrowBack,tr("Back","戻る"))}
+        }
     },bottomBar={
-        Surface(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal=12.dp,vertical=8.dp),shape=CircleShape,color=panel){
+        Surface(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal=12.dp,vertical=8.dp),shape=CircleShape,color=secretaryColorScheme.surfaceContainerLow){
         NavigationBar(containerColor=Color.Transparent,tonalElevation=0.dp,windowInsets=WindowInsets(0,0,0,0),modifier=Modifier.clip(CircleShape)){
             destinations.forEach{d->
                 NavigationBarItem(selected=flowSelected(tab)==d.tab,onClick={tab=d.tab;if(d.tab==0){day=LocalDate.now();month=YearMonth.from(day)};if(d.tab==1)month=YearMonth.from(day)},
-                    icon={Icon(d.icon,null)},label={Text(d.title,maxLines=1)},alwaysShowLabel=true,colors=NavigationBarItemDefaults.colors(indicatorColor=lavender,selectedIconColor=secretaryColorScheme.onPrimary))
+                    icon={Icon(d.icon,null,Modifier.size(22.dp))},label={Text(d.title,maxLines=1,style=MaterialTheme.typography.labelSmall)},alwaysShowLabel=true,colors=NavigationBarItemDefaults.colors(indicatorColor=lavender,selectedIconColor=secretaryColorScheme.onPrimary))
             }
         }
         }
-    }, floatingActionButton = { AnimatedVisibility(visible=tab in 0..2 || tab==6,enter=scaleIn()+fadeIn(),exit=scaleOut()+fadeOut()){ FloatingActionButton(onClick = { if(tab == 2) { goalEdit = null; goalOpen = true } else { editor = null; editOpen = true } }, containerColor = lavender, contentColor = secretaryColorScheme.onPrimary,shape=CircleShape) { Icon(Icons.Default.Add,contentDescription=tr("Add","追加")) } } }) { padding ->
+    }, floatingActionButton = { AnimatedVisibility(visible=tab in 1..2 || tab==6 || (tab==0 && day!=LocalDate.now()),enter=scaleIn()+fadeIn(),exit=scaleOut()+fadeOut()){ FloatingActionButton(onClick = { if(tab == 2) { goalEdit = null; goalOpen = true } else { editor = null; editOpen = true } }, containerColor = lavender, contentColor = secretaryColorScheme.onPrimary,shape=CircleShape) { Icon(Icons.Default.Add,contentDescription=tr("Add","追加")) } } }) { padding ->
         if(tab==7) ReferenceLists(referenceItems,CollectionCatalog.visibleRecords(state),state.listOrder,state.pendingSync.keys,state.collectionPending,collectionConflicts,catalogSupported,Modifier.padding(padding),onExit={tab=8},saveOrder={order->commit(state.copy(listOrder=order))},save={t->commit(state.copy(tasks=state.tasks.filterNot{it.id==t.id}+t),track=true)},remove={remove=it},changeCollection={record->commit(CollectionCatalog.change(state,record))},resolveCollection={conflict,keep->commit(CollectionCatalog.resolve(state,conflict,keep));collectionConflicts=collectionConflicts.filterNot{it.id==conflict.id}})
         else if(tab==6) TaskLibrary(actionable,state.pendingSync.keys,Modifier.padding(padding),edit={editor=it;editOpen=true},openDay={task->day=if(task.repeat!=Repeat.NONE&&task.occurs(LocalDate.now()))LocalDate.now()else task.date;month=YearMonth.from(day);tab=1},remove={remove=it})
         else {
@@ -337,7 +334,7 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
         val screen=tab
         val entrance=remember{Animatable(0f)}
         LaunchedEffect(Unit){entrance.animateTo(1f,tween(180,easing=FastOutSlowInEasing))}
-        LazyColumn(Modifier.fillMaxSize().padding(padding).graphicsLayer{alpha=entrance.value}, contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 12.dp, bottom = 92.dp), verticalArrangement = Arrangement.spacedBy(if(compactTasks)8.dp else 12.dp)) {
+        LazyColumn(Modifier.fillMaxSize().padding(padding).graphicsLayer{alpha=entrance.value}, contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 8.dp, bottom = if(screen==0)24.dp else 92.dp), verticalArrangement = Arrangement.spacedBy(if(compactTasks)6.dp else 12.dp)) {
             when(screen) {
                 0, 1 -> {
                     if(screen == 1) item { MonthCalendar(month, day, actionable, { month = month.minusMonths(1) }, { month = month.plusMonths(1) }, { day = it }) }
@@ -347,13 +344,13 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
                     item{
                         Row(verticalAlignment=Alignment.CenterVertically){
                             Column(Modifier.weight(1f)){
-                                Text(if(day==LocalDate.now())tr("Today","今日")else tr("Schedule","予定"),style=MaterialTheme.typography.headlineLarge,fontWeight=FontWeight.SemiBold)
+                                Text(if(day==LocalDate.now())tr("Today","今日")else tr("Schedule","予定"),style=MaterialTheme.typography.headlineLarge,fontWeight=FontWeight.Medium)
                                 Text(dateLabel(day),color=muted,style=MaterialTheme.typography.bodyMedium)
-                                Text("${onDay.count{it.isDone(day)}} / ${onDay.size} "+tr("completed","完了"),style=MaterialTheme.typography.labelMedium,color=muted)
                             }
                             IconButton(onClick={day=day.minusDays(1);month=YearMonth.from(day)}){Icon(Icons.Default.ChevronLeft,tr("Previous day","前日"))}
                             IconButton(onClick={day=day.plusDays(1);month=YearMonth.from(day)}){Icon(Icons.Default.ChevronRight,tr("Next day","翌日"))}
                         }
+                        Text("${onDay.count{it.isDone(day)}} / ${onDay.size} "+tr("completed","完了"),style=MaterialTheme.typography.bodySmall,color=muted)
                         if(day!=LocalDate.now())TextButton(onClick={day=LocalDate.now();month=YearMonth.from(day)}){Text(tr("Back to today","今日に戻る"))}
                     }
                     if(screen==0&&day==LocalDate.now())item{
@@ -362,8 +359,8 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
                             else timer.startForTask(next.id)
                         })
                         Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                            FilledTonalButton(onClick={editor=null;editOpen=true},modifier=Modifier.weight(1f)){Icon(Icons.Default.Add,null);Text(tr("Add task","追加"))}
-                            FilledTonalButton(onClick={planOpen=true},modifier=Modifier.weight(1f)){Icon(Icons.Default.AutoAwesome,null);Text(tr("Plan day","計画"))}
+                            FilledTonalButton(onClick={editor=null;editOpen=true},modifier=Modifier.weight(1f)){Icon(Icons.Outlined.Add,null,Modifier.size(18.dp));Spacer(Modifier.width(6.dp));Text(tr("Add task","追加"))}
+                            FilledTonalButton(onClick={planOpen=true},modifier=Modifier.weight(1f)){Icon(Icons.Outlined.AutoAwesome,null,Modifier.size(18.dp));Spacer(Modifier.width(6.dp));Text(tr("Plan day","計画"))}
                         }
                     }
 
@@ -403,7 +400,7 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
                     item { Section { Text(tr("Check-in history","振り返り履歴"), style = MaterialTheme.typography.titleMedium); TextButton(onClick = { day = LocalDate.now(); checkOpen = true }) { Text(tr("Check in today","今日の振り返り")) }; state.checkins.sortedByDescending { it.date }.take(7).forEach { c -> Text("${c.date} · "+tr("Energy","活力")+" ${c.energy}/10 · "+tr("Sleep","睡眠")+" ${c.sleep} "+tr("h","時間")+" · "+tr("Motivation","意欲")+" ${c.motivation}/10", style = MaterialTheme.typography.bodySmall); if(c.notes.isNotBlank()) Text(c.notes,color=muted) } } }
                 }
                 4 -> { item { FocusScreen(timer,actionable) } }
-                8 -> { item { FlowMore(state.goals.size,CollectionCatalog.visibleRecords(state).values.count{!it.deleted}, {tab=it},{settings=true},{day=LocalDate.now();checkOpen=true},{androidOpen=true}) } }
+                8 -> { item { FlowMore(state.goals.size,CollectionCatalog.visibleRecords(state).values.count{!it.deleted}, {tab=it},{settings=true},{day=LocalDate.now();checkOpen=true},{androidOpen=true}); if(sheets.configured){ OutlinedButton(onClick={if(syncConflicts.isNotEmpty())conflictsOpen=true else refreshSheets()},enabled=!sheets.busy&&!readBlocked&&!saveFailed,modifier=Modifier.fillMaxWidth()){ if(sheets.busy)CircularProgressIndicator(Modifier.size(18.dp),strokeWidth=2.dp) else Icon(Icons.Outlined.Sync,null,Modifier.size(18.dp));Spacer(Modifier.width(8.dp));Text(tr("Sync tasks","タスクを同期")) };Text(sheets.status(),style=MaterialTheme.typography.bodySmall,color=muted) } else TextButton(onClick={connectionOpen=true}){Text(tr("Google Sheets connection","Google Sheets接続"))} } }
                 else -> {
                     item { Text(tr("Your planning assistant","計画アシスタント"),style=MaterialTheme.typography.titleMedium,color=muted) }
                     item { ChatGptConnectionPanel(state){proposal,selected->
@@ -430,7 +427,7 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
     move?.let { t -> val occurrence = if(t.occurs(day)) day else t.date; MoveDialog(occurrence, { move = null }, { target -> commit(state.copy(tasks = state.tasks.filterNot { it.id == t.id } + reschedule(t,occurrence,target)),track=true); move = null }) }
     remove?.let { t -> AlertDialog(onDismissRequest = { remove = null }, title = { Text(if(t.isActionable())tr("Delete task?","タスクを削除しますか？")else tr("Delete list item?","項目を削除しますか？")) }, text = { Text(if(t.repeat == Repeat.NONE) t.displayTitle() else t.displayTitle()+"\n"+tr("The entire series and its history will be deleted.","シリーズと履歴がすべて削除されます。")) }, confirmButton = { TextButton(onClick = { commit(state.copy(tasks = state.tasks.filterNot { it.id == t.id },deletedSheetIds=if(t.id.startsWith("sheet:"))state.deletedSheetIds+t.id else state.deletedSheetIds),track=true); remove = null }) { Text(tr("Delete","削除")) } }, dismissButton = { TextButton(onClick = { remove = null }) { Text(tr("Cancel","キャンセル")) } }) }
     LaunchedEffect(timer,foreground) { while(foreground) { timer.tick(); kotlinx.coroutines.delay(500L) } }
-    if(settings) AlertDialog(onDismissRequest = { settings = false }, title = { Text(tr("Settings","設定")+" · 0.18.1") }, text = { Column(Modifier.heightIn(max=480.dp).verticalScroll(rememberScrollState()),verticalArrangement = Arrangement.spacedBy(8.dp)) { PreferenceControls(prefs); HorizontalDivider(); OutlinedButton(onClick={settings=false;androidOpen=true},modifier=Modifier.fillMaxWidth()){Text(tr("Reminders & widgets","通知・ウィジェット"))}; HorizontalDivider(); OutlinedButton(onClick={settings=false;connectionOpen=true},modifier=Modifier.fillMaxWidth()){Icon(Icons.Default.Sync,null);Spacer(Modifier.width(8.dp));Text(tr("Google Sheets connection","Google Sheets接続"))}; Text(sheets.status(),style=MaterialTheme.typography.bodySmall,color=muted); if(syncConflicts.isNotEmpty())OutlinedButton(onClick={settings=false;conflictsOpen=true},modifier=Modifier.fillMaxWidth()){Text(tr("Review conflicts","競合を確認")+" (${syncConflicts.size})")}; HorizontalDivider(); Text(tr("Local storage. Export a backup before uninstalling.","端末内に保存されます。アンインストール前にバックアップを作成してください。")); OutlinedButton(onClick = { settings = false; export.launch("secretary-backup.json") }, enabled = !readBlocked, modifier = Modifier.fillMaxWidth()) { Text(tr("Export JSON","JSONをエクスポート")) }; OutlinedButton(onClick = { settings = false; importLauncher.launch(arrayOf("application/json","text/plain","application/octet-stream")) }, modifier = Modifier.fillMaxWidth()) { Text(tr("Import JSON","JSONをインポート")) }; OutlinedButton(onClick={settings=false;sheetLauncher.launch(arrayOf("text/csv","text/plain","application/vnd.ms-excel","application/octet-stream","*/*"))},enabled=!readBlocked,modifier=Modifier.fillMaxWidth()){Text(tr("Import / refresh Sheets CSV","Sheets CSVの更新・追加"))}; Text(tr("Refreshes unchanged tasks from Sheets. Local edits and deletions are protected. The source sheet is not changed.","未編集のタスクを更新します。ローカルの変更・削除は保持され、元のシートは変更されません。"),color=muted) } }, confirmButton = { TextButton(onClick = { settings = false }) { Text(tr("Close","閉じる")) } })
+    if(settings) AlertDialog(onDismissRequest = { settings = false }, title = { Text(tr("Settings","設定")+" · 0.18.2") }, text = { Column(Modifier.heightIn(max=480.dp).verticalScroll(rememberScrollState()),verticalArrangement = Arrangement.spacedBy(8.dp)) { PreferenceControls(prefs); HorizontalDivider(); OutlinedButton(onClick={settings=false;androidOpen=true},modifier=Modifier.fillMaxWidth()){Text(tr("Reminders & widgets","通知・ウィジェット"))}; HorizontalDivider(); OutlinedButton(onClick={settings=false;connectionOpen=true},modifier=Modifier.fillMaxWidth()){Icon(Icons.Default.Sync,null);Spacer(Modifier.width(8.dp));Text(tr("Google Sheets connection","Google Sheets接続"))}; Text(sheets.status(),style=MaterialTheme.typography.bodySmall,color=muted); if(syncConflicts.isNotEmpty())OutlinedButton(onClick={settings=false;conflictsOpen=true},modifier=Modifier.fillMaxWidth()){Text(tr("Review conflicts","競合を確認")+" (${syncConflicts.size})")}; HorizontalDivider(); Text(tr("Local storage. Export a backup before uninstalling.","端末内に保存されます。アンインストール前にバックアップを作成してください。")); OutlinedButton(onClick = { settings = false; export.launch("secretary-backup.json") }, enabled = !readBlocked, modifier = Modifier.fillMaxWidth()) { Text(tr("Export JSON","JSONをエクスポート")) }; OutlinedButton(onClick = { settings = false; importLauncher.launch(arrayOf("application/json","text/plain","application/octet-stream")) }, modifier = Modifier.fillMaxWidth()) { Text(tr("Import JSON","JSONをインポート")) }; OutlinedButton(onClick={settings=false;sheetLauncher.launch(arrayOf("text/csv","text/plain","application/vnd.ms-excel","application/octet-stream","*/*"))},enabled=!readBlocked,modifier=Modifier.fillMaxWidth()){Text(tr("Import / refresh Sheets CSV","Sheets CSVの更新・追加"))}; Text(tr("Refreshes unchanged tasks from Sheets. Local edits and deletions are protected. The source sheet is not changed.","未編集のタスクを更新します。ローカルの変更・削除は保持され、元のシートは変更されません。"),color=muted) } }, confirmButton = { TextButton(onClick = { settings = false }) { Text(tr("Close","閉じる")) } })
     if(connectionOpen) SheetsConnectionDialog(sheets,{connectionOpen=false;BackgroundSync.schedule(context)},{connectionOpen=false;BackgroundSync.schedule(context);refreshSheets()})
     if(conflictsOpen) AlertDialog(onDismissRequest={conflictsOpen=false},title={Text(tr("Sync conflicts","同期の競合"))},text={
         Column(Modifier.heightIn(max=480.dp).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(12.dp)){
@@ -481,21 +478,22 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
         else checkScale.snapTo(1f)
     }
     val accent=t.area.tint()
-    Surface(color=cardColor,shape=RoundedCornerShape(if(compactTasks)32.dp else 36.dp),modifier=modifier.fillMaxWidth(),tonalElevation=0.dp) {
-        Row(Modifier.padding(horizontal=if(compactTasks)6.dp else 12.dp,vertical=if(compactTasks)5.dp else 12.dp),verticalAlignment=Alignment.CenterVertically) {
+    Surface(color=cardColor,shape=RoundedCornerShape(if(compactTasks)22.dp else 28.dp),modifier=modifier.fillMaxWidth(),tonalElevation=0.dp) {
+        Row(Modifier.padding(horizontal=if(compactTasks)6.dp else 12.dp,vertical=if(compactTasks)0.dp else 10.dp),verticalAlignment=Alignment.CenterVertically) {
 
             Box(Modifier.graphicsLayer{scaleX=checkScale.value;scaleY=checkScale.value}){
-                IconToggleButton(checked=done,onCheckedChange={toggle()}){Icon(if(done)Icons.Default.CheckCircle else Icons.Default.RadioButtonUnchecked,tr("Complete task","タスクを完了")+": "+t.displayTitle(),tint=if(done)colorScheme.primary else colorScheme.onSurfaceVariant)}
+                IconToggleButton(checked=done,onCheckedChange={toggle()}){Icon(if(done)Icons.Outlined.CheckCircle else Icons.Outlined.RadioButtonUnchecked,tr("Complete task","タスクを完了")+": "+t.displayTitle(),tint=if(done)colorScheme.primary else colorScheme.onSurfaceVariant)}
             }
             Column(Modifier.weight(1f).clickable(onClick=edit),verticalArrangement=Arrangement.spacedBy(if(compactTasks)2.dp else 4.dp)){
-                Text("${t.time?.toString() ?: tr("No time","時刻なし")} · ${if(t.minutes==0)tr("No estimate","見積もりなし")else minutesLabel(t.minutes)} · ${t.area.display()}",color=colorScheme.onSurfaceVariant,style=MaterialTheme.typography.labelSmall)
+                if(!compactTasks)Text("${t.time?.toString() ?: tr("No time","時刻なし")} · ${if(t.minutes==0)tr("No estimate","見積もりなし")else minutesLabel(t.minutes)} · ${t.area.display()}",color=colorScheme.onSurfaceVariant,style=MaterialTheme.typography.bodySmall)
                 Text(t.displayTitle(),color=titleColor,style=if(compactTasks)MaterialTheme.typography.bodyLarge else MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Medium,textDecoration=if(done)TextDecoration.LineThrough else TextDecoration.None)
-                if(t.repeat!=Repeat.NONE)Text(t.repeat.label() + if(t.interval>1)" · "+tr("Interval","間隔")+" ${t.interval}" else "",color=colorScheme.onSurfaceVariant,style=MaterialTheme.typography.labelSmall)
+                if(!compactTasks && t.repeat!=Repeat.NONE)Text(t.repeat.label() + if(t.interval>1)" · "+tr("Interval","間隔")+" ${t.interval}" else "",color=colorScheme.onSurfaceVariant,style=MaterialTheme.typography.labelSmall)
                 if(t.source["Дедлайн"].orEmpty().isNotBlank())Text(tr("Deadline","期限")+": "+t.source["Дедлайн"].orEmpty(),color=colorScheme.onSurfaceVariant,style=MaterialTheme.typography.labelSmall)
             }
+            if(compactTasks && (t.minutes>0 || t.time!=null)) Column(horizontalAlignment=Alignment.End){ if(t.time!=null)Text(t.time.toString(),style=MaterialTheme.typography.bodySmall,color=colorScheme.onSurfaceVariant);if(t.minutes>0)Text(minutesLabel(t.minutes),style=MaterialTheme.typography.bodySmall,color=colorScheme.onSurfaceVariant) }
             var expanded by remember{mutableStateOf(false)}
             Box {
-                IconButton(onClick={expanded=true}){Icon(Icons.Default.MoreVert,contentDescription=tr("Task options","タスクのオプション"))}
+                IconButton(onClick={expanded=true}){Icon(Icons.Outlined.MoreHoriz,contentDescription=tr("Task options","タスクのオプション"),modifier=Modifier.size(20.dp))}
                 DropdownMenu(expanded=expanded,onDismissRequest={expanded=false}){
                     DropdownMenuItem(text={Text(if(t.repeat!=Repeat.NONE)tr("Edit series","シリーズを編集")else tr("Edit","編集"))},onClick={expanded=false;edit()},leadingIcon={Icon(Icons.Default.Edit,null)})
                     DropdownMenuItem(text={Text(tr("Reschedule","日付を変更"))},enabled=!done,onClick={expanded=false;move()},leadingIcon={Icon(Icons.Default.DateRange,null)})

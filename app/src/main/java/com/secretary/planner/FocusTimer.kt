@@ -4,6 +4,8 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.outlined.*
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
@@ -115,7 +117,7 @@ private fun Phase.display()=when(this){Phase.FOCUS->tr("Focus","集中");Phase.S
 @Composable internal fun SecretaryTimerRing(timer:FocusTimer,title:String?,onPlay:()->Unit){
  val colors=MaterialTheme.colorScheme
  val ring by animateFloatAsState((timer.remaining.toFloat()/timer.duration.coerceAtLeast(1)).coerceIn(0f,1f),tween(450),label="timer progress")
- val gradient=if(dynamicPalette) listOf(colors.primary,colors.tertiary) else when(accentChoice){
+ val gradient=if(dynamicPalette) listOf(colors.primary,colors.tertiary.copy(alpha=.75f)) else when(accentChoice){
  "rose"->listOf(Color(0xFFFFB34F),Color(0xFFF52E63))
  "violet"->listOf(Color(0xFF7831D5),Color(0xFFC5A0FF))
  "teal"->listOf(Color(0xFF008D85),Color(0xFF38E4CA))
@@ -123,25 +125,25 @@ private fun Phase.display()=when(this){Phase.FOCUS->tr("Focus","集中");Phase.S
  else->listOf(Color(0xFF004DEB),Color(0xFF00DFFF))
  }
  Box(Modifier.fillMaxWidth(),contentAlignment=Alignment.Center){
-  Box(Modifier.size(264.dp),contentAlignment=Alignment.Center){
+  Box(Modifier.widthIn(max=248.dp).aspectRatio(1f),contentAlignment=Alignment.Center){
    Canvas(Modifier.fillMaxSize()){
-    val stroke=16.dp.toPx()
+    val stroke=14.dp.toPx()
     val d=size.minDimension-stroke
     val origin=Offset((size.width-d)/2,(size.height-d)/2)
     drawArc(colors.surfaceVariant,-90f,360f,false,origin,Size(d,d),style=Stroke(stroke,cap=StrokeCap.Round))
     if(ring>0f)drawArc(Brush.linearGradient(gradient,start=Offset(0f,size.height),end=Offset(size.width,0f)),-90f,ring*360f,false,origin,Size(d,d),style=Stroke(stroke,cap=StrokeCap.Round))
    }
-   Column(Modifier.padding(32.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(4.dp)){
+   Column(Modifier.padding(28.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(4.dp)){
     Text(title?:timer.phase.display(),maxLines=2,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis,style=MaterialTheme.typography.titleMedium,textAlign=androidx.compose.ui.text.style.TextAlign.Center)
-    Text(String.format(Locale.ROOT,"%02d:%02d",timer.remaining/60,timer.remaining%60),style=MaterialTheme.typography.displayLarge,fontWeight=FontWeight.Medium)
+    Text(String.format(Locale.ROOT,"%02d:%02d",timer.remaining/60,timer.remaining%60),style=MaterialTheme.typography.displayLarge.copy(fontSize=48.sp,letterSpacing=(-1).sp),fontWeight=FontWeight.Medium)
     Row(verticalAlignment=Alignment.CenterVertically){
-     IconButton(onClick={timer.reset()}){Icon(Icons.Default.Refresh,tr("Reset","リセット"))}
+     IconButton(onClick={timer.reset()}){Icon(Icons.Outlined.Refresh,tr("Reset","リセット"))}
      FilledIconButton(onClick=onPlay,modifier=Modifier.size(56.dp),shape=CircleShape,colors=IconButtonDefaults.filledIconButtonColors(containerColor=colors.onBackground,contentColor=colors.background)){
       Icon(if(timer.running)Icons.Default.Pause else Icons.Default.PlayArrow,if(timer.running)tr("Pause","一時停止")else tr("Start / resume","開始・再開"))
      }
      Spacer(Modifier.width(48.dp))
     }
-    Text(tr("Completed sessions","完了セッション")+": "+timer.count,style=MaterialTheme.typography.labelSmall)
+    if(timer.count>0)Text(tr("Sessions","セッション")+": "+timer.count,style=MaterialTheme.typography.bodySmall,color=colors.onSurfaceVariant)
    }
   }
  }
