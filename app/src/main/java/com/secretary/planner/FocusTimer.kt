@@ -40,7 +40,7 @@ internal class FocusTimer(private val context:Context) {
  var long by mutableIntStateOf(p.getInt("long",15)); private set
  var cycle by mutableIntStateOf(p.getInt("cycle",4)); private set
  var phase by mutableStateOf(runCatching{Phase.valueOf(p.getString("phase","FOCUS")!!)}.getOrDefault(Phase.FOCUS)); private set
- var remaining by mutableLongStateOf(p.getLong("remaining",focus*60L)); private set
+ var remaining by mutableLongStateOf(p.getLong("remaining",when(phase){Phase.FOCUS->focus;Phase.SHORT->short;Phase.LONG->long}*60L)); private set
  var end by mutableLongStateOf(p.getLong("end",0)); private set
  var count by mutableIntStateOf(p.getInt("count",0)); private set
  var taskId by mutableStateOf(p.getString("task","") ?: ""); private set
@@ -69,8 +69,8 @@ internal class FocusTimer(private val context:Context) {
  fun skip(){end=0;phase=if(phase==Phase.FOCUS)Phase.SHORT else Phase.FOCUS;remaining=duration;save()}
  fun reset(){end=0;remaining=duration;save()}
  fun select(value:Phase){if(!running){phase=value;remaining=duration;save()}}
- fun attach(id:String){taskId=id;save()}
- fun configure(f:Int,b:Int,l:Int,c:Int){if(!running && remaining==duration){focus=f.coerceIn(1,180);short=b.coerceIn(1,60);long=l.coerceIn(1,120);cycle=c.coerceIn(1,12);remaining=duration;save()}}
+ fun attach(id:String){if(!running&&remaining==duration){taskId=id;save()}}
+ fun configure(f:Int,b:Int,l:Int,c:Int){if(!running){focus=f.coerceIn(1,180);short=b.coerceIn(1,60);long=l.coerceIn(1,120);cycle=c.coerceIn(1,12);remaining=duration;save()}}
  fun recordOpenFocus(day:LocalDate,id:String,minutes:Int){if(minutes<=0)return;val key="minutes:"+day;val taskKey="taskMinutes:"+day+":"+id;p.edit().putInt(key,p.getInt(key,0)+minutes).putInt(taskKey,p.getInt(taskKey,0)+minutes).apply();revision++}
  fun minutes(day:LocalDate):Int { val observed=revision;return p.getInt("minutes:"+day,0) }
  fun taskMinutes(day:LocalDate,id:String):Int { val observed=revision;return p.getInt("taskMinutes:"+day+":"+id,0) }
@@ -92,7 +92,6 @@ private fun Phase.display()=when(this){Phase.FOCUS->tr("Focus","集中");Phase.S
  }}
 }
 @Composable internal fun FocusScreen(timer:FocusTimer,tasks:List<Task>){
- var settings by remember{mutableStateOf(false)}
  var taskMenu by remember{mutableStateOf(false)}
  Column(Modifier.fillMaxWidth(),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(16.dp)){
   Text(tr("Pomodoro","ポモドーロ"),style=MaterialTheme.typography.titleMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
@@ -101,22 +100,28 @@ private fun Phase.display()=when(this){Phase.FOCUS->tr("Focus","集中");Phase.S
   }
   SecretaryTimerRing(timer,tasks.find{it.id==timer.taskId}?.displayTitle(),{timer.startPause()})
   Box(Modifier.fillMaxWidth()){
-   FilledTonalButton(onClick={taskMenu=true},modifier=Modifier.fillMaxWidth()){Text(tasks.find{it.id==timer.taskId}?.displayTitle() ?: tr("Choose task (optional)","タスクを選択（任意）"),maxLines=1)}
+   FilledTonalButton(onClick={taskMenu=true},enabled=!timer.running&&timer.remaining==timer.duration,modifier=Modifier.fillMaxWidth()){Text(tasks.find{it.id==timer.taskId}?.displayTitle() ?: tr("Choose task (optional)","タスクを選択（任意）"),maxLines=1)}
    if(taskMenu)FocusTaskPicker(tasks.filter{!it.isDone(LocalDate.now())},timer.taskId,{taskMenu=false},{id->timer.attach(id);taskMenu=false})
   }
-  FilledTonalButton(onClick={settings=true},enabled=!timer.running&&timer.remaining==timer.duration,modifier=Modifier.fillMaxWidth()){Text(tr("Timer settings","タイマー設定"))}
+  TimerSettingsButton(timer)
   FocusSummary(timer)
   Text(tr("Timer continues by saved deadline. Completion is recorded when the app is active or reopened.","保存した終了時刻に基づき計測を継続し、アプリ起動中または再起動時に完了を記録します。"),style=MaterialTheme.typography.bodySmall)
  }
+}
+
+@Composable internal fun TimerSettingsButton(timer:FocusTimer){
+ var settings by remember{mutableStateOf(false)}
+ FilledTonalButton(onClick={settings=true},enabled=!timer.running,modifier=Modifier.fillMaxWidth()){Text(tr("Timer settings","タイマー設定"))}
  if(settings){
   var f by remember{mutableStateOf(timer.focus.toString())};var b by remember{mutableStateOf(timer.short.toString())};var l by remember{mutableStateOf(timer.long.toString())};var c by remember{mutableStateOf(timer.cycle.toString())}
   val valid=(f.toIntOrNull()?:0) in 1..180 && (b.toIntOrNull()?:0) in 1..60 && (l.toIntOrNull()?:0) in 1..120 && (c.toIntOrNull()?:0) in 1..12
   SecretaryPanel(onDismissRequest={settings=false},title={Text(tr("Timer settings","タイマー設定"))},text={Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
+   if(timer.remaining!=timer.duration)Text(tr("Saving resets the paused phase to the new duration.","保存すると一時停止中のタイマーが新しい時間にリセットされます。"),style=MaterialTheme.typography.bodySmall)
    OutlinedTextField(f,{f=it},modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(18.dp),keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number),label={Text(tr("Focus (min)","集中（分）"))},singleLine=true)
    OutlinedTextField(b,{b=it},modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(18.dp),keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number),label={Text(tr("Short break (min)","短い休憩（分）"))},singleLine=true)
    OutlinedTextField(l,{l=it},modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(18.dp),keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number),label={Text(tr("Long break (min)","長い休憩（分）"))},singleLine=true)
    OutlinedTextField(c,{c=it},modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(18.dp),keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number),label={Text(tr("Sessions before long break","長い休憩までの回数"))},singleLine=true)
-  }},confirmButton={TextButton(enabled=valid,onClick={timer.configure(f.toInt(),b.toInt(),l.toInt(),c.toInt());settings=false}){Text(tr("Save","保存"))}},dismissButton={TextButton(onClick={settings=false}){Text(tr("Cancel","キャンセル"))}})
+  }},confirmButton={TextButton(enabled=valid&&!timer.running,onClick={timer.configure(f.toInt(),b.toInt(),l.toInt(),c.toInt());settings=false}){Text(tr("Save","保存"))}},dismissButton={TextButton(onClick={settings=false}){Text(tr("Cancel","キャンセル"))}})
  }
 }
 

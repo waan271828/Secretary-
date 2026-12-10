@@ -41,7 +41,7 @@ internal object DailyPlanner{
         val limit=workLimit(budget,energy)
         var remaining=(limit-fixedWork).coerceAtLeast(0)
         val need=if(goalAware)goalNeed(state,day)else emptyMap()
-        val candidates=tasks.filter{it.repeat==Repeat.NONE&&it.area!=Area.REST&&!it.isDone(it.date)&&!it.isDone(day)&&(it.unscheduled||(!it.unscheduled&&it.date<day)||it.date==day&&it.time==null)}
+        val candidates=tasks.filter{it.repeat==Repeat.NONE&&it.area!=Area.REST&&!it.isDone(it.date)&&!it.isDone(day)&&(it.unscheduled||(it.time==null&&it.occurs(it.date)&&it.date<=day))}
             .sortedWith(compareBy<Task>{deadline(it)?:LocalDate.MAX}.thenByDescending{it.priority}.thenByDescending{need[it.area]?:0.0}.thenBy{if(it.unscheduled)LocalDate.MAX else it.date}.thenBy{it.id})
         val slots=mutableListOf<PlanSlot>()
         val deferred=mutableListOf<Task>()
@@ -76,7 +76,7 @@ internal object DailyPlanner{
     fun label(n:Int)=String.format(java.util.Locale.ROOT,"%02d:%02d",n/60,n%60)
 }
 @OptIn(ExperimentalMaterial3Api::class)
-@Composable internal fun DailyPlanDialog(state:State,day:LocalDate,dismiss:()->Unit,apply:(DailyPlan)->Unit){
+@Composable internal fun DailyPlanDialog(state:State,day:LocalDate,dismiss:()->Unit,apply:(DailyPlan)->Unit,openWeek:()->Unit={}){
     val now=LocalTime.now()
     val startDefault=if(day==LocalDate.now())maxOf(8*60,((now.hour*60+now.minute+14)/15)*15).coerceAtMost(1439)else 8*60
     var start by remember{mutableStateOf(DailyPlanner.label(startDefault))}
@@ -114,6 +114,7 @@ internal object DailyPlanner{
             }){padding->
                 if(current==null)Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(20.dp),verticalArrangement=Arrangement.spacedBy(16.dp)){
                     Text(tr("Build a realistic schedule","無理のない予定を作成"),style=MaterialTheme.typography.headlineSmall)
+                    OutlinedButton(onClick=openWeek,modifier=Modifier.fillMaxWidth()){Text(tr("Adaptive week · 1–2 priorities per day","週間計画・毎日1〜2件の優先事項"))}
                     Text(tr("Existing timed and recurring tasks stay in place. Flexible one-off tasks are ranked by deadline and priority.","時刻指定と繰り返しタスクを維持し、単発タスクを期限と優先度で並べます。"))
                     Row(horizontalArrangement=Arrangement.spacedBy(10.dp)){
                         OutlinedTextField(start,{start=it.take(5)},label={Text(tr("Start (HH:mm)","開始"))},modifier=Modifier.weight(1f),singleLine=true)

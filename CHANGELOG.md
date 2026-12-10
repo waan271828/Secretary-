@@ -2,6 +2,18 @@
 
 Historical release notes below describe each release at its time, not current limitations.
 
+## v0.20.0 — Adaptive Planning 2.0
+Seven-day, date-only planning with one or two priorities per day, energy and sleep-aware work capacity, recovery reserves, deadline warnings, review and stale-preview protection. Timed appointments, reminders and recurring tasks are unchanged. Day focus priorities are saved locally. Timer settings are accessible from Today and Focus, including Day Focus; changing a paused timer resets its current phase. Active timer task reassignment is blocked. Foreground sync/import changes now enter the task audit; reminders no longer count toward basic work suggestions. Added weekly planner regression tests. Device verification pending.
+
+## v0.19.1 — AI workspace
+Minimal AI chat, context settings, ten-chat/ten-day retention and a separate task audit history.
+
+## v0.19.0 — Day focus
+One or two manually chosen priorities and an open-ended stopwatch.
+
+## v0.18.7 — Tasks and reminders
+Separate reminder semantics and improved play/pause animation.
+
 ## v0.18.1 — Orbit Flow
 Circular gradient timer, floating navigation, rounded tasks, five palettes and twelve selectable launcher icons. Existing dynamic colors remain available. Build verification pending.
 
