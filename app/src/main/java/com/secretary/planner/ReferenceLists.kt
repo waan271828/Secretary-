@@ -45,7 +45,7 @@ internal fun newReferenceItem(list:String,listId:String,title:String,english:Str
     require(list !in setOf("タスク","宿題")&&title.isNotBlank())
     return Task(title=title.trim(),english=english.trim(),date=LocalDate.of(1970,1,1),minutes=0,unscheduled=true,source=mapOf("Список" to list,"ID списка (источник)" to listId))
 }
-@Composable internal fun ReferenceLists(entries:List<Task>,catalog:Map<String,CollectionRecord>,pending:Set<String>,pendingLists:Set<String>,conflicts:List<CollectionConflict>,catalogSupported:Boolean?,modifier:Modifier=Modifier,onExit:()->Unit,save:(Task)->Unit,remove:(Task)->Unit,changeCollection:(CollectionRecord)->Unit,resolveCollection:(CollectionConflict,Boolean)->Unit){
+@Composable internal fun ReferenceLists(entries:List<Task>,catalog:Map<String,CollectionRecord>,order:List<String>,pending:Set<String>,pendingLists:Set<String>,conflicts:List<CollectionConflict>,catalogSupported:Boolean?,modifier:Modifier=Modifier,onExit:()->Unit,saveOrder:(List<String>)->Unit,save:(Task)->Unit,remove:(Task)->Unit,changeCollection:(CollectionRecord)->Unit,resolveCollection:(CollectionConflict,Boolean)->Unit){
     var selected by remember{mutableStateOf<String?>(null)}
     var query by remember{mutableStateOf("")}
     var showDone by remember{mutableStateOf(false)}
@@ -56,6 +56,7 @@ internal fun newReferenceItem(list:String,listId:String,title:String,english:Str
     var deleteCollection by remember{mutableStateOf<CollectionRecord?>(null)}
     var archived by remember{mutableStateOf(false)}
     var conflictOpen by remember{mutableStateOf(false)}
+    var reorderOpen by remember{mutableStateOf(false)}
     val groups=remember(entries){entries.groupBy{it.collectionKey()}}
     val current=selected?.let{catalog[it]}
     LaunchedEffect(selected,catalog){if(selected!=null&&(current==null||current.deleted)){selected=null;query=""}}
@@ -70,10 +71,13 @@ internal fun newReferenceItem(list:String,listId:String,title:String,english:Str
             }
             if(selected!=null){
                 IconButton(onClick={editing=null;editorOpen=true}){Icon(Icons.Default.Add,tr("Add item","項目を追加"))}
-            }else IconButton(onClick={editingCollection=null;collectionEditor=true}){Icon(Icons.Default.Add,tr("New list","新しいリスト"))}
+            }else {
+                if(!archived)IconButton(onClick={reorderOpen=true}){Icon(Icons.Default.DragHandle,tr("Reorder lists","リストの並べ替え"))}
+                IconButton(onClick={editingCollection=null;collectionEditor=true}){Icon(Icons.Default.Add,tr("New list","新しいリスト"))}
+            }
         }
         if(selected==null){
-            val records=catalog.values.filter{it.deleted==archived}.sortedWith(compareBy<CollectionRecord>{if(it.sourceName=="買い物")0 else 1}.thenBy{it.displayName().lowercase()})
+            val records=orderedCollections(catalog.values.filter{it.deleted==archived},order)
             if(catalogSupported==false&&pendingLists.isNotEmpty())Text(tr("List changes saved locally. Update Apps Script to sync them.","リストの変更は端末に保存されています。同期にはApps Scriptの更新が必要です。"),Modifier.padding(horizontal=18.dp),style=MaterialTheme.typography.bodySmall)
             if(conflicts.isNotEmpty())TextButton(onClick={conflictOpen=true},modifier=Modifier.padding(horizontal=18.dp)){Text(tr("Review list conflicts","リストの競合を確認")+" (${conflicts.size})")}
             Row(Modifier.fillMaxWidth().padding(horizontal=18.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)){
@@ -155,6 +159,7 @@ internal fun newReferenceItem(list:String,listId:String,title:String,english:Str
         }){Text(tr("Save","保存"))}},dismissButton={TextButton(onClick={editorOpen=false}){Text(tr("Cancel","キャンセル"))}})
     }
 
+    if(reorderOpen) ListOrderDialog(orderedCollections(catalog.values.filterNot{it.deleted},order),{reorderOpen=false},{ids->saveOrder(ids+order.filter{it !in ids});reorderOpen=false})
     if(collectionEditor){
         val original=editingCollection
         var name by remember(original){mutableStateOf(original?.displayName().orEmpty())}

@@ -19,6 +19,13 @@ class Store(context: Context) {
         val out = file.startWrite()
         try { out.write(encode(state,false).toByteArray(Charsets.UTF_8)); file.finishWrite(out) } catch (e: Exception) { file.failWrite(out); throw e }
     }
+    // Compare and save on the same executor used for UI writes. The activity sets its
+    // foreground flag before loading, so workers cannot overwrite an open UI snapshot.
+    fun updateInactive(expected:State,next:State):Boolean=io.submit<Boolean>{
+        synchronized(AppPresence.lock){
+            if(AppPresence.active||loadFile()!=expected)false else {save(next);true}
+        }
+    }.get()
     fun saveAsync(state:State,callback:(Result<Unit>)->Unit) {
         io.execute { val result=runCatching{save(state)}; main.post{callback(result)} }
     }
@@ -34,6 +41,7 @@ class Store(context: Context) {
             .put("collections",JSONArray(s.collections.values.map{it.json()}))
             .put("collectionBase",JSONArray(s.collectionBase.values.map{it.json()}))
             .put("collectionPending",JSONArray(s.collectionPending.toList()))
+            .put("listOrder",JSONArray(s.listOrder))
             .put("goals",JSONArray(s.goals.map { g -> JSONObject().put("id",g.id).put("title",g.title).put("target",g.target).put("area",g.area.name).put("start",g.start.toString()) }))
             .put("checkins",JSONArray(s.checkins.map { c -> JSONObject().put("date",c.date.toString()).put("energy",c.energy).put("motivation",c.motivation).put("sleep",c.sleep).put("notes",c.notes) })).toString(if(pretty)2 else 0)
         fun decode(raw: String): State {
@@ -43,7 +51,7 @@ class Store(context: Context) {
             val checkins = o.getJSONArray("checkins").objects().map { c -> Checkin(LocalDate.parse(c.getString("date")),c.getInt("energy"),c.getInt("motivation"),c.getDouble("sleep"),c.getString("notes")).also { require(it.energy in 1..10 && it.motivation in 1..10 && it.sleep in 0.0..24.0) } }
             require(tasks.map { it.id }.distinct().size == tasks.size && goals.map { it.id }.distinct().size == goals.size && checkins.map { it.date }.distinct().size == checkins.size)
             fun catalog(key:String)=o.optJSONArray(key)?.objects()?.map{CollectionRecord.fromJson(it)}?.associateBy{it.id}?:emptyMap()
-            return State(tasks,goals,checkins,o.optJSONArray("deletedSheetIds")?.let{a->(0 until a.length()).map{a.getString(it)}.toSet()}?:emptySet(),o.optJSONObject("pendingSync")?.let{q->q.keys().asSequence().associateWith{id->val row=q.getJSONObject(id);row.keys().asSequence().associateWith{row.getString(it)}}}?:emptyMap(),catalog("collections"),catalog("collectionBase"),o.optJSONArray("collectionPending")?.let{a->(0 until a.length()).map{a.getString(it)}.toSet()}?:emptySet())
+            return State(tasks,goals,checkins,o.optJSONArray("deletedSheetIds")?.let{a->(0 until a.length()).map{a.getString(it)}.toSet()}?:emptySet(),o.optJSONObject("pendingSync")?.let{q->q.keys().asSequence().associateWith{id->val row=q.getJSONObject(id);row.keys().asSequence().associateWith{row.getString(it)}}}?:emptyMap(),catalog("collections"),catalog("collectionBase"),o.optJSONArray("collectionPending")?.let{a->(0 until a.length()).map{a.getString(it)}.toSet()}?:emptySet(),o.optJSONArray("listOrder")?.let{a->(0 until a.length()).map{a.getString(it)}.distinct()}?:emptyList())
         }
     }
 }

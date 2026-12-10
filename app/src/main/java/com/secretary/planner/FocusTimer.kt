@@ -14,7 +14,7 @@ import java.util.Locale
 import kotlin.math.ceil
 
 enum class Phase { FOCUS, SHORT, LONG }
-internal class FocusTimer(context:Context) {
+internal class FocusTimer(private val context:Context) {
  private val p=context.getSharedPreferences("secretary-focus",Context.MODE_PRIVATE)
  var focus by mutableIntStateOf(p.getInt("focus",25)); private set
  var short by mutableIntStateOf(p.getInt("short",5)); private set
@@ -28,9 +28,10 @@ internal class FocusTimer(context:Context) {
  var revision by mutableIntStateOf(0); private set
  val duration:Long get()=when(phase){Phase.FOCUS->focus;Phase.SHORT->short;Phase.LONG->long}*60L
  val running:Boolean get()=end>0
- fun save(){p.edit().putInt("focus",focus).putInt("short",short).putInt("long",long).putInt("cycle",cycle).putString("phase",phase.name).putLong("remaining",remaining).putLong("end",end).putInt("count",count).putString("task",taskId).apply()}
+ fun save(){p.edit().putInt("focus",focus).putInt("short",short).putInt("long",long).putInt("cycle",cycle).putString("phase",phase.name).putLong("remaining",remaining).putLong("end",end).putInt("count",count).putString("task",taskId).apply();DeviceFeatures.scheduleFocus(context,end)}
  fun tick(){if(end>0){remaining=ceil((end-System.currentTimeMillis())/1000.0).toLong().coerceAtLeast(0);if(remaining==0L)finish()}}
  private fun finish(){
+  DeviceFeatures.focusFinished(context,end,phase.name)
   val completedAt=java.time.Instant.ofEpochMilli(end).atZone(java.time.ZoneId.systemDefault()).toLocalDate()
   if(phase==Phase.FOCUS){
    count++
