@@ -331,11 +331,13 @@ internal object ChatProtocol{
             val slug=it.optString("slug");if(slug.isBlank())null else ChatModel(slug,it.optString("display_name").ifBlank{slug})
         }.distinctBy{it.slug}
     }
-    fun test(account:ChatAccount,model:String):String=stage("Inference","api.openai.com"){testRequest(account,model)}
-    private fun testRequest(account:ChatAccount,model:String):String{
+    fun test(account:ChatAccount,model:String):String=respond(account,model,JSONArray().put(JSONObject().put("role","user").put("content","Say exactly: Secretary connection successful.")))
+    fun respond(account:ChatAccount,model:String,input:JSONArray,instructions:String?=null):String=stage("Inference","api.openai.com"){responseRequest(account,model,input,instructions)}
+    private fun responseRequest(account:ChatAccount,model:String,input:JSONArray,instructions:String?):String{
         requireAuth(account.planAllowed,"ChatGPT plan access was not granted.")
         val body=JSONObject().put("model",model).put("store",false).put("stream",true)
-            .put("input",JSONArray().put(JSONObject().put("role","user").put("content","Say exactly: Secretary connection successful.")))
+            .put("input",input)
+        if(instructions!=null)body.put("instructions",instructions)
         val c=connect("$RESOURCE/responses",body.toString(),account.accessToken,"application/json","text/event-stream")
         try{
             checkStatus(c)

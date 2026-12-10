@@ -9,6 +9,10 @@ internal object AppPresence{
     @Volatile var active=false
 }
 internal object BackgroundSync{
+    fun requestNow(context:Context){
+        val constraints=Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
+        WorkManager.getInstance(context).enqueueUniqueWork("secretary-widget-sync",ExistingWorkPolicy.KEEP,OneTimeWorkRequestBuilder<SheetsWorker>().setConstraints(constraints).setInputData(workDataOf("manual" to true)).build())
+    }
     fun schedule(context:Context,immediate:Boolean=false){
         val prefs=context.getSharedPreferences("secretary-sheets",Context.MODE_PRIVATE)
         val enabled=context.getSharedPreferences("secretary-settings",Context.MODE_PRIVATE).getBoolean("backgroundSync",false)
@@ -26,7 +30,7 @@ internal object BackgroundSync{
 class SheetsWorker(context:Context,params:WorkerParameters):Worker(context,params){
     override fun doWork():Result{
         if(AppPresence.active)return Result.success()
-        if(!applicationContext.getSharedPreferences("secretary-settings",Context.MODE_PRIVATE).getBoolean("backgroundSync",false))return Result.success()
+        if(!inputData.getBoolean("manual",false)&&!applicationContext.getSharedPreferences("secretary-settings",Context.MODE_PRIVATE).getBoolean("backgroundSync",false))return Result.success()
         val connection=SheetsConnection(applicationContext)
         if(!connection.configured)return Result.success()
         val store=Store(applicationContext)

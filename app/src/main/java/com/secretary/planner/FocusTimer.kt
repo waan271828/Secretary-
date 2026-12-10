@@ -29,6 +29,8 @@ internal class FocusTimer(private val context:Context) {
  val duration:Long get()=when(phase){Phase.FOCUS->focus;Phase.SHORT->short;Phase.LONG->long}*60L
  val running:Boolean get()=end>0
  fun save(){p.edit().putInt("focus",focus).putInt("short",short).putInt("long",long).putInt("cycle",cycle).putString("phase",phase.name).putLong("remaining",remaining).putLong("end",end).putInt("count",count).putString("task",taskId).apply();DeviceFeatures.scheduleFocus(context,end)}
+ fun reload(){focus=p.getInt("focus",25);short=p.getInt("short",5);long=p.getInt("long",15);cycle=p.getInt("cycle",4);phase=runCatching{Phase.valueOf(p.getString("phase","FOCUS")!!)}.getOrDefault(Phase.FOCUS);remaining=p.getLong("remaining",duration);end=p.getLong("end",0);count=p.getInt("count",0);taskId=p.getString("task","").orEmpty();revision++}
+ fun startForTask(id:String):Boolean{tick();if(running||remaining!=duration)return false;select(Phase.FOCUS);attach(id);startPause();return true}
  fun tick(){if(end>0){remaining=ceil((end-System.currentTimeMillis())/1000.0).toLong().coerceAtLeast(0);if(remaining==0L)finish()}}
  private fun finish(){
   DeviceFeatures.focusFinished(context,end,phase.name)

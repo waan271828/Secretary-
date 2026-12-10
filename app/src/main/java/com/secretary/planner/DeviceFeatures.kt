@@ -29,8 +29,8 @@ internal object DeviceFeatures{
     private const val TASKS="secretary.tasks"
     private const val FOCUS="secretary.focus.alarm.v2"
     fun prefs(c:Context)=c.getSharedPreferences("secretary-settings",Context.MODE_PRIVATE)
-    private fun language(c:Context,en:String,ja:String)=if(prefs(c).getString("language","en")=="ja")ja else en
-    private fun title(c:Context,t:Task)=if(prefs(c).getString("language","en")=="en"&&t.english.isNotBlank())t.english else t.title
+    internal fun language(c:Context,en:String,ja:String)=if(prefs(c).getString("language","en")=="ja")ja else en
+    internal fun title(c:Context,t:Task)=if(prefs(c).getString("language","en")=="en"&&t.english.isNotBlank())t.english else t.title
     private fun manager(c:Context)=c.getSystemService(NotificationManager::class.java)
     fun allowed(c:Context)=Build.VERSION.SDK_INT<33||c.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)==PackageManager.PERMISSION_GRANTED
     fun exact(c:Context)=Build.VERSION.SDK_INT<31||c.getSystemService(AlarmManager::class.java).canScheduleExactAlarms()
@@ -107,42 +107,39 @@ internal object DeviceFeatures{
         p.edit().putLong("focusEnd",end).apply()
         notify(c,102,FOCUS,language(c,"Timer finished","タイマー終了"),if(phase=="FOCUS")language(c,"Time for a break.","休憩しましょう。")else language(c,"Ready to focus again.","集中を再開しましょう。"))
     }
+    internal fun screen(c:Context,route:String):PendingIntent=PendingIntent.getActivity(c,route.hashCode(),Intent(c,MainActivity::class.java).setData(Uri.parse("secretary://screen/"+route)).putExtra("secretary_screen",route).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP),PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
     fun refreshWidget(c:Context,state:State,ids:IntArray?=null){
         val manager=AppWidgetManager.getInstance(c)
         val widgets=ids?:manager.getAppWidgetIds(ComponentName(c,TodayWidget::class.java))
         if(widgets.isEmpty())return
         val day=LocalDate.now()
         val tasks=tasksOn(state.tasks,day)
-        val remaining=tasks.filterNot{it.isDone(day)}
+        val done=tasks.count{it.isDone(day)}
         for(widget in widgets){
             val views=RemoteViews(c.packageName,R.layout.today_widget)
-            val height=manager.getAppWidgetOptions(widget).getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT,120)
-            // Allocate rows according to the actual launcher widget height.
-            val capacity=((height-84)/46).coerceIn(1,12)
-            val done=tasks.count{it.isDone(day)}
             views.setTextViewText(R.id.widget_title,language(c,"Today","今日"))
             views.setTextViewText(R.id.widget_count,"$done/${tasks.size}")
             views.setProgressBar(R.id.widget_progress,maxOf(1,tasks.size),done,false)
-            views.setOnClickPendingIntent(R.id.widget_root,open(c))
-            views.removeAllViews(R.id.widget_rows)
-            val visible=remaining.take(capacity)
-            for(task in visible){
-                val row=RemoteViews(c.packageName,R.layout.today_widget_row)
-                row.setTextViewText(R.id.widget_task_name,title(c,task))
-                row.setTextViewText(R.id.widget_task_time,task.time?.format(DateTimeFormatter.ofPattern("HH:mm"))?:language(c,"Any time","時刻なし"))
-                row.setContentDescription(R.id.widget_check,language(c,"Complete ","完了：")+title(c,task))
-                val intent=Intent(c,ReminderReceiver::class.java).setAction("complete").setData(Uri.Builder().scheme("secretary").authority("complete").appendPath(task.id).appendPath(day.toString()).build()).putExtra("id",task.id).putExtra("day",day.toString())
-                val p=PendingIntent.getBroadcast(c,0,intent,PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-                row.setOnClickPendingIntent(R.id.widget_check,p)
-                row.setOnClickPendingIntent(R.id.widget_task_name,open(c))
-                views.addView(R.id.widget_rows,row)
-            }
-            val more=remaining.size-visible.size
-            views.setViewVisibility(R.id.widget_footer,if(more>0||remaining.isEmpty())android.view.View.VISIBLE else android.view.View.GONE)
-            views.setTextViewText(R.id.widget_footer,if(remaining.isEmpty())language(c,"All done for today","今日のタスクは完了しました")else language(c,"+$more more · Open Secretary","ほか $more 件 · Secretaryを開く"))
-            views.setOnClickPendingIntent(R.id.widget_footer,open(c))
+            views.setOnClickPendingIntent(R.id.widget_title,screen(c,"today"))
+            views.setOnClickPendingIntent(R.id.widget_add,screen(c,"add"))
+            views.setOnClickPendingIntent(R.id.widget_focus,screen(c,"focus"))
+            views.setOnClickPendingIntent(R.id.widget_ai,screen(c,"ai"))
+            views.setOnClickPendingIntent(R.id.widget_sync,alarm(c,"widget_refresh",105))
+            views.setContentDescription(R.id.widget_add,language(c,"Add task","タスクを追加"))
+            views.setContentDescription(R.id.widget_focus,language(c,"Focus timer","集中タイマー"))
+            views.setContentDescription(R.id.widget_ai,language(c,"Secretary AI","Secretary AI"))
+            views.setContentDescription(R.id.widget_sync,language(c,"Refresh and sync","更新・同期"))
+            val adapter=Intent(c,WidgetTasksService::class.java).putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID,widget).setData(Uri.parse("secretary://widget/"+widget))
+            views.setRemoteAdapter(R.id.widget_rows,adapter)
+            views.setEmptyView(R.id.widget_rows,R.id.widget_empty)
+            views.setTextViewText(R.id.widget_empty,language(c,"All done for today","今日のタスクは完了しました"))
+            // The collection template must be mutable for row fill-in extras. It targets
+            // only the private receiver and fixes the action, not an external component.
+            val template=Intent(c,ReminderReceiver::class.java).setAction("widget_row").setData(Uri.parse("secretary://widget-action/"+widget))
+            views.setPendingIntentTemplate(R.id.widget_rows,PendingIntent.getBroadcast(c,widget,template,PendingIntent.FLAG_UPDATE_CURRENT or if(Build.VERSION.SDK_INT>=31)PendingIntent.FLAG_MUTABLE else 0))
             manager.updateAppWidget(widget,views)
         }
+        manager.notifyAppWidgetViewDataChanged(widgets,R.id.widget_rows)
     }
 }
 class ReminderReceiver:BroadcastReceiver(){
@@ -158,14 +155,27 @@ class ReminderReceiver:BroadcastReceiver(){
             try{
                 val store=Store(c);val state=store.load()
                 if(intent.action=="task")DeviceFeatures.deliverTasks(c,state)
-                if(intent.action=="complete"){
+                if(intent.action=="widget_refresh"){DeviceFeatures.refreshWidget(c,state);BackgroundSync.requestNow(c)}
+                if(intent.action=="complete"||intent.action=="widget_row"){
                     val day=runCatching{LocalDate.parse(intent.getStringExtra("day"))}.getOrNull()
                     val id=intent.getStringExtra("id")
                     val task=state.tasks.find{it.id==id&&it.isActionable()}
+                    val operation=if(intent.action=="complete")"complete" else intent.getStringExtra("operation")
                     if(day==LocalDate.now()&&task!=null&&task.occurs(day)&&!task.isDone(day)){
-                        val next=state.copy(tasks=state.tasks.map{if(it.id==task.id)task.toggle(day)else it})
-                        val tracked=if(SheetsConnection(c).configured)TwoWaySync.track(state,next)else next
-                        if(store.updateInactive(state,tracked)){DeviceFeatures.refresh(c,tracked);BackgroundSync.schedule(c,immediate=true)}
+                        if(operation=="focus"){
+                            android.os.Handler(android.os.Looper.getMainLooper()).post{
+                                val started=synchronized(AppPresence.lock){!AppPresence.active&&FocusTimer(c).startForTask(task.id)}
+                                android.widget.Toast.makeText(c,if(started)DeviceFeatures.language(c,"Focus started","集中を開始")else DeviceFeatures.language(c,"Open Secretary to manage the current timer","Secretaryでタイマーを管理してください"),android.widget.Toast.LENGTH_SHORT).show()
+                            }
+                        }else if(operation=="complete"||operation=="postpone"){
+                            val nextTask=if(operation=="complete")task.toggle(day)else widgetPostpone(task,day,LocalDateTime.now())
+                            if(nextTask!=null&&nextTask!=task){
+                                val next=state.copy(tasks=state.tasks.map{if(it.id==task.id)nextTask else it})
+                                val tracked=if(SheetsConnection(c).configured)TwoWaySync.track(state,next)else next
+                                if(store.updateInactive(state,tracked)){DeviceFeatures.refresh(c,tracked);BackgroundSync.schedule(c,immediate=true)}
+                                else android.os.Handler(android.os.Looper.getMainLooper()).post{android.widget.Toast.makeText(c,DeviceFeatures.language(c,"Task changed; refresh and try again","タスクが変更されました。更新して再試行してください"),android.widget.Toast.LENGTH_SHORT).show()}
+                            }
+                        }
                     }
                 }
             }finally{pending.finish()}
