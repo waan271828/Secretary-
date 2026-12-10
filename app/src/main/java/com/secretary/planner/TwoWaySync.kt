@@ -63,10 +63,25 @@ internal object TwoWaySync {
         val tasks=if(current==null||remote==null)state.tasks else state.tasks.map{if(it.id!=id)it else if(current==sent)remote.copy(id=id) else it.copy(source=baseline)}
         return state.copy(tasks=tasks,pendingSync=queue,deletedSheetIds=if(deleted&&current==null)state.deletedSheetIds+("sheet:"+id.removePrefix("sheet:")) else state.deletedSheetIds)
     }
+    fun resolve(state:State,id:String,remote:Task?,remoteDeleted:Boolean,keepLocal:Boolean):State{
+        if(id !in state.pendingSync)return state
+        val queue=state.pendingSync.toMutableMap()
+        val rawId=id.removePrefix("sheet:")
+        if(keepLocal){
+            if(remote==null)return state
+            queue[id]=remote.source
+            return state.copy(pendingSync=queue)
+        }
+        if(remote==null&&!remoteDeleted)return state
+        queue.remove(id)
+        val tasks=state.tasks.filterNot{it.id==id}+(remote?.copy(id=id)?.let{listOf(it)}?:emptyList())
+        return state.copy(tasks=tasks,pendingSync=queue,deletedSheetIds=if(remoteDeleted)state.deletedSheetIds+("sheet:"+rawId) else state.deletedSheetIds-("sheet:"+rawId))
+    }
     fun pull(state:State,incoming:SheetImportResult):RefreshPlan{
         val aliases=state.tasks.associateBy{it.id.removePrefix("sheet:")}
         val remote=incoming.tasks.map{t->aliases[t.id.removePrefix("sheet:")]?.let{t.copy(id=it.id)}?:t}
-        val eligible=remote.filter{it.id !in state.pendingSync && "sheet:"+it.id.removePrefix("sheet:") !in state.deletedSheetIds}
+        val pendingIds=state.pendingSync.keys.map{it.removePrefix("sheet:")}.toSet()
+        val eligible=remote.filter{it.id.removePrefix("sheet:") !in pendingIds && "sheet:"+it.id.removePrefix("sheet:") !in state.deletedSheetIds}
         val plan=SheetRefresh.plan(state,eligible)
         // Explicit remote tombstones are honored only for unchanged, non-queued tasks.
         val removed=plan.tasks.filter{t->("sheet:"+t.id.removePrefix("sheet:")) in incoming.deletedIds && t.id !in state.pendingSync && baseline(t.source)?.let{semantic(it)==semantic(t)}==true}.map{it.id}.toSet()

@@ -33,7 +33,7 @@ internal fun validSheetsEndpoint(value:String):Boolean = runCatching {
         u.rawQuery==null && u.rawFragment==null && Regex("/macros/s/[A-Za-z0-9_-]+/exec").matches(u.path)
 }.getOrDefault(false)
 
-private class SheetsFailure(message:String):Exception(message)
+internal class SheetsFailure(message:String):Exception(message)
 
 internal class SheetsConnection(context:Context){
     private val prefs=context.getSharedPreferences("secretary-sheets",Context.MODE_PRIVATE)
@@ -73,6 +73,7 @@ internal class SheetsConnection(context:Context){
     }
     fun configure(url:String,token:String,auto:Boolean,write:Boolean){
         require(validSheetsEndpoint(url))
+        require(pendingCount==0 || endpoint.isEmpty() || url==endpoint)
         require(token.isNotBlank() || (configured&&url==endpoint))
         require(token.isBlank()||Regex("[A-Za-z0-9_-]{32,128}").matches(token))
         val edit=prefs.edit().putString("endpoint",url).putBoolean("auto",auto).putBoolean("twoWay",write)
@@ -83,6 +84,7 @@ internal class SheetsConnection(context:Context){
         endpoint=url;autoRefresh=auto;twoWay=write;failed=false
     }
     fun disconnect(){
+        require(pendingCount==0)
         prefs.edit().clear().commit()
         endpoint="";autoRefresh=false;twoWay=false;lastTime=0;failed=false
     }
@@ -179,8 +181,8 @@ internal class SheetsConnection(context:Context){
             Row(verticalAlignment=Alignment.CenterVertically){Text(tr("Refresh on app launch","起動時に更新"),Modifier.weight(1f));Switch(auto,{auto=it})}
             Row(verticalAlignment=Alignment.CenterVertically){Text(tr("Two-way sync","双方向同期"),Modifier.weight(1f));Switch(write,{write=it})}
             Text(tr("Requires the v2 Apps Script connector. When enabled, queued task changes are written to Sheets; conflicts stay pending. Turning this off keeps changes local.","v2 Apps Scriptが必要です。有効にすると未同期の変更を書き込み、競合は保留します。"),style=MaterialTheme.typography.bodySmall)
-            if(error)Text(tr("Could not save connection settings.","接続設定を保存できませんでした。"),color=MaterialTheme.colorScheme.error)
-            if(connection.configured)TextButton(onClick={connection.disconnect();dismiss()},enabled=!connection.busy){Text(tr("Disconnect","接続を解除"))}
+            if(error)Text(tr("Could not save settings. Resolve pending changes before switching endpoints.","接続設定を保存できません。接続先を変更する前に未同期の変更を解決してください。"),color=MaterialTheme.colorScheme.error)
+            if(connection.configured)TextButton(onClick={connection.disconnect();dismiss()},enabled=!connection.busy&&connection.pendingCount==0){Text(tr("Disconnect","接続を解除"))}
         }
     },confirmButton={TextButton(enabled=valid&&!connection.busy,onClick={runCatching{connection.configure(url.trim(),token.trim(),auto,write)}.onSuccess{refresh()}.onFailure{error=true}}){Text(tr("Save & refresh","保存して更新"))}},dismissButton={TextButton(onClick=dismiss){Text(tr("Close","閉じる"))}})
 }

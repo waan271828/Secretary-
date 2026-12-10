@@ -21,7 +21,7 @@ object SheetRefresh {
             if(local==remote){unchanged++;continue}
             if(local.source==remote.source){unchanged++;continue}
             val old=baseline(local)
-            if(old!=null && old==local){
+            if(old!=null && old.copy(id=local.id)==local){
                 merged[remote.id]=remote;updated++
             }else{
                 protected.add(local.id)

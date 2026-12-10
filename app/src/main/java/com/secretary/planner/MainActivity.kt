@@ -75,6 +75,8 @@ class MainActivity: ComponentActivity() {
     }
 }
 
+private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boolean)
+
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable private fun Secretary(store: Store, initial: State, loadError: String?) {
     var state by remember { mutableStateOf(initial) }
@@ -95,6 +97,8 @@ class MainActivity: ComponentActivity() {
     var importCandidate by remember { mutableStateOf<State?>(null) }
     var sheetCandidate by remember { mutableStateOf<SheetImportResult?>(null) }
     var connectionOpen by remember { mutableStateOf(false) }
+    var syncConflicts by remember { mutableStateOf<List<SyncConflict>>(emptyList()) }
+    var conflictsOpen by remember { mutableStateOf(false) }
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("secretary-settings",Context.MODE_PRIVATE) }
     val timer = remember { FocusTimer(context) }
@@ -130,15 +134,16 @@ class MainActivity: ComponentActivity() {
                 val remote=pulled.data.tasks.associateBy{it.id}.toMutableMap()
                 val deleted=pulled.data.deletedIds.toMutableSet()
                 var conflicts=0
+                val conflictList=mutableListOf<SyncConflict>()
                 var pushed=0
-                if(sheets.twoWay && pulled.protocol!=2)throw IllegalStateException("Update Apps Script to v2")
+                if(sheets.twoWay && pulled.protocol!=2)throw SheetsFailure("Update Apps Script to v2")
                 if(sheets.twoWay){
                     for(id in state.pendingSync.keys.toList().take(50)){
                         val base=state.pendingSync[id]?:continue
                         val sent=state.tasks.find{it.id==id}
                         val remoteId="sheet:"+id.removePrefix("sheet:")
                         val decision=withContext(Dispatchers.Default){TwoWaySync.decide(id,base,sent,remote[remoteId],remoteId in deleted)}
-                        if(decision.conflict){conflicts++;continue}
+                        if(decision.conflict){conflicts++;conflictList.add(SyncConflict(id,remote[remoteId],remoteId in deleted));continue}
                         if(decision.clear||decision.already!=null){
                             commit(TwoWaySync.acknowledge(state,id,sent,decision.already,sent==null));continue
                         }
@@ -162,6 +167,7 @@ class MainActivity: ComponentActivity() {
                     plan=withContext(Dispatchers.Default){TwoWaySync.pull(snapshot,result)}
                 }
                 if(plan.tasks!=snapshot.tasks)commit(snapshot.copy(tasks=plan.tasks))
+                syncConflicts=conflictList
                 sheets.record(plan.added,plan.updated+pushed,plan.protectedIds.size+conflicts,result.rejected.size)
             }catch(e:kotlinx.coroutines.CancellationException){throw e}
             catch(e:Exception){sheets.fail(e)}
@@ -173,7 +179,7 @@ class MainActivity: ComponentActivity() {
         if(sheets.autoRefresh && sheets.configured && !readBlocked)refreshSheets()
     }
     LaunchedEffect(state.pendingSync,sheets.twoWay,sheets.busy){
-        if(sheets.twoWay && sheets.configured && !sheets.busy && state.pendingSync.isNotEmpty()){
+        if(sheets.twoWay && sheets.configured && !sheets.busy && state.pendingSync.keys.any{id->syncConflicts.none{it.id==id}}){
             delay(15000)
             refreshSheets()
         }
@@ -281,8 +287,24 @@ class MainActivity: ComponentActivity() {
     move?.let { t -> val occurrence = if(t.occurs(day)) day else t.date; MoveDialog(occurrence, { move = null }, { target -> commit(state.copy(tasks = state.tasks.filterNot { it.id == t.id } + reschedule(t,occurrence,target)),track=true); move = null }) }
     remove?.let { t -> AlertDialog(onDismissRequest = { remove = null }, title = { Text(tr("Delete task?","タスクを削除しますか？")) }, text = { Text(if(t.repeat == Repeat.NONE) t.displayTitle() else t.displayTitle()+"\n"+tr("The entire series and its history will be deleted.","シリーズと履歴がすべて削除されます。")) }, confirmButton = { TextButton(onClick = { commit(state.copy(tasks = state.tasks.filterNot { it.id == t.id },deletedSheetIds=if(t.id.startsWith("sheet:"))state.deletedSheetIds+t.id else state.deletedSheetIds),track=true); remove = null }) { Text(tr("Delete","削除")) } }, dismissButton = { TextButton(onClick = { remove = null }) { Text(tr("Cancel","キャンセル")) } }) }
     LaunchedEffect(timer) { while(true) { timer.tick(); kotlinx.coroutines.delay(500L) } }
-    if(settings) AlertDialog(onDismissRequest = { settings = false }, title = { Text(tr("Settings","設定")+" · 0.7.0") }, text = { Column(Modifier.heightIn(max=480.dp).verticalScroll(rememberScrollState()),verticalArrangement = Arrangement.spacedBy(8.dp)) { PreferenceControls(prefs); HorizontalDivider(); OutlinedButton(onClick={settings=false;connectionOpen=true},modifier=Modifier.fillMaxWidth()){Icon(Icons.Default.Sync,null);Spacer(Modifier.width(8.dp));Text(tr("Google Sheets connection","Google Sheets接続"))}; Text(sheets.status(),style=MaterialTheme.typography.bodySmall,color=muted); HorizontalDivider(); Text(tr("Local storage. Export a backup before uninstalling.","端末内に保存されます。アンインストール前にバックアップを作成してください。")); OutlinedButton(onClick = { settings = false; export.launch("secretary-backup.json") }, enabled = !readBlocked, modifier = Modifier.fillMaxWidth()) { Text(tr("Export JSON","JSONをエクスポート")) }; OutlinedButton(onClick = { settings = false; importLauncher.launch(arrayOf("application/json","text/plain","application/octet-stream")) }, modifier = Modifier.fillMaxWidth()) { Text(tr("Import JSON","JSONをインポート")) }; OutlinedButton(onClick={settings=false;sheetLauncher.launch(arrayOf("text/csv","text/plain","application/vnd.ms-excel","application/octet-stream","*/*"))},enabled=!readBlocked,modifier=Modifier.fillMaxWidth()){Text(tr("Import / refresh Sheets CSV","Sheets CSVの更新・追加"))}; Text(tr("Refreshes unchanged tasks from Sheets. Local edits and deletions are protected. The source sheet is not changed.","未編集のタスクを更新します。ローカルの変更・削除は保持され、元のシートは変更されません。"),color=muted) } }, confirmButton = { TextButton(onClick = { settings = false }) { Text(tr("Close","閉じる")) } })
+    if(settings) AlertDialog(onDismissRequest = { settings = false }, title = { Text(tr("Settings","設定")+" · 0.7.0") }, text = { Column(Modifier.heightIn(max=480.dp).verticalScroll(rememberScrollState()),verticalArrangement = Arrangement.spacedBy(8.dp)) { PreferenceControls(prefs); HorizontalDivider(); OutlinedButton(onClick={settings=false;connectionOpen=true},modifier=Modifier.fillMaxWidth()){Icon(Icons.Default.Sync,null);Spacer(Modifier.width(8.dp));Text(tr("Google Sheets connection","Google Sheets接続"))}; Text(sheets.status(),style=MaterialTheme.typography.bodySmall,color=muted); if(syncConflicts.isNotEmpty())OutlinedButton(onClick={settings=false;conflictsOpen=true},modifier=Modifier.fillMaxWidth()){Text(tr("Review conflicts","競合を確認")+" (${syncConflicts.size})")}; HorizontalDivider(); Text(tr("Local storage. Export a backup before uninstalling.","端末内に保存されます。アンインストール前にバックアップを作成してください。")); OutlinedButton(onClick = { settings = false; export.launch("secretary-backup.json") }, enabled = !readBlocked, modifier = Modifier.fillMaxWidth()) { Text(tr("Export JSON","JSONをエクスポート")) }; OutlinedButton(onClick = { settings = false; importLauncher.launch(arrayOf("application/json","text/plain","application/octet-stream")) }, modifier = Modifier.fillMaxWidth()) { Text(tr("Import JSON","JSONをインポート")) }; OutlinedButton(onClick={settings=false;sheetLauncher.launch(arrayOf("text/csv","text/plain","application/vnd.ms-excel","application/octet-stream","*/*"))},enabled=!readBlocked,modifier=Modifier.fillMaxWidth()){Text(tr("Import / refresh Sheets CSV","Sheets CSVの更新・追加"))}; Text(tr("Refreshes unchanged tasks from Sheets. Local edits and deletions are protected. The source sheet is not changed.","未編集のタスクを更新します。ローカルの変更・削除は保持され、元のシートは変更されません。"),color=muted) } }, confirmButton = { TextButton(onClick = { settings = false }) { Text(tr("Close","閉じる")) } })
     if(connectionOpen) SheetsConnectionDialog(sheets,{connectionOpen=false},{connectionOpen=false;refreshSheets()})
+    if(conflictsOpen) AlertDialog(onDismissRequest={conflictsOpen=false},title={Text(tr("Sync conflicts","同期の競合"))},text={
+        Column(Modifier.heightIn(max=480.dp).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(12.dp)){
+            Text(tr("Choose which version to keep. Changes will be checked against the server again before writing.","保持する版を選択してください。書き込み前にサーバーを再確認します。"))
+            syncConflicts.forEach{c->
+                val local=state.tasks.find{it.id==c.id}
+                Text(local?.displayTitle()?:c.remote?.displayTitle()?:c.id,style=MaterialTheme.typography.titleMedium)
+                Text(tr("Local: ","端末：")+(local?.let{it.displayTitle()+" · "+it.date.toString()+" · "+if(it.isDone(it.date))tr("Done","完了")else tr("Open","未完了")}?:tr("Deleted","削除")),style=MaterialTheme.typography.bodySmall)
+                Text(tr("Sheet: ","シート：")+(c.remote?.let{it.displayTitle()+" · "+it.date.toString()+" · "+if(it.isDone(it.date))tr("Done","完了")else tr("Open","未完了")}?:if(c.deleted)tr("Deleted","削除")else tr("Missing","見つかりません")),style=MaterialTheme.typography.bodySmall)
+                Row{
+                    TextButton(enabled=!sheets.busy&&c.remote!=null,onClick={commit(TwoWaySync.resolve(state,c.id,c.remote,c.deleted,true));syncConflicts=syncConflicts.filterNot{it.id==c.id}}){Text(tr("Keep local","端末を保持"))}
+                    TextButton(enabled=!sheets.busy&&(c.remote!=null||c.deleted),onClick={commit(TwoWaySync.resolve(state,c.id,c.remote,c.deleted,false));syncConflicts=syncConflicts.filterNot{it.id==c.id}}){Text(tr("Use sheet","シートを使用"))}
+                }
+                HorizontalDivider()
+            }
+        }
+    },confirmButton={TextButton(onClick={conflictsOpen=false;refreshSheets()}){Text(tr("Sync now","今すぐ同期"))}},dismissButton={TextButton(onClick={conflictsOpen=false}){Text(tr("Close","閉じる"))}})
     sheetCandidate?.let { result ->
         val plan=remember(state,result){SheetRefresh.plan(state,result.tasks)}
         AlertDialog(onDismissRequest={sheetCandidate=null},title={Text(tr("Review task refresh","タスク更新を確認"))},text={
