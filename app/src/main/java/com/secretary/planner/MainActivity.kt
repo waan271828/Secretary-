@@ -101,6 +101,7 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
     var tab by remember { mutableStateOf(0) }
     var showDone by remember { mutableStateOf(false) }
     var showBacklog by remember { mutableStateOf(false) }
+    var showOtherFocusTasks by remember { mutableStateOf(false) }
     var showSuggestions by remember { mutableStateOf(false) }
     var day by remember { mutableStateOf(LocalDate.now()) }
     var month by remember { mutableStateOf(YearMonth.from(day)) }
@@ -125,6 +126,8 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("secretary-settings",Context.MODE_PRIVATE) }
     val timer = remember { FocusTimer(context) }
+    val dayFocus=remember{DayFocus(context)}
+    val openFocus=remember{OpenFocus(context)}
     val sheets = remember { SheetsConnection(context) }
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
@@ -365,8 +368,23 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
                     if(screen == 1) item { MonthCalendar(month, displayDay, actionable, { month = month.minusMonths(1) }, { month = month.plusMonths(1) }, { day = it }) }
                     val unfinished=onDay.filter{!it.isDone(displayDay)||it.id in recentIds}
                     val completed=onDay.filter{it.isDone(displayDay)&&it.id !in recentIds}
+                    val focused=screen==0&&displayDay==LocalDate.now()&&dayFocus.enabled(displayDay)
+                    val priorityIds=dayFocus.priorities(displayDay)
+                    val priorities=priorityIds.mapNotNull{id->unfinished.find{it.id==id&&!it.reminder&&!it.isDone(displayDay)}}
                     val next=unfinished.firstOrNull{!it.reminder&&!it.isDone(displayDay)}
                     if(screen==0&&displayDay==LocalDate.now())item{
+                        var priorityPicker by remember{mutableStateOf(false)}
+                        Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){Icon(Icons.Outlined.CenterFocusStrong,null,Modifier.size(20.dp));Spacer(Modifier.width(8.dp));Text(tr("Day focus","一日集中"),Modifier.weight(1f),style=MaterialTheme.typography.titleMedium);Switch(focused,{enabled->dayFocus.setEnabled(displayDay,enabled)},enabled=!timer.running)}
+                        if(focused){
+                            OutlinedButton(onClick={priorityPicker=true},modifier=Modifier.fillMaxWidth()){Text(tr("Choose priorities","優先事項を選択")+" ("+priorities.size+"/2)")}
+                            if(priorityPicker)DayPriorityPicker(unfinished.filter{!it.reminder&&!it.isDone(displayDay)},priorityIds,{priorityPicker=false},{ids->dayFocus.choose(displayDay,ids);priorityPicker=false})
+                        }
+                        if(focused||openFocus.active){
+                            var chosenPriority by remember(priorityIds){mutableStateOf(priorities.firstOrNull()?.id)}
+                            val chosen=priorities.find{it.id==chosenPriority}?:priorities.firstOrNull()
+                            if(focused&&!openFocus.active&&priorities.size>1)Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){priorities.forEach{p->FilterChip(selected=p.id==chosen?.id,onClick={chosenPriority=p.id},label={Text(p.displayTitle(),maxLines=1)},modifier=Modifier.weight(1f))}}
+                            OpenFocusPanel(openFocus,timer,chosen,displayDay,if(openFocus.active)actionable.find{it.id==openFocus.taskId}?.displayTitle() else null)
+                        }else{
                         val chosen=if(timer.running||timer.remaining!=timer.duration)actionable.find{it.id==timer.taskId&&!it.reminder} else unfinished.find{it.id==timer.taskId && !it.reminder && !it.isDone(displayDay)} ?: next
                         var taskPicker by remember{mutableStateOf(false)}
                         SecretaryTimerRing(timer,null,{
@@ -379,6 +397,7 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
                             Icon(Icons.Outlined.ExpandMore,null,Modifier.size(18.dp))
                         }
                         if(taskPicker)FocusTaskPicker(unfinished.filter{!it.reminder&&!it.isDone(displayDay)},timer.taskId,{taskPicker=false},{id->timer.attach(id);taskPicker=false})
+                        }
                         Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
                             FilledTonalButton(onClick={editor=null;editOpen=true},modifier=Modifier.weight(1f)){Icon(Icons.Outlined.Add,null,Modifier.size(18.dp));Spacer(Modifier.width(6.dp));Text(tr("Add task","追加"))}
                             FilledTonalButton(onClick={planOpen=true},modifier=Modifier.weight(1f)){Icon(Icons.Outlined.AutoAwesome,null,Modifier.size(18.dp));Spacer(Modifier.width(6.dp));Text(tr("Plan day","計画"))}
@@ -400,7 +419,18 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
                     if(unfinished.isEmpty())item{
                         Text(if(onDay.isEmpty())tr("Nothing scheduled. Tap + to add a task.","予定はありません。＋で追加できます。")else tr("No remaining scheduled tasks.","未完了の予定タスクはありません。"),color=muted,style=MaterialTheme.typography.bodyMedium)
                     }
-                    items(unfinished,key={it.id}){task->TaskCard(task,displayDay,{toggleTask(task.id,displayDay)},{editor=task;editOpen=true},{move=task},{remove=task},Modifier.animateItem(fadeInSpec=null,placementSpec=tween(300,easing=FastOutSlowInEasing),fadeOutSpec=tween(150,easing=FastOutSlowInEasing)))}
+                    if(focused){
+                        item{FlowSectionTitle(tr("Main priorities","主な優先事項"),priorities.size)}
+                        items(priorities,key={it.id}){task->TaskCard(task,displayDay,{toggleTask(task.id,displayDay)},{editor=task;editOpen=true},{move=task},{remove=task},Modifier.animateItem(fadeInSpec=null,placementSpec=tween(300,easing=FastOutSlowInEasing),fadeOutSpec=tween(150,easing=FastOutSlowInEasing)))}
+                        val other=unfinished.filter{it.id !in priorities.map{p->p.id}}
+                        val scheduled=other.filter{it.reminder||it.time!=null}
+                        val flexible=other.filter{it !in scheduled}
+                        if(scheduled.isNotEmpty()){item{FlowSectionTitle(tr("Scheduled & reminders","予定・リマインダー"),scheduled.size)};items(scheduled,key={it.id}){task->TaskCard(task,displayDay,{toggleTask(task.id,displayDay)},{editor=task;editOpen=true},{move=task},{remove=task},Modifier.animateItem(fadeInSpec=null,placementSpec=tween(300,easing=FastOutSlowInEasing),fadeOutSpec=tween(150,easing=FastOutSlowInEasing)))}}
+                        if(flexible.isNotEmpty()){
+                            item{FlowSectionTitle(tr("Other tasks","その他のタスク"),flexible.size,showOtherFocusTasks,{showOtherFocusTasks=!showOtherFocusTasks})}
+                            if(showOtherFocusTasks)items(flexible,key={it.id}){task->TaskCard(task,displayDay,{toggleTask(task.id,displayDay)},{editor=task;editOpen=true},{move=task},{remove=task},Modifier.animateItem(fadeInSpec=null,placementSpec=tween(300,easing=FastOutSlowInEasing),fadeOutSpec=tween(150,easing=FastOutSlowInEasing)))}
+                        }
+                    }else{items(unfinished,key={it.id}){task->TaskCard(task,displayDay,{toggleTask(task.id,displayDay)},{editor=task;editOpen=true},{move=task},{remove=task},Modifier.animateItem(fadeInSpec=null,placementSpec=tween(300,easing=FastOutSlowInEasing),fadeOutSpec=tween(150,easing=FastOutSlowInEasing)))}}
                     item{FlowOverview(displayDay,onDay,{planOpen=true},{checkOpen=true},state.checkins.find{it.date==displayDay})}
                     if(completed.isNotEmpty()){
                         item{FlowSectionTitle(tr("Completed","完了"),completed.size,showDone,{showDone=!showDone})}
@@ -431,7 +461,7 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
                     item { Section { Text(tr("By category","カテゴリ別"), style = MaterialTheme.typography.titleMedium); Area.entries.forEach { area -> val mins = completedMinutes(state.tasks,start,end,area); Row(verticalAlignment = Alignment.CenterVertically) { Text(area.display(), Modifier.weight(1f)); Text(minutesLabel(mins), color = area.tint()) }; LinearProgressIndicator(progress = { if(total == 0) 0f else mins.toFloat()/total }, modifier = Modifier.fillMaxWidth(), color = area.tint()) } } }
                     item { Section { Text(tr("Check-in history","振り返り履歴"), style = MaterialTheme.typography.titleMedium); TextButton(onClick = { day = LocalDate.now(); checkOpen = true }) { Text(tr("Check in today","今日の振り返り")) }; state.checkins.sortedByDescending { it.date }.take(7).forEach { c -> Text("${c.date} · "+tr("Energy","活力")+" ${c.energy}/10 · "+tr("Sleep","睡眠")+" ${c.sleep} "+tr("h","時間")+" · "+tr("Motivation","意欲")+" ${c.motivation}/10", style = MaterialTheme.typography.bodySmall); if(c.notes.isNotBlank()) Text(c.notes,color=muted) } } }
                 }
-                4 -> { item { FocusScreen(timer,actionable.filter{!it.reminder}) } }
+                4 -> { item { if(openFocus.active||dayFocus.enabled(LocalDate.now())){val selected=dayFocus.priorities(LocalDate.now()).mapNotNull{id->actionable.find{it.id==id&&!it.reminder&&!it.isDone(LocalDate.now())}}.firstOrNull();OpenFocusPanel(openFocus,timer,selected,LocalDate.now(),if(openFocus.active)actionable.find{it.id==openFocus.taskId}?.displayTitle() else null);FocusSummary(timer)}else FocusScreen(timer,actionable.filter{!it.reminder}) } }
                 8 -> { item { FlowMore(state.goals.size,CollectionCatalog.visibleRecords(state).values.count{!it.deleted}, {tab=it},{settings=true},{day=LocalDate.now();checkOpen=true},{androidOpen=true}); if(sheets.configured){ OutlinedButton(onClick={if(syncConflicts.isNotEmpty())conflictsOpen=true else refreshSheets()},enabled=!sheets.busy&&!readBlocked&&!saveFailed,modifier=Modifier.fillMaxWidth()){ if(sheets.busy)CircularProgressIndicator(Modifier.size(18.dp),strokeWidth=2.dp) else Icon(Icons.Outlined.Sync,null,Modifier.size(18.dp));Spacer(Modifier.width(8.dp));Text(tr("Sync tasks","タスクを同期")) };Text(sheets.status(),style=MaterialTheme.typography.bodySmall,color=muted) } else TextButton(onClick={connectionOpen=true}){Text(tr("Google Sheets connection","Google Sheets接続"))} } }
                 else -> {
                     item { Text("Secretary AI",style=MaterialTheme.typography.headlineMedium) }
@@ -459,8 +489,8 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
     removeGoal?.let { g -> AlertDialog(onDismissRequest = { removeGoal = null }, title = { Text(tr("Delete goal?","目標を削除しますか？")) }, text = { Text(g.title) }, confirmButton = { TextButton(onClick = { commit(state.copy(goals = state.goals.filterNot { it.id == g.id })); removeGoal = null }) { Text(tr("Delete","削除")) } }, dismissButton = { TextButton(onClick = { removeGoal = null }) { Text(tr("Cancel","キャンセル")) } }) }
     move?.let { t -> val occurrence = if(t.occurs(day)) day else t.date; MoveDialog(occurrence, { move = null }, { target -> commit(state.copy(tasks = state.tasks.filterNot { it.id == t.id } + reschedule(t,occurrence,target)),track=true); move = null }) }
     remove?.let { t -> AlertDialog(onDismissRequest = { remove = null }, title = { Text(if(t.isActionable())tr("Delete task?","タスクを削除しますか？")else tr("Delete list item?","項目を削除しますか？")) }, text = { Text(if(t.repeat == Repeat.NONE) t.displayTitle() else t.displayTitle()+"\n"+tr("The entire series and its history will be deleted.","シリーズと履歴がすべて削除されます。")) }, confirmButton = { TextButton(onClick = { commit(state.copy(tasks = state.tasks.filterNot { it.id == t.id },deletedSheetIds=if(t.id.startsWith("sheet:"))state.deletedSheetIds+t.id else state.deletedSheetIds),track=true); remove = null }) { Text(tr("Delete","削除")) } }, dismissButton = { TextButton(onClick = { remove = null }) { Text(tr("Cancel","キャンセル")) } }) }
-    LaunchedEffect(timer,foreground) { while(foreground) { timer.tick(); kotlinx.coroutines.delay(500L) } }
-    if(settings) SecretaryPanel(onDismissRequest = { settings = false }, title = { Text(tr("Settings","設定")+" · 0.18.7") }, text = { Column(Modifier.fillMaxWidth(),verticalArrangement = Arrangement.spacedBy(8.dp)) { PreferenceControls(prefs); HorizontalDivider(); OutlinedButton(onClick={settings=false;androidOpen=true},modifier=Modifier.fillMaxWidth()){Text(tr("Reminders & widgets","通知・ウィジェット"))}; HorizontalDivider(); OutlinedButton(onClick={settings=false;connectionOpen=true},modifier=Modifier.fillMaxWidth()){Icon(Icons.Default.Sync,null);Spacer(Modifier.width(8.dp));Text(tr("Google Sheets connection","Google Sheets接続"))}; Text(sheets.status(),style=MaterialTheme.typography.bodySmall,color=muted); if(syncConflicts.isNotEmpty())OutlinedButton(onClick={settings=false;conflictsOpen=true},modifier=Modifier.fillMaxWidth()){Text(tr("Review conflicts","競合を確認")+" (${syncConflicts.size})")}; HorizontalDivider(); Text(tr("Local storage. Export a backup before uninstalling.","端末内に保存されます。アンインストール前にバックアップを作成してください。")); OutlinedButton(onClick = { settings = false; export.launch("secretary-backup.json") }, enabled = !readBlocked, modifier = Modifier.fillMaxWidth()) { Text(tr("Export JSON","JSONをエクスポート")) }; OutlinedButton(onClick = { settings = false; importLauncher.launch(arrayOf("application/json","text/plain","application/octet-stream")) }, modifier = Modifier.fillMaxWidth()) { Text(tr("Import JSON","JSONをインポート")) }; OutlinedButton(onClick={settings=false;sheetLauncher.launch(arrayOf("text/csv","text/plain","application/vnd.ms-excel","application/octet-stream","*/*"))},enabled=!readBlocked,modifier=Modifier.fillMaxWidth()){Text(tr("Import / refresh Sheets CSV","Sheets CSVの更新・追加"))}; Text(tr("Refreshes unchanged tasks from Sheets. Local edits and deletions are protected. The source sheet is not changed.","未編集のタスクを更新します。ローカルの変更・削除は保持され、元のシートは変更されません。"),color=muted) } }, confirmButton = { TextButton(onClick = { settings = false }) { Text(tr("Close","閉じる")) } })
+    LaunchedEffect(timer,foreground) { while(foreground) { timer.tick();openFocus.tick(); kotlinx.coroutines.delay(500L) } }
+    if(settings) SecretaryPanel(onDismissRequest = { settings = false }, title = { Text(tr("Settings","設定")+" · 0.19.0") }, text = { Column(Modifier.fillMaxWidth(),verticalArrangement = Arrangement.spacedBy(8.dp)) { PreferenceControls(prefs); HorizontalDivider(); OutlinedButton(onClick={settings=false;androidOpen=true},modifier=Modifier.fillMaxWidth()){Text(tr("Reminders & widgets","通知・ウィジェット"))}; HorizontalDivider(); OutlinedButton(onClick={settings=false;connectionOpen=true},modifier=Modifier.fillMaxWidth()){Icon(Icons.Default.Sync,null);Spacer(Modifier.width(8.dp));Text(tr("Google Sheets connection","Google Sheets接続"))}; Text(sheets.status(),style=MaterialTheme.typography.bodySmall,color=muted); if(syncConflicts.isNotEmpty())OutlinedButton(onClick={settings=false;conflictsOpen=true},modifier=Modifier.fillMaxWidth()){Text(tr("Review conflicts","競合を確認")+" (${syncConflicts.size})")}; HorizontalDivider(); Text(tr("Local storage. Export a backup before uninstalling.","端末内に保存されます。アンインストール前にバックアップを作成してください。")); OutlinedButton(onClick = { settings = false; export.launch("secretary-backup.json") }, enabled = !readBlocked, modifier = Modifier.fillMaxWidth()) { Text(tr("Export JSON","JSONをエクスポート")) }; OutlinedButton(onClick = { settings = false; importLauncher.launch(arrayOf("application/json","text/plain","application/octet-stream")) }, modifier = Modifier.fillMaxWidth()) { Text(tr("Import JSON","JSONをインポート")) }; OutlinedButton(onClick={settings=false;sheetLauncher.launch(arrayOf("text/csv","text/plain","application/vnd.ms-excel","application/octet-stream","*/*"))},enabled=!readBlocked,modifier=Modifier.fillMaxWidth()){Text(tr("Import / refresh Sheets CSV","Sheets CSVの更新・追加"))}; Text(tr("Refreshes unchanged tasks from Sheets. Local edits and deletions are protected. The source sheet is not changed.","未編集のタスクを更新します。ローカルの変更・削除は保持され、元のシートは変更されません。"),color=muted) } }, confirmButton = { TextButton(onClick = { settings = false }) { Text(tr("Close","閉じる")) } })
     if(connectionOpen) SheetsConnectionDialog(sheets,{connectionOpen=false;BackgroundSync.schedule(context)},{connectionOpen=false;BackgroundSync.schedule(context);refreshSheets()})
     if(conflictsOpen) AlertDialog(onDismissRequest={conflictsOpen=false},title={Text(tr("Sync conflicts","同期の競合"))},text={
         Column(Modifier.heightIn(max=480.dp).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(12.dp)){

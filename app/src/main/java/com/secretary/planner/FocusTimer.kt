@@ -49,7 +49,7 @@ internal class FocusTimer(private val context:Context) {
  val running:Boolean get()=end>0
  fun save(){p.edit().putInt("focus",focus).putInt("short",short).putInt("long",long).putInt("cycle",cycle).putString("phase",phase.name).putLong("remaining",remaining).putLong("end",end).putInt("count",count).putString("task",taskId).apply();DeviceFeatures.scheduleFocus(context,end)}
  fun reload(){focus=p.getInt("focus",25);short=p.getInt("short",5);long=p.getInt("long",15);cycle=p.getInt("cycle",4);phase=runCatching{Phase.valueOf(p.getString("phase","FOCUS")!!)}.getOrDefault(Phase.FOCUS);remaining=p.getLong("remaining",duration);end=p.getLong("end",0);count=p.getInt("count",0);taskId=p.getString("task","").orEmpty();revision++}
- fun startForTask(id:String):Boolean{tick();if(running||remaining!=duration)return false;select(Phase.FOCUS);attach(id);startPause();return true}
+ fun startForTask(id:String):Boolean{tick();if(context.getSharedPreferences("secretary-open-focus",Context.MODE_PRIVATE).getString("task","").orEmpty().isNotBlank()||context.getSharedPreferences("secretary-day-focus",Context.MODE_PRIVATE).getBoolean("enabled:"+LocalDate.now(),false)||running||remaining!=duration)return false;select(Phase.FOCUS);attach(id);startPause();return true}
  fun tick(){if(end>0){remaining=ceil((end-System.currentTimeMillis())/1000.0).toLong().coerceAtLeast(0);if(remaining==0L)finish()}}
  private fun finish(){
   DeviceFeatures.focusFinished(context,end,phase.name)
@@ -71,6 +71,7 @@ internal class FocusTimer(private val context:Context) {
  fun select(value:Phase){if(!running){phase=value;remaining=duration;save()}}
  fun attach(id:String){taskId=id;save()}
  fun configure(f:Int,b:Int,l:Int,c:Int){if(!running && remaining==duration){focus=f.coerceIn(1,180);short=b.coerceIn(1,60);long=l.coerceIn(1,120);cycle=c.coerceIn(1,12);remaining=duration;save()}}
+ fun recordOpenFocus(day:LocalDate,id:String,minutes:Int){if(minutes<=0)return;val key="minutes:"+day;val taskKey="taskMinutes:"+day+":"+id;p.edit().putInt(key,p.getInt(key,0)+minutes).putInt(taskKey,p.getInt(taskKey,0)+minutes).apply();revision++}
  fun minutes(day:LocalDate):Int { val observed=revision;return p.getInt("minutes:"+day,0) }
  fun taskMinutes(day:LocalDate,id:String):Int { val observed=revision;return p.getInt("taskMinutes:"+day+":"+id,0) }
 }
