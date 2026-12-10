@@ -106,12 +106,14 @@ class MainActivity: ComponentActivity() {
     val completionJobs = remember { mutableMapOf<String,Job>() }
     var saveVersion by remember { mutableLongStateOf(0L) }
     var saveFailed by remember { mutableStateOf(false) }
-    fun commit(next: State, recovery: Boolean = false): Boolean {
+    fun commit(next: State, recovery: Boolean = false, track: Boolean = false): Boolean {
         if (readBlocked && !recovery) { error = tr("Restore a backup before saving.","保存する前にバックアップを復元してください。"); return false }
         val version=++saveVersion
-        state=next
+        val updated=if(track&&sheets.configured)TwoWaySync.track(state,next) else next
+        state=updated
+        sheets.pendingCount=updated.pendingSync.size
         readBlocked=false
-        store.saveAsync(next){ result ->
+        store.saveAsync(updated){ result ->
             if(version==saveVersion){
                 saveFailed=result.isFailure
                 if(saveFailed)error=tr("Changes are still in memory. Retry saving before closing the app.","変更はメモリ内にあります。アプリを閉じる前に保存を再試行してください。")
@@ -124,27 +126,62 @@ class MainActivity: ComponentActivity() {
         sheets.busy=true
         scope.launch {
             try {
-                val result=withContext(Dispatchers.IO){sheets.fetch()}
+                val pulled=withContext(Dispatchers.IO){sheets.fetch()}
+                val remote=pulled.data.tasks.associateBy{it.id}.toMutableMap()
+                val deleted=pulled.data.deletedIds.toMutableSet()
+                var conflicts=0
+                var pushed=0
+                if(sheets.twoWay && pulled.protocol!=2)throw IllegalStateException("Update Apps Script to v2")
+                if(sheets.twoWay){
+                    for(id in state.pendingSync.keys.toList().take(50)){
+                        val base=state.pendingSync[id]?:continue
+                        val sent=state.tasks.find{it.id==id}
+                        val remoteId="sheet:"+id.removePrefix("sheet:")
+                        val decision=withContext(Dispatchers.Default){TwoWaySync.decide(id,base,sent,remote[remoteId],remoteId in deleted)}
+                        if(decision.conflict){conflicts++;continue}
+                        if(decision.clear||decision.already!=null){
+                            commit(TwoWaySync.acknowledge(state,id,sent,decision.already,sent==null));continue
+                        }
+                        val write=decision.write?:continue
+                        val response=withContext(Dispatchers.IO){sheets.push(write)}
+                        if(response.conflict){conflicts++;continue}
+                        val ack=response.data
+                        val task=ack?.tasks?.singleOrNull()
+                        val removed=ack?.deletedIds?.contains(remoteId)==true
+                        if((write.deleted&&!removed)||(!write.deleted&&task?.id!=remoteId))throw IllegalStateException("Invalid acknowledgement")
+                        if(task!=null)remote[remoteId]=task
+                        if(removed){remote.remove(remoteId);deleted.add(remoteId)}
+                        commit(TwoWaySync.acknowledge(state,id,sent,task,removed));pushed++
+                    }
+                }
+                val result=SheetImportResult(remote.values.toList(),pulled.data.rejected,deleted)
                 var snapshot=state
-                var plan=withContext(Dispatchers.Default){SheetRefresh.plan(snapshot,result.tasks)}
+                var plan=withContext(Dispatchers.Default){TwoWaySync.pull(snapshot,result)}
                 while(snapshot!==state){
                     snapshot=state
-                    plan=withContext(Dispatchers.Default){SheetRefresh.plan(snapshot,result.tasks)}
+                    plan=withContext(Dispatchers.Default){TwoWaySync.pull(snapshot,result)}
                 }
-                if(plan.added+plan.updated>0)commit(snapshot.copy(tasks=plan.tasks))
-                sheets.record(plan.added,plan.updated,plan.protectedIds.size,result.rejected.size)
+                if(plan.tasks!=snapshot.tasks)commit(snapshot.copy(tasks=plan.tasks))
+                sheets.record(plan.added,plan.updated+pushed,plan.protectedIds.size+conflicts,result.rejected.size)
             }catch(e:kotlinx.coroutines.CancellationException){throw e}
             catch(e:Exception){sheets.fail(e)}
-            finally{sheets.busy=false}
+            finally{sheets.busy=false;sheets.pendingCount=state.pendingSync.size}
         }
     }
     LaunchedEffect(Unit){
+        sheets.pendingCount=state.pendingSync.size
         if(sheets.autoRefresh && sheets.configured && !readBlocked)refreshSheets()
+    }
+    LaunchedEffect(state.pendingSync,sheets.twoWay,sheets.busy){
+        if(sheets.twoWay && sheets.configured && !sheets.busy && state.pendingSync.isNotEmpty()){
+            delay(15000)
+            refreshSheets()
+        }
     }
     fun toggleTask(id:String, occurrence:LocalDate) {
         val current=state.tasks.find { it.id==id } ?: return
         val changed=current.toggle(occurrence)
-        if(changed==current || !commit(state.copy(tasks=state.tasks.map{if(it.id==id)changed else it}))) return
+        if(changed==current || !commit(state.copy(tasks=state.tasks.map{if(it.id==id)changed else it}),track=true)) return
         val completed=changed.isDone(occurrence)
         completionJobs.remove(id)?.cancel()
         if(completed) {
@@ -159,7 +196,7 @@ class MainActivity: ComponentActivity() {
                 val latest=state.tasks.find{it.id==id}
                 if(latest!=null && latest.isDone(occurrence)==completed){
                     val undone=latest.toggle(occurrence)
-                    if(undone!=latest)commit(state.copy(tasks=state.tasks.map{if(it.id==id)undone else it}))
+                    if(undone!=latest)commit(state.copy(tasks=state.tasks.map{if(it.id==id)undone else it}),track=true)
                     completionJobs.remove(id)?.cancel()
                     recent.remove(id)
                 }
@@ -237,14 +274,14 @@ class MainActivity: ComponentActivity() {
         }
         }
     }
-    if(editOpen) TaskEditor(editor, day, { editOpen = false }, { t -> if(commit(state.copy(tasks = state.tasks.filterNot { it.id == t.id } + t)))editOpen = false })
+    if(editOpen) TaskEditor(editor, day, { editOpen = false }, { t -> if(commit(state.copy(tasks = state.tasks.filterNot { it.id == t.id } + t),track=true))editOpen = false })
     if(checkOpen) CheckEditor(day,state.checkins.find { it.date == day }, { checkOpen = false }, { c -> commit(state.copy(checkins = state.checkins.filterNot { it.date == c.date } + c)); checkOpen = false })
     if(goalOpen) GoalEditor(goalEdit,{ goalOpen = false }, { g -> commit(state.copy(goals = state.goals.filterNot { it.id == g.id } + g)); goalOpen = false })
     removeGoal?.let { g -> AlertDialog(onDismissRequest = { removeGoal = null }, title = { Text(tr("Delete goal?","目標を削除しますか？")) }, text = { Text(g.title) }, confirmButton = { TextButton(onClick = { commit(state.copy(goals = state.goals.filterNot { it.id == g.id })); removeGoal = null }) { Text(tr("Delete","削除")) } }, dismissButton = { TextButton(onClick = { removeGoal = null }) { Text(tr("Cancel","キャンセル")) } }) }
-    move?.let { t -> val occurrence = if(t.occurs(day)) day else t.date; MoveDialog(occurrence, { move = null }, { target -> commit(state.copy(tasks = state.tasks.filterNot { it.id == t.id } + reschedule(t,occurrence,target))); move = null }) }
-    remove?.let { t -> AlertDialog(onDismissRequest = { remove = null }, title = { Text(tr("Delete task?","タスクを削除しますか？")) }, text = { Text(if(t.repeat == Repeat.NONE) t.displayTitle() else t.displayTitle()+"\n"+tr("The entire series and its history will be deleted.","シリーズと履歴がすべて削除されます。")) }, confirmButton = { TextButton(onClick = { commit(state.copy(tasks = state.tasks.filterNot { it.id == t.id },deletedSheetIds=if(t.id.startsWith("sheet:"))state.deletedSheetIds+t.id else state.deletedSheetIds)); remove = null }) { Text(tr("Delete","削除")) } }, dismissButton = { TextButton(onClick = { remove = null }) { Text(tr("Cancel","キャンセル")) } }) }
+    move?.let { t -> val occurrence = if(t.occurs(day)) day else t.date; MoveDialog(occurrence, { move = null }, { target -> commit(state.copy(tasks = state.tasks.filterNot { it.id == t.id } + reschedule(t,occurrence,target)),track=true); move = null }) }
+    remove?.let { t -> AlertDialog(onDismissRequest = { remove = null }, title = { Text(tr("Delete task?","タスクを削除しますか？")) }, text = { Text(if(t.repeat == Repeat.NONE) t.displayTitle() else t.displayTitle()+"\n"+tr("The entire series and its history will be deleted.","シリーズと履歴がすべて削除されます。")) }, confirmButton = { TextButton(onClick = { commit(state.copy(tasks = state.tasks.filterNot { it.id == t.id },deletedSheetIds=if(t.id.startsWith("sheet:"))state.deletedSheetIds+t.id else state.deletedSheetIds),track=true); remove = null }) { Text(tr("Delete","削除")) } }, dismissButton = { TextButton(onClick = { remove = null }) { Text(tr("Cancel","キャンセル")) } }) }
     LaunchedEffect(timer) { while(true) { timer.tick(); kotlinx.coroutines.delay(500L) } }
-    if(settings) AlertDialog(onDismissRequest = { settings = false }, title = { Text(tr("Settings","設定")+" · 0.6.1") }, text = { Column(Modifier.heightIn(max=480.dp).verticalScroll(rememberScrollState()),verticalArrangement = Arrangement.spacedBy(8.dp)) { PreferenceControls(prefs); HorizontalDivider(); OutlinedButton(onClick={settings=false;connectionOpen=true},modifier=Modifier.fillMaxWidth()){Icon(Icons.Default.Sync,null);Spacer(Modifier.width(8.dp));Text(tr("Google Sheets connection","Google Sheets接続"))}; Text(sheets.status(),style=MaterialTheme.typography.bodySmall,color=muted); HorizontalDivider(); Text(tr("Local storage. Export a backup before uninstalling.","端末内に保存されます。アンインストール前にバックアップを作成してください。")); OutlinedButton(onClick = { settings = false; export.launch("secretary-backup.json") }, enabled = !readBlocked, modifier = Modifier.fillMaxWidth()) { Text(tr("Export JSON","JSONをエクスポート")) }; OutlinedButton(onClick = { settings = false; importLauncher.launch(arrayOf("application/json","text/plain","application/octet-stream")) }, modifier = Modifier.fillMaxWidth()) { Text(tr("Import JSON","JSONをインポート")) }; OutlinedButton(onClick={settings=false;sheetLauncher.launch(arrayOf("text/csv","text/plain","application/vnd.ms-excel","application/octet-stream","*/*"))},enabled=!readBlocked,modifier=Modifier.fillMaxWidth()){Text(tr("Import / refresh Sheets CSV","Sheets CSVの更新・追加"))}; Text(tr("Refreshes unchanged tasks from Sheets. Local edits and deletions are protected. The source sheet is not changed.","未編集のタスクを更新します。ローカルの変更・削除は保持され、元のシートは変更されません。"),color=muted) } }, confirmButton = { TextButton(onClick = { settings = false }) { Text(tr("Close","閉じる")) } })
+    if(settings) AlertDialog(onDismissRequest = { settings = false }, title = { Text(tr("Settings","設定")+" · 0.7.0") }, text = { Column(Modifier.heightIn(max=480.dp).verticalScroll(rememberScrollState()),verticalArrangement = Arrangement.spacedBy(8.dp)) { PreferenceControls(prefs); HorizontalDivider(); OutlinedButton(onClick={settings=false;connectionOpen=true},modifier=Modifier.fillMaxWidth()){Icon(Icons.Default.Sync,null);Spacer(Modifier.width(8.dp));Text(tr("Google Sheets connection","Google Sheets接続"))}; Text(sheets.status(),style=MaterialTheme.typography.bodySmall,color=muted); HorizontalDivider(); Text(tr("Local storage. Export a backup before uninstalling.","端末内に保存されます。アンインストール前にバックアップを作成してください。")); OutlinedButton(onClick = { settings = false; export.launch("secretary-backup.json") }, enabled = !readBlocked, modifier = Modifier.fillMaxWidth()) { Text(tr("Export JSON","JSONをエクスポート")) }; OutlinedButton(onClick = { settings = false; importLauncher.launch(arrayOf("application/json","text/plain","application/octet-stream")) }, modifier = Modifier.fillMaxWidth()) { Text(tr("Import JSON","JSONをインポート")) }; OutlinedButton(onClick={settings=false;sheetLauncher.launch(arrayOf("text/csv","text/plain","application/vnd.ms-excel","application/octet-stream","*/*"))},enabled=!readBlocked,modifier=Modifier.fillMaxWidth()){Text(tr("Import / refresh Sheets CSV","Sheets CSVの更新・追加"))}; Text(tr("Refreshes unchanged tasks from Sheets. Local edits and deletions are protected. The source sheet is not changed.","未編集のタスクを更新します。ローカルの変更・削除は保持され、元のシートは変更されません。"),color=muted) } }, confirmButton = { TextButton(onClick = { settings = false }) { Text(tr("Close","閉じる")) } })
     if(connectionOpen) SheetsConnectionDialog(sheets,{connectionOpen=false},{connectionOpen=false;refreshSheets()})
     sheetCandidate?.let { result ->
         val plan=remember(state,result){SheetRefresh.plan(state,result.tasks)}

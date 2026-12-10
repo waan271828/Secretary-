@@ -24,3 +24,6 @@ The focus timer stores its deadline locally and reconciles on reopening; backgro
 
 ## CI signing
 Configure repository Actions secrets `SECRETARY_KEYSTORE_BASE64` (Base64-encoded PKCS#12 keystore, alias `secretary`) and `SECRETARY_KEYSTORE_PASSWORD` (the store and key password). Never commit either value. Keep an offline backup of the keystore and password. Run the Build Secretary APK workflow after adding the secrets. The workflow fails rather than distributing an APK with a temporary key when secrets are missing.
+
+## Two-way sync (v0.7)
+Opt-in task writes using the v2 Apps Script connector, persistent pending changes, optimistic conflict checks and soft deletes. See the [connector instructions](integration/google-apps-script/README.md). Goals, check-ins and timer history remain local. Conflicts require manual intervention; no automatic last-writer-wins.

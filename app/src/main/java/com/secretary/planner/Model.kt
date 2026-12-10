@@ -46,7 +46,7 @@ data class Task(val id: String = UUID.randomUUID().toString(), val title: String
 }
 data class Goal(val id: String = UUID.randomUUID().toString(), val title: String, val target: Int, val area: Area, val start: LocalDate = LocalDate.now())
 data class Checkin(val date: LocalDate, val energy: Int, val motivation: Int, val sleep: Double, val notes: String)
-data class State(val tasks: List<Task> = emptyList(), val goals: List<Goal> = emptyList(), val checkins: List<Checkin> = emptyList(), val deletedSheetIds: Set<String> = emptySet())
+data class State(val tasks: List<Task> = emptyList(), val goals: List<Goal> = emptyList(), val checkins: List<Checkin> = emptyList(), val deletedSheetIds: Set<String> = emptySet(), val pendingSync: Map<String, Map<String,String>> = emptyMap())
 fun tasksOn(tasks: List<Task>, day: LocalDate) = tasks.filter { it.occurs(day) }.sortedWith(compareBy<Task> { it.isDone(day) }.thenBy { it.time ?: LocalTime.MAX }.thenByDescending { it.priority })
 fun completedMinutes(tasks: List<Task>, from: LocalDate, to: LocalDate, area: Area? = null): Int = tasks.filter { !it.unscheduled && (area == null || it.area == area) }.sumOf { t -> t.completed.count { it >= from && it <= to && it !in t.skipped } * t.minutes }
 fun reschedule(task: Task, occurrence: LocalDate, target: LocalDate): List<Task> {

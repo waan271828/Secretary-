@@ -3,8 +3,9 @@ package com.secretary.planner
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
+import org.json.JSONObject
 
-data class SheetImportResult(val tasks: List<Task>,val rejected: List<String>)
+data class SheetImportResult(val tasks: List<Task>,val rejected: List<String>,val deletedIds:Set<String> = emptySet())
 
 object SheetImport {
     private val ruDate=DateTimeFormatter.ofPattern("d.M.uuuu")
@@ -37,7 +38,7 @@ object SheetImport {
         val headers=rows.first().map { it.trim() }
         require(headers.toSet().containsAll(listOf("ID","Задача","Статус","Плановая дата","Повтор","Интервал","Дни недели (1–7)"))){"Выбери CSV листа «База задач»"}
         require(headers.size==headers.toSet().size){"Повторяющиеся заголовки"}
-        val tasks=mutableListOf<Task>();val errors=mutableListOf<String>();val seen=mutableSetOf<String>()
+        val tasks=mutableListOf<Task>();val errors=mutableListOf<String>();val seen=mutableSetOf<String>();val deleted=mutableSetOf<String>()
         rows.drop(1).forEachIndexed { i,row ->
             val m=headers.mapIndexed { n,h -> h to (row.getOrNull(n)?:"") }.toMap()
             fun v(h:String)=m[h].orEmpty().trim()
@@ -50,7 +51,7 @@ object SheetImport {
                 require(date!=null || repeat==Repeat.NONE){"Повтор без даты"}
                 val interval=v("Интервал").let { if(it.isEmpty())1 else it.toInt() };require(interval in 1..10000){"Некорректный интервал"}
                 val days=v("Дни недели (1–7)").split(',', ';',' ').filter { it.isNotBlank() }.map { it.toInt() }.toSet();require(days.all { it in 1..7 }){"Некорректные дни недели"}
-                val status=v("Статус").lowercase();require(status in listOf("открыто","выполнено","open","completed")){"Неизвестный статус"}
+                val status=v("Статус").lowercase();if(status in listOf("удалено","deleted")){seen.add(id);deleted.add("sheet:"+id);return@forEachIndexed};require(status in listOf("открыто","выполнено","open","completed")){"Неизвестный статус"}
                 val area=when(v("Сфера").lowercase()){ "университет","учёба","учеба"->Area.STUDY; "японский"->Area.JAPANESE; "проекты"->Area.PROJECT; "переезд","япония"->Area.JAPAN; "отдых"->Area.REST;else->Area.OTHER}
                 val mins=v("Оценка, мин").let { if(it.isBlank())0 else it.toInt() };require(mins in 0..1440){"Некорректная оценка времени"}
                 val priority=v("Приоритет").let { it.toIntOrNull()?.coerceIn(1,3) ?: 2 }
@@ -61,10 +62,12 @@ object SheetImport {
                 require((mw==null)==(wd==null)){"Неполное правило недели месяца"}
                 val end=date(v("Повтор до"))
                 val time=v("Время").takeIf { it.isNotEmpty() }?.let(LocalTime::parse)
-                val t=Task(id="sheet:"+id,title=title,english=v("English / заметки"),date=anchor,time=time,minutes=mins,area=area,repeat=repeat,priority=priority,completed=if(status=="выполнено"||status=="completed")setOf(anchor) else emptySet(),unscheduled=date==null,interval=interval,weekdays=days,until=end,maxOccurrences=limit,monthDay=md,monthWeek=mw,monthWeekday=wd,source=m)
+                val history=runCatching{JSONObject(v("Правило JSON")).optJSONObject("secretaryHistory")}.getOrNull()
+                fun historyDates(key:String):Set<LocalDate> = history?.optJSONArray(key)?.let{a->(0 until a.length()).mapNotNull{runCatching{LocalDate.parse(a.getString(it))}.getOrNull()}.toSet()}?:emptySet()
+                val t=Task(id="sheet:"+id,title=title,english=v("English / заметки"),date=anchor,time=time,minutes=mins,area=area,repeat=repeat,priority=priority,completed=(historyDates("completed")-anchor)+(if(status=="выполнено"||status=="completed")setOf(anchor) else emptySet()),skipped=historyDates("skipped"),unscheduled=date==null,interval=interval,weekdays=days,until=end,maxOccurrences=limit,monthDay=md,monthWeek=mw,monthWeekday=wd,source=m)
                 seen.add(id);tasks.add(t)
             }.onFailure { errors.add("Строка ${i+2}: ${it.message ?: "Ошибка данных"}") }
         }
-        return SheetImportResult(tasks,errors)
+        return SheetImportResult(tasks,errors,deleted)
     }
 }

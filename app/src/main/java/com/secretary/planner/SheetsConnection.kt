@@ -40,6 +40,9 @@ internal class SheetsConnection(context:Context){
     private val alias="secretary-sheets-token"
     var endpoint by mutableStateOf(prefs.getString("endpoint","").orEmpty());private set
     var autoRefresh by mutableStateOf(prefs.getBoolean("auto",false));private set
+    var twoWay by mutableStateOf(prefs.getBoolean("twoWay",false));private set
+    var pendingCount by mutableIntStateOf(0)
+    var protocol by mutableIntStateOf(1);private set
     var busy by mutableStateOf(false)
     private var lastTime by mutableLongStateOf(prefs.getLong("last",0))
     private var added by mutableIntStateOf(prefs.getInt("added",0))
@@ -68,20 +71,20 @@ internal class SheetsConnection(context:Context){
         cipher.init(Cipher.DECRYPT_MODE,key(),GCMParameterSpec(128,bytes.copyOfRange(0,12)))
         return cipher.doFinal(bytes.copyOfRange(12,bytes.size)).toString(Charsets.UTF_8)
     }
-    fun configure(url:String,token:String,auto:Boolean){
+    fun configure(url:String,token:String,auto:Boolean,write:Boolean){
         require(validSheetsEndpoint(url))
         require(token.isNotBlank() || (configured&&url==endpoint))
         require(token.isBlank()||Regex("[A-Za-z0-9_-]{32,128}").matches(token))
-        val edit=prefs.edit().putString("endpoint",url).putBoolean("auto",auto)
+        val edit=prefs.edit().putString("endpoint",url).putBoolean("auto",auto).putBoolean("twoWay",write)
         if(token.isNotBlank())edit.putString("secret",encrypt(token))
         if(url!=endpoint)edit.remove("last").remove("added").remove("updated").remove("conflicts").remove("invalid")
         check(edit.commit())
         if(url!=endpoint){lastTime=0;added=0;updated=0;conflicts=0;invalid=0}
-        endpoint=url;autoRefresh=auto;failed=false
+        endpoint=url;autoRefresh=auto;twoWay=write;failed=false
     }
     fun disconnect(){
         prefs.edit().clear().commit()
-        endpoint="";autoRefresh=false;lastTime=0;failed=false
+        endpoint="";autoRefresh=false;twoWay=false;lastTime=0;failed=false
     }
     fun status():String=when{
         busy->tr("Refreshing tasks…","タスクを更新中…")
@@ -110,11 +113,24 @@ internal class SheetsConnection(context:Context){
         }
         failed=true
     }
-    fun fetch():SheetImportResult{
+    data class Pull(val data:SheetImportResult,val protocol:Int)
+    data class Push(val conflict:Boolean,val data:SheetImportResult?)
+    fun fetch():Pull{
+        val result=request(JSONObject().put("action","pull"))
+        val version=result.optInt("version")
+        if(version !in 1..2)throw SheetsFailure("Unsupported connector version")
+        return Pull(SheetImport.decode(result.getString("csv")),version)
+    }
+    fun push(write:TwoWaySync.Write):Push{
+        val result=request(TwoWaySync.payload(write))
+        if(result.optInt("version")!=2)throw SheetsFailure("Update Apps Script to enable two-way sync")
+        return Push(result.optBoolean("conflict"),result.optString("csv").takeIf{it.isNotBlank()}?.let{SheetImport.decode(it)})
+    }
+    private fun request(body:JSONObject):JSONObject{
         val url=endpoint
         require(validSheetsEndpoint(url))
         val token=try{decrypt()}catch(e:Exception){throw SheetsFailure("Stored token cannot be decrypted; enter it again")}
-        val payload=JSONObject().put("action","pull").put("token",token).toString().toByteArray(Charsets.UTF_8)
+        val payload=body.put("token",token).toString().toByteArray(Charsets.UTF_8)
         var current=URL(url);var post=true
         repeat(4){
             val c=current.openConnection() as HttpsURLConnection
@@ -136,8 +152,7 @@ internal class SheetsConnection(context:Context){
                     }
                     val result=JSONObject(data)
                     if(!result.optBoolean("ok"))throw SheetsFailure(if(result.optString("error")=="Unable to read task sheet")"Apps Script cannot read sheet; check authorization and spreadsheet ID" else "Apps Script rejected request; check SECRETARY_TOKEN and script properties")
-                    if(result.optInt("version")!=1)throw SheetsFailure("Unsupported connector version")
-                    return SheetImport.decode(result.getString("csv"))
+                    return result
                 }
             }finally{c.disconnect()}
         }
@@ -149,20 +164,23 @@ internal class SheetsConnection(context:Context){
     var url by remember{mutableStateOf(connection.endpoint)}
     var token by remember{mutableStateOf("")}
     var auto by remember{mutableStateOf(connection.autoRefresh)}
+    var write by remember{mutableStateOf(connection.twoWay)}
     var reveal by remember{mutableStateOf(false)}
     var error by remember{mutableStateOf(false)}
     val valid=validSheetsEndpoint(url.trim())&&(Regex("[A-Za-z0-9_-]{32,128}").matches(token.trim())||(token.isBlank()&&connection.configured&&url.trim()==connection.endpoint))
     AlertDialog(onDismissRequest=dismiss,title={Text("Google Sheets")},text={
         Column(Modifier.heightIn(max=480.dp).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(12.dp)){
-            Text(tr("Read-only connection","読み取り専用接続"),style=MaterialTheme.typography.titleMedium)
+            Text(tr("Sync connection","同期接続"),style=MaterialTheme.typography.titleMedium)
+            Text(tr("Pending changes: ","未同期の変更：")+connection.pendingCount)
             Text(connection.status(),style=MaterialTheme.typography.bodySmall)
             OutlinedTextField(url,{url=it;error=false},label={Text(tr("Web app URL","ウェブアプリURL"))},placeholder={Text("https://script.google.com/macros/s/…/exec")},singleLine=true,modifier=Modifier.fillMaxWidth())
             OutlinedTextField(token,{token=it;error=false},label={Text(tr("Access token","アクセストークン"))},placeholder={Text(if(connection.configured)tr("Leave blank to keep token","空欄で現在のトークンを保持")else tr("Paste your private token","秘密トークンを貼り付け"))},singleLine=true,visualTransformation=if(reveal)VisualTransformation.None else PasswordVisualTransformation(),modifier=Modifier.fillMaxWidth())
             Row(verticalAlignment=Alignment.CenterVertically){Checkbox(reveal,{reveal=it});Text(tr("Show token","トークンを表示"))}
             Row(verticalAlignment=Alignment.CenterVertically){Text(tr("Refresh on app launch","起動時に更新"),Modifier.weight(1f));Switch(auto,{auto=it})}
-            Text(tr("New and unchanged local tasks are updated. Conflicting edits and local deletions stay on this device. Nothing is written to Google Sheets.","新規タスクと未編集のタスクを更新します。競合する変更やローカル削除は端末に保持されます。Google Sheetsへの書き込みはありません。"),style=MaterialTheme.typography.bodySmall)
+            Row(verticalAlignment=Alignment.CenterVertically){Text(tr("Two-way sync","双方向同期"),Modifier.weight(1f));Switch(write,{write=it})}
+            Text(tr("Requires the v2 Apps Script connector. When enabled, queued task changes are written to Sheets; conflicts stay pending. Turning this off keeps changes local.","v2 Apps Scriptが必要です。有効にすると未同期の変更を書き込み、競合は保留します。"),style=MaterialTheme.typography.bodySmall)
             if(error)Text(tr("Could not save connection settings.","接続設定を保存できませんでした。"),color=MaterialTheme.colorScheme.error)
             if(connection.configured)TextButton(onClick={connection.disconnect();dismiss()},enabled=!connection.busy){Text(tr("Disconnect","接続を解除"))}
         }
-    },confirmButton={TextButton(enabled=valid&&!connection.busy,onClick={runCatching{connection.configure(url.trim(),token.trim(),auto)}.onSuccess{refresh()}.onFailure{error=true}}){Text(tr("Save & refresh","保存して更新"))}},dismissButton={TextButton(onClick=dismiss){Text(tr("Close","閉じる"))}})
+    },confirmButton={TextButton(enabled=valid&&!connection.busy,onClick={runCatching{connection.configure(url.trim(),token.trim(),auto,write)}.onSuccess{refresh()}.onFailure{error=true}}){Text(tr("Save & refresh","保存して更新"))}},dismissButton={TextButton(onClick=dismiss){Text(tr("Close","閉じる"))}})
 }
