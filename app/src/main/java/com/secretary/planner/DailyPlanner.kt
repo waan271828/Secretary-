@@ -34,7 +34,7 @@ internal object DailyPlanner{
             goals.maxOf{g->(1.0-completedMinutes(state.tasks,g.start,day,g.area).toDouble()/g.target).coerceIn(0.0,1.0)}
         }
     fun create(state:State,day:LocalDate,start:Int,end:Int,budget:Int,energy:Int,goalAware:Boolean=false):DailyPlan{
-        val tasks=state.tasks.filter{it.isActionable()}
+        val tasks=state.tasks.filter{it.isActionable()&&!it.reminder}
         val fixed=tasks.filter{it.occurs(day)&&!it.isDone(day)&&(it.time!=null||it.repeat!=Repeat.NONE||it.area==Area.REST)}
         val occupied=fixed.filter{it.time!=null}.map{val a=time(it.time!!);a until (a+duration(it)).coerceAtMost(1440)}.toMutableList()
         val fixedWork=fixed.filter{it.area!=Area.REST}.sumOf{duration(it)}

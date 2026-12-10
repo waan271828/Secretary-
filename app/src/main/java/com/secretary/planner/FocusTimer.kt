@@ -11,6 +11,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.outlined.*
+import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -142,7 +143,9 @@ private fun Phase.display()=when(this){Phase.FOCUS->tr("Focus","集中");Phase.S
     Text(timer.phase.display(),maxLines=2,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis,style=MaterialTheme.typography.titleMedium,textAlign=androidx.compose.ui.text.style.TextAlign.Center)
     Text(String.format(Locale.ROOT,"%02d:%02d",timer.remaining/60,timer.remaining%60),style=MaterialTheme.typography.displayLarge.copy(fontSize=44.sp,letterSpacing=(-1).sp),fontWeight=FontWeight.Medium)
      FilledIconButton(onClick=onPlay,modifier=Modifier.size(56.dp),shape=CircleShape,colors=IconButtonDefaults.filledIconButtonColors(containerColor=colors.onBackground,contentColor=colors.background)){
-      Icon(if(timer.running)Icons.Default.Pause else Icons.Default.PlayArrow,if(timer.running)tr("Pause","一時停止")else tr("Start / resume","開始・再開"))
+      Crossfade(targetState=timer.running,animationSpec=tween(170,easing=FastOutSlowInEasing),label="play pause"){playing->
+       Icon(if(playing)Icons.Filled.Pause else Icons.Rounded.PlayArrow,if(playing)tr("Pause","一時停止")else tr("Start / resume","開始・再開"),Modifier.size(30.dp))
+      }
      }
     if(timer.count>0)Text(tr("Sessions","セッション")+": "+timer.count,style=MaterialTheme.typography.bodySmall,color=colors.onSurfaceVariant)
    }

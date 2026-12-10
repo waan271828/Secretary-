@@ -43,8 +43,8 @@ internal fun flowSelected(tab:Int)=if(tab in setOf(0,1,4,5))tab else 8
     val done=tasks.count{it.isDone(day)}
     val fraction=if(tasks.isEmpty())0f else done.toFloat()/tasks.size
     val progress by animateFloatAsState(fraction,spring(stiffness=Spring.StiffnessLow),label="today progress")
-    val work=tasks.filter{!it.isDone(day)&&it.area!=Area.REST}.sumOf{it.minutes}
-    val rest=tasks.filter{!it.isDone(day)&&it.area==Area.REST}.sumOf{it.minutes}
+    val work=tasks.filter{!it.reminder&&!it.isDone(day)&&it.area!=Area.REST}.sumOf{it.minutes}
+    val rest=tasks.filter{!it.reminder&&!it.isDone(day)&&it.area==Area.REST}.sumOf{it.minutes}
     Surface(Modifier.fillMaxWidth(),shape=RoundedCornerShape(26.dp),color=colors.surfaceContainerLow){
         Column(Modifier.padding(18.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
             Row(verticalAlignment=Alignment.CenterVertically){

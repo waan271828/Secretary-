@@ -28,6 +28,7 @@ import java.time.format.DateTimeFormatter
 
 internal object DeviceFeatures{
     private const val TASKS="secretary.tasks"
+    private const val REMINDERS="secretary.reminders"
     private const val FOCUS="secretary.focus.alarm.v2"
     fun prefs(c:Context)=c.getSharedPreferences("secretary-settings",Context.MODE_PRIVATE)
     internal fun language(c:Context,en:String,ja:String)=if(prefs(c).getString("language","en")=="ja")ja else en
@@ -37,7 +38,8 @@ internal object DeviceFeatures{
     fun exact(c:Context)=Build.VERSION.SDK_INT<31||c.getSystemService(AlarmManager::class.java).canScheduleExactAlarms()
     private fun open(c:Context)=PendingIntent.getActivity(c,0,Intent(c,MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
     private fun channels(c:Context){
-        manager(c).createNotificationChannel(NotificationChannel(TASKS,language(c,"Task reminders","タスク通知"),NotificationManager.IMPORTANCE_DEFAULT))
+        manager(c).createNotificationChannel(NotificationChannel(TASKS,language(c,"Scheduled tasks","予定タスク"),NotificationManager.IMPORTANCE_DEFAULT))
+        manager(c).createNotificationChannel(NotificationChannel(REMINDERS,language(c,"Reminders","リマインダー"),NotificationManager.IMPORTANCE_DEFAULT))
         val sound=RingtoneManager.getActualDefaultRingtoneUri(c,RingtoneManager.TYPE_ALARM)?:RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
         val alarm=NotificationChannel(FOCUS,language(c,"Focus timer alarm","集中タイマーのアラーム"),NotificationManager.IMPORTANCE_HIGH).apply{
             setSound(sound,AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
@@ -49,7 +51,7 @@ internal object DeviceFeatures{
     private fun notify(c:Context,id:Int,channel:String,heading:String,body:String){
         if(!allowed(c)||!manager(c).areNotificationsEnabled())return
         channels(c)
-        manager(c).notify(id,Notification.Builder(c,channel).setSmallIcon(android.R.drawable.ic_popup_reminder)
+        manager(c).notify(id,Notification.Builder(c,channel).setSmallIcon(if(channel==TASKS)R.drawable.ic_notification_task else android.R.drawable.ic_popup_reminder)
             .setCategory(if(channel==FOCUS)Notification.CATEGORY_ALARM else Notification.CATEGORY_REMINDER)
             .setContentTitle(heading).setContentText(body).setAutoCancel(true).setContentIntent(open(c)).build())
     }
@@ -91,8 +93,10 @@ internal object DeviceFeatures{
         val previous=if(sent.getString("day","")==day)sent.getStringSet("sent",emptySet()).orEmpty() else emptySet()
         val candidates=due(state,now).filter{it.ms in (now-60*60*1000)..now&&it.task.id !in previous}
         if(candidates.isNotEmpty()&&allowed(c)){
-            val names=candidates.map{title(c,it.task)}
-            notify(c,101,TASKS,language(c,"Scheduled tasks","予定タスク"),names.take(3).joinToString(" · ")+(if(names.size>3)" +"+(names.size-3) else ""))
+            candidates.groupBy{it.task.reminder}.forEach{(reminder,items)->
+                val names=items.map{title(c,it.task)}
+                notify(c,if(reminder)105 else 101,if(reminder)REMINDERS else TASKS,if(reminder)language(c,"Reminder","リマインダー")else language(c,"Scheduled tasks","予定タスク"),names.take(3).joinToString(" · ")+(if(names.size>3)" +"+(names.size-3) else ""))
+            }
             sent.edit().putString("day",day).putStringSet("sent",previous+candidates.map{it.task.id}).apply()
         }
         refresh(c,state)
@@ -174,7 +178,7 @@ class ReminderReceiver:BroadcastReceiver(){
                             val latch=java.util.concurrent.CountDownLatch(1)
                             android.os.Handler(android.os.Looper.getMainLooper()).post{
                                 try{
-                                    val started=synchronized(AppPresence.lock){!AppPresence.active&&FocusTimer(c).startForTask(task.id)}
+                                    val started=synchronized(AppPresence.lock){!task.reminder&&!AppPresence.active&&FocusTimer(c).startForTask(task.id)}
                                     android.widget.Toast.makeText(c,if(started)DeviceFeatures.language(c,"Focus started","集中を開始")else DeviceFeatures.language(c,"Open Secretary to manage the current timer","Secretaryでタイマーを管理してください"),android.widget.Toast.LENGTH_SHORT).show()
                                 }finally{latch.countDown()}
                             }
@@ -218,7 +222,7 @@ class TodayWidget:AppWidgetProvider(){
     SecretaryPanel(onDismissRequest=dismiss,title={Text(tr("Android integration","Android連携"))},text={
         Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(10.dp)){
             if(!permission&&Build.VERSION.SDK_INT>=33)Button(onClick={request.launch(Manifest.permission.POST_NOTIFICATIONS)}){Text(tr("Allow notifications","通知を許可"))}
-            Row(verticalAlignment=Alignment.CenterVertically){Text(tr("Task reminders","タスク通知"),Modifier.weight(1f));Switch(task,{task=it;save()})}
+            Row(verticalAlignment=Alignment.CenterVertically){Text(tr("Task & reminder notifications","タスク・リマインダー通知"),Modifier.weight(1f));Switch(task,{task=it;save()})}
             Row(verticalAlignment=Alignment.CenterVertically){Text(tr("Focus timer alarm","集中タイマーアラーム"),Modifier.weight(1f));Switch(focus,{focus=it;save()})}
             Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
                 FilledTonalButton(onClick={DeviceFeatures.testAlarm(c)},enabled=permission,modifier=Modifier.weight(1f)){Text(tr("Test sound","音のテスト"))}

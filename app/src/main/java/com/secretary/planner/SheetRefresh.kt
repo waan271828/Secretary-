@@ -14,14 +14,15 @@ object SheetRefresh {
         val merged=state.tasks.associateBy{it.id}.toMutableMap()
         var added=0;var updated=0;var unchanged=0;var deleted=0
         val protected=mutableListOf<String>()
-        for(remote in incoming.distinctBy{it.id}){
+        for(received in incoming.distinctBy{it.id}){
+            val remote=if(!hasReminderMetadata(received))merged[received.id]?.let{received.copy(reminder=it.reminder)}?:received else received
             if(remote.id in state.deletedSheetIds){deleted++;continue}
             val local=merged[remote.id]
             if(local==null){merged[remote.id]=remote;added++;continue}
             if(local==remote){unchanged++;continue}
             if(local.source==remote.source){unchanged++;continue}
             val old=baseline(local)
-            if(old!=null && old.copy(id=local.id)==local){
+            if(old!=null && old.copy(id=local.id,reminder=if(hasReminderMetadata(old))old.reminder else local.reminder)==local){
                 merged[remote.id]=remote;updated++
             }else{
                 protected.add(local.id)

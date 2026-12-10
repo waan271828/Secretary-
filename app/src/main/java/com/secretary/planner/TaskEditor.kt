@@ -30,6 +30,7 @@ import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class,ExperimentalLayoutApi::class)
 @Composable internal fun TaskEditor(task:Task?,day:LocalDate,dismiss:()->Unit,save:(Task)->Unit){
+    var reminder by remember{mutableStateOf(task?.reminder?:false)}
     var title by remember{mutableStateOf(task?.title.orEmpty())}
     var english by remember{mutableStateOf(task?.english.orEmpty())}
     var date by remember{mutableStateOf(if(task?.unscheduled==true)null else task?.date?:day)}
@@ -45,14 +46,14 @@ import java.util.Locale
     val history=task?.completed?.isNotEmpty()==true
     val locale=Locale.forLanguageTag(appLanguage)
     val today=LocalDate.now()
-    val duration=mins.toIntOrNull()
+    val duration=if(reminder)0 else mins.toIntOrNull()
     val every=interval.toIntOrNull()
     val valid=title.isNotBlank()&&duration!=null&&duration in 0..1440&&(repeat==Repeat.NONE||(date!=null&&every!=null&&every in 1..10000))
     fun submit(){
         val anchor=date?:LocalDate.of(1970,1,1)
         val preserve=task!=null&&task.repeat==repeat
         save((task?:Task(title=title,date=anchor)).copy(
-            title=title.trim(),english=english.trim(),date=anchor,time=time,minutes=duration?:0,area=area,repeat=repeat,priority=priority,
+            title=title.trim(),english=english.trim(),date=anchor,time=time,minutes=duration?:0,reminder=reminder,area=area,repeat=repeat,priority=priority,
             unscheduled=date==null,interval=if(history)task?.interval?:1 else if(repeat==Repeat.NONE)1 else every?:1,
             weekdays=if(history)task?.weekdays?:emptySet() else if(repeat==Repeat.WEEKLY)weekdays else emptySet(),
             until=if(preserve)task?.until else null,maxOccurrences=if(preserve)task?.maxOccurrences else null,
@@ -62,7 +63,7 @@ import java.util.Locale
     Dialog(onDismissRequest=dismiss,properties=DialogProperties(usePlatformDefaultWidth=false,decorFitsSystemWindows=false)){
         Surface(Modifier.fillMaxSize(),color=MaterialTheme.colorScheme.background){
             Scaffold(modifier=Modifier.fillMaxSize().imePadding(),
-                topBar={TopAppBar(title={Text(if(task==null)tr("New task","新しいタスク") else tr("Edit task","タスクを編集"),fontWeight=FontWeight.SemiBold)},
+                topBar={TopAppBar(title={Text(if(task==null)tr("New item","新規項目") else tr("Edit item","項目を編集"),fontWeight=FontWeight.SemiBold)},
                     navigationIcon={IconButton(onClick=dismiss){Icon(Icons.Default.Close,tr("Close","閉じる"))}},
                     actions={TextButton(enabled=valid,onClick={submit()}){Text(tr("Save","保存"))}})},
                 bottomBar={Surface(color=MaterialTheme.colorScheme.surfaceContainer,tonalElevation=2.dp){
@@ -70,7 +71,7 @@ import java.util.Locale
                         Button(onClick={submit()},enabled=valid,modifier=Modifier.fillMaxWidth().height(56.dp)){
                             Icon(if(task==null)Icons.Default.Add else Icons.Default.Check,null)
                             Spacer(Modifier.width(8.dp))
-                            Text(if(task==null)tr("Create task","タスクを作成")else tr("Save changes","変更を保存"))
+                            Text(if(task==null)tr("Create","作成")else tr("Save changes","変更を保存"))
                         }
                     }
                 }}
@@ -81,6 +82,9 @@ import java.util.Locale
                         colors=TextFieldDefaults.colors(focusedIndicatorColor=androidx.compose.ui.graphics.Color.Transparent,unfocusedIndicatorColor=androidx.compose.ui.graphics.Color.Transparent),maxLines=3)
                     if(showTranslation)OutlinedTextField(english,{english=it},label={Text(tr("English translation (optional)","英語訳（任意）"))},modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(16.dp))
                     else TextButton(onClick={showTranslation=true}){Icon(Icons.Default.Translate,null,Modifier.size(18.dp));Spacer(Modifier.width(8.dp));Text(tr("Add English translation","英語訳を追加"))}
+                    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
+                        Icon(Icons.Default.NotificationsNone,null,Modifier.size(22.dp));Spacer(Modifier.width(12.dp));Column(Modifier.weight(1f)){Text(tr("Reminder","リマインダー"),style=MaterialTheme.typography.titleMedium);Text(tr("A notification, not planned work time","通知のみ・作業時間に含めない"),style=MaterialTheme.typography.bodySmall)};Switch(reminder,{reminder=it})
+                    }
                     EditorGroup(tr("Schedule","スケジュール"),Icons.Default.DateRange){
                         FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp)){
                             FilterChip(selected=date==today,onClick={date=today},enabled=!history,label={Text(tr("Today","今日"))})
@@ -91,7 +95,7 @@ import java.util.Locale
                         EditorRow(Icons.Default.AccessTime,tr("Time","時刻"),time?.format(DateTimeFormatter.ofPattern("HH:mm"))?:tr("Any time","指定なし")){picker="time"}
                         if(time!=null)TextButton(onClick={time=null}){Text(tr("Clear time","時刻をクリア"))}
                     }
-                    EditorGroup(tr("Duration","所要時間"),Icons.Default.Timer){
+                    if(!reminder) EditorGroup(tr("Duration","所要時間"),Icons.Default.Timer){
                         FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp)){
                             listOf(15,25,30,45,60,90).forEach{m->FilterChip(selected=duration==m,onClick={mins=m.toString()},label={Text(minutesLabel(m))})}
                         }

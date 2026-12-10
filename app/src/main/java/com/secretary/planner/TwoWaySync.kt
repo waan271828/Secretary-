@@ -30,7 +30,7 @@ internal object TwoWaySync {
             "Сфера" to area,"Приоритет" to t.priority.toString(),"Оценка, мин" to t.minutes.toString(),
             "Тип повтора: день месяца" to (t.monthDay?.toString()?:""),"Тип повтора: неделя месяца" to (t.monthWeek?.toString()?:""),"Тип повтора: день недели" to (t.monthWeekday?.toString()?:""))
     }
-    data class Write(val id:String,val expected:Map<String,String>?,val patch:Map<String,String>,val history:Map<String,List<String>>?,val deleted:Boolean)
+    data class Write(val id:String,val expected:Map<String,String>?,val patch:Map<String,String>,val history:Map<String,List<String>>?,val deleted:Boolean,val reminder:Boolean?=null)
     data class Decision(val write:Write?=null,val conflict:Boolean=false,val already:Task?=null,val clear:Boolean=false)
     fun decide(id:String,base:Map<String,String>,local:Task?,remote:Task?,remoteDeleted:Boolean):Decision{
         val rawId=id.removePrefix("sheet:")
@@ -49,18 +49,19 @@ internal object TwoWaySync {
         val patch=desired.filter{(k,v)->before[k]!=v}.toMutableMap()
         if(remote==null){patch["Список"]=local.listName();patch["ID списка (источник)"]=local.source["ID списка (источник)"]?.takeIf{it.isNotBlank()}?:if(local.isActionable())"~default" else ""}
         val history=if(old==null||old.completed!=local.completed||old.skipped!=local.skipped)mapOf("completed" to local.completed.sorted().map{it.toString()},"skipped" to local.skipped.sorted().map{it.toString()})else null
-        if(patch.isEmpty()&&history==null)return if(remote!=null)Decision(already=remote)else Decision(conflict=true)
-        return Decision(write=Write(rawId,remote?.source,patch,history,false))
+        val reminder=if(old==null||old.reminder!=local.reminder||remote?.let{!hasReminderMetadata(it)&&local.reminder}==true)local.reminder else null
+        if(patch.isEmpty()&&history==null&&reminder==null)return if(remote!=null)Decision(already=remote)else Decision(conflict=true)
+        return Decision(write=Write(rawId,remote?.source,patch,history,false,reminder))
     }
     fun payload(w:Write):JSONObject=JSONObject().put("action","push").put("id",w.id).put("expected",w.expected?.let{JSONObject(it)}?:JSONObject.NULL)
-        .put("patch",JSONObject(w.patch)).put("history",w.history?.let{JSONObject(it.mapValues{v->JSONArray(v.value)})}?:JSONObject.NULL)
+        .put("patch",JSONObject(w.patch)).put("history",w.history?.let{JSONObject(it.mapValues{v->JSONArray(v.value)})}?:JSONObject.NULL).also{if(w.reminder!=null)it.put("reminder",w.reminder)}
     // Keep an edit made during the request queued against the acknowledged server revision.
     fun acknowledge(state:State,id:String,sent:Task?,remote:Task?,deleted:Boolean):State{
         val current=state.tasks.find{it.id==id}
         val queue=state.pendingSync.toMutableMap()
         val baseline=remote?.source?:emptyMap()
         if(current==sent){queue.remove(id)}else{queue[id]=baseline}
-        val tasks=if(current==null||remote==null)state.tasks else state.tasks.map{if(it.id!=id)it else if(current==sent)remote.copy(id=id) else it.copy(source=baseline)}
+        val tasks=if(current==null||remote==null)state.tasks else state.tasks.map{if(it.id!=id)it else if(current==sent)remote.copy(id=id,reminder=if(hasReminderMetadata(remote))remote.reminder else current.reminder) else it.copy(source=baseline)}
         return state.copy(tasks=tasks,pendingSync=queue,deletedSheetIds=if(deleted&&current==null)state.deletedSheetIds+("sheet:"+id.removePrefix("sheet:")) else state.deletedSheetIds)
     }
     fun resolve(state:State,id:String,remote:Task?,remoteDeleted:Boolean,keepLocal:Boolean):State{

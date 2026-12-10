@@ -7,7 +7,7 @@ import java.util.UUID
 
 enum class Repeat { NONE, DAILY, WEEKLY, MONTHLY, YEARLY }
 enum class Area(val label: String) { STUDY("Учёба"), JAPANESE("Японский"), PROJECT("Проекты"), JAPAN("Переезд"), REST("Отдых"), OTHER("Другое") }
-data class Task(val id: String = UUID.randomUUID().toString(), val title: String, val english: String = "", val date: LocalDate, val time: LocalTime? = null, val minutes: Int = 30, val area: Area = Area.OTHER, val repeat: Repeat = Repeat.NONE, val priority: Int = 2, val completed: Set<LocalDate> = emptySet(), val skipped: Set<LocalDate> = emptySet(), val unscheduled: Boolean = false, val interval: Int = 1, val weekdays: Set<Int> = emptySet(), val until: LocalDate? = null, val maxOccurrences: Int? = null, val monthDay: Int? = null, val monthWeek: Int? = null, val monthWeekday: Int? = null, val source: Map<String,String> = emptyMap()) {
+data class Task(val id: String = UUID.randomUUID().toString(), val title: String, val english: String = "", val date: LocalDate, val time: LocalTime? = null, val minutes: Int = 30, val area: Area = Area.OTHER, val repeat: Repeat = Repeat.NONE, val priority: Int = 2, val completed: Set<LocalDate> = emptySet(), val skipped: Set<LocalDate> = emptySet(), val unscheduled: Boolean = false, val interval: Int = 1, val weekdays: Set<Int> = emptySet(), val until: LocalDate? = null, val maxOccurrences: Int? = null, val monthDay: Int? = null, val monthWeek: Int? = null, val monthWeekday: Int? = null, val source: Map<String,String> = emptyMap(), val reminder: Boolean = false) {
     private fun pattern(day: LocalDate): Boolean {
         if (day < date) return false
         val step = interval.coerceAtLeast(1).toLong()
@@ -51,7 +51,7 @@ data class State(val tasks: List<Task> = emptyList(), val goals: List<Goal> = em
 fun Task.listName():String = source["Список"]?.takeIf{it.isNotBlank()} ?: "タスク"
 fun Task.isActionable():Boolean = listName() in setOf("タスク","宿題")
 fun tasksOn(tasks: List<Task>, day: LocalDate) = tasks.filter { it.isActionable() && it.occurs(day) }.sortedWith(compareBy<Task> { it.isDone(day) }.thenBy { it.time ?: LocalTime.MAX }.thenByDescending { it.priority })
-fun completedMinutes(tasks: List<Task>, from: LocalDate, to: LocalDate, area: Area? = null): Int = tasks.filter { it.isActionable() && !it.unscheduled && (area == null || it.area == area) }.sumOf { t -> t.completed.count { it >= from && it <= to && it !in t.skipped } * t.minutes }
+fun completedMinutes(tasks: List<Task>, from: LocalDate, to: LocalDate, area: Area? = null): Int = tasks.filter { it.isActionable() && !it.reminder && !it.unscheduled && (area == null || it.area == area) }.sumOf { t -> t.completed.count { it >= from && it <= to && it !in t.skipped } * t.minutes }
 fun reschedule(task: Task, occurrence: LocalDate, target: LocalDate): List<Task> {
     require((task.occurs(occurrence) || (task.unscheduled && occurrence == task.date)) && !task.isDone(occurrence))
     if(task.unscheduled) return listOf(task.copy(date=target,unscheduled=false))
@@ -74,3 +74,5 @@ fun suggestions(state: State, date: LocalDate): List<String> {
         if (isEmpty()) add("План составлен. Сверь нагрузку с самочувствием.")
     }
 }
+
+internal fun hasReminderMetadata(task:Task):Boolean=runCatching{org.json.JSONObject(task.source["Правило JSON"].orEmpty()).has("secretaryReminder")}.getOrDefault(false)

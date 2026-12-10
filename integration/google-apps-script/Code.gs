@@ -95,13 +95,14 @@ function push_(sheet,book,req) {
       }
       next[index(h)]=v;
     }
-    if(req.history!==null){
-      if(!req.history||['completed','skipped'].some(k=>!Array.isArray(req.history[k])||req.history[k].length>10000||req.history[k].some(d=>typeof d!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(d))))return reply_({ok:false});
+    if(req.history!==null||typeof req.reminder==="boolean"){
+      if(req.history!==null&&(!req.history||['completed','skipped'].some(k=>!Array.isArray(req.history[k])||req.history[k].length>10000||req.history[k].some(d=>typeof d!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(d)))))return reply_({ok:false});
       let rule={};
       const current=raw[index('Правило JSON')];
       if(current){try{rule=JSON.parse(current)}catch(e){return reply_({ok:true,version:2,conflict:true})}}
       if(!rule||typeof rule!=='object'||Array.isArray(rule))return reply_({ok:true,version:2,conflict:true});
-      rule.secretaryHistory={completed:req.history.completed,skipped:req.history.skipped};
+      if(req.history!==null)rule.secretaryHistory={completed:req.history.completed,skipped:req.history.skipped};
+      if(typeof req.reminder==="boolean")rule.secretaryReminder=req.reminder;
       next[index('Правило JSON')]=JSON.stringify(rule);
     }
     next[index('Изменено UTC')]=new Date().toISOString();
