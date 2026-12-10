@@ -3,7 +3,7 @@
   "runtimeVersion": "V8",
   "exceptionLogging": "NONE",
   "oauthScopes": [
-    "https://www.googleapis.com/auth/spreadsheets.readonly"
+    "https://www.googleapis.com/auth/spreadsheets"
   ],
   "webapp": {
     "executeAs": "USER_DEPLOYING",
