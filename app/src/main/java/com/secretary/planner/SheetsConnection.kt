@@ -50,6 +50,7 @@ internal class SheetsConnection(context:Context){
     private var conflicts by mutableIntStateOf(prefs.getInt("conflicts",0))
     private var invalid by mutableIntStateOf(prefs.getInt("invalid",0))
     private var failed by mutableStateOf(false)
+    var failureCount by mutableIntStateOf(0);private set
     private var diagnostic by mutableStateOf("")
     val configured:Boolean get()=validSheetsEndpoint(endpoint)&&prefs.contains("secret")
     private fun key():SecretKey {
@@ -81,26 +82,26 @@ internal class SheetsConnection(context:Context){
         if(url!=endpoint)edit.remove("last").remove("added").remove("updated").remove("conflicts").remove("invalid")
         check(edit.commit())
         if(url!=endpoint){lastTime=0;added=0;updated=0;conflicts=0;invalid=0}
-        endpoint=url;autoRefresh=auto;twoWay=write;failed=false
+        endpoint=url;autoRefresh=auto;twoWay=write;failed=false;failureCount=0
     }
     fun disconnect(){
         require(pendingCount==0)
         prefs.edit().clear().commit()
-        endpoint="";autoRefresh=false;twoWay=false;lastTime=0;failed=false
+        endpoint="";autoRefresh=false;twoWay=false;lastTime=0;failed=false;failureCount=0
     }
     fun status():String=when{
-        busy->tr("Refreshing tasks…","タスクを更新中…")
+        busy->tr("Synchronizing…","同期中…")
         !configured->tr("Not connected","未接続")
-        failed->tr("Refresh failed: ","更新失敗：")+diagnostic
+        failed->tr("Sync failed: ","同期失敗：")+diagnostic+"\n"+tr("Pending changes: ","未同期の変更：")+pendingCount
         lastTime==0L->tr("Configured · not yet refreshed","設定済み・未更新")
         else->{
             val stamp=Instant.ofEpochMilli(lastTime).atZone(ZoneId.systemDefault()).format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm"))
-            tr("Last refresh: ","最終更新：")+stamp+"\n"+tr("New","新規")+": $added · "+tr("Updated","更新")+": $updated · "+tr("Conflicts kept","競合を保持")+": $conflicts · "+tr("Invalid","無効")+": $invalid"
+            tr("Last sync: ","最終同期：")+stamp+" · "+tr("Pending","未同期")+": $pendingCount"+"\n"+tr("New","新規")+": $added · "+tr("Updated","更新")+": $updated · "+tr("Conflicts kept","競合を保持")+": $conflicts · "+tr("Invalid","無効")+": $invalid"
         }
     }
     fun record(newCount:Int,updateCount:Int,conflictCount:Int,invalidCount:Int){
         added=newCount;updated=updateCount;conflicts=conflictCount;invalid=invalidCount
-        lastTime=System.currentTimeMillis();failed=false
+        lastTime=System.currentTimeMillis();failed=false;failureCount=0
         prefs.edit().putLong("last",lastTime).putInt("added",added).putInt("updated",updated).putInt("conflicts",conflicts).putInt("invalid",invalid).apply()
     }
     fun fail(error:Exception){
@@ -114,6 +115,7 @@ internal class SheetsConnection(context:Context){
             else -> "Local processing failed: "+error.javaClass.simpleName
         }
         failed=true
+        failureCount=(failureCount+1).coerceAtMost(4)
     }
     data class Pull(val data:SheetImportResult,val protocol:Int)
     data class Push(val conflict:Boolean,val data:SheetImportResult?)
@@ -178,7 +180,7 @@ internal class SheetsConnection(context:Context){
             OutlinedTextField(url,{url=it;error=false},label={Text(tr("Web app URL","ウェブアプリURL"))},placeholder={Text("https://script.google.com/macros/s/…/exec")},singleLine=true,modifier=Modifier.fillMaxWidth())
             OutlinedTextField(token,{token=it;error=false},label={Text(tr("Access token","アクセストークン"))},placeholder={Text(if(connection.configured)tr("Leave blank to keep token","空欄で現在のトークンを保持")else tr("Paste your private token","秘密トークンを貼り付け"))},singleLine=true,visualTransformation=if(reveal)VisualTransformation.None else PasswordVisualTransformation(),modifier=Modifier.fillMaxWidth())
             Row(verticalAlignment=Alignment.CenterVertically){Checkbox(reveal,{reveal=it});Text(tr("Show token","トークンを表示"))}
-            Row(verticalAlignment=Alignment.CenterVertically){Text(tr("Refresh on app launch","起動時に更新"),Modifier.weight(1f));Switch(auto,{auto=it})}
+            Row(verticalAlignment=Alignment.CenterVertically){Text(tr("Auto-sync while open","使用中に自動同期"),Modifier.weight(1f));Switch(auto,{auto=it})}
             Row(verticalAlignment=Alignment.CenterVertically){Text(tr("Two-way sync","双方向同期"),Modifier.weight(1f));Switch(write,{write=it})}
             Text(tr("Requires the v2 Apps Script connector. When enabled, queued task changes are written to Sheets; conflicts stay pending. Turning this off keeps changes local.","v2 Apps Scriptが必要です。有効にすると未同期の変更を書き込み、競合は保留します。"),style=MaterialTheme.typography.bodySmall)
             if(error)Text(tr("Could not save settings. Resolve pending changes before switching endpoints.","接続設定を保存できません。接続先を変更する前に未同期の変更を解決してください。"),color=MaterialTheme.colorScheme.error)

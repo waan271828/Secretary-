@@ -1,0 +1,94 @@
+package com.secretary.planner
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.unit.dp
+import java.time.LocalDate
+import java.time.LocalTime
+import java.time.format.DateTimeFormatter
+
+internal enum class LibraryFilter { ACTIVE, ALL, COMPLETED, RECURRING }
+internal fun libraryList(task:Task)=task.source["Список"]?.takeIf{it.isNotBlank()}?:"タスク"
+internal fun libraryCompleted(task:Task)=task.repeat==Repeat.NONE&&task.isDone(task.date)
+internal fun libraryResults(tasks:List<Task>,query:String,list:String?,filter:LibraryFilter):List<Task>{
+    val words=query.trim().split(Regex("\\s+")).filter{it.isNotBlank()}
+    return tasks.filter{task->
+        val text=listOf(task.title,task.english,libraryList(task)).joinToString(" ")
+        (list==null||libraryList(task)==list)&&words.all{text.contains(it,ignoreCase=true)}&&when(filter){
+            LibraryFilter.ACTIVE->!libraryCompleted(task)
+            LibraryFilter.ALL->true
+            LibraryFilter.COMPLETED->libraryCompleted(task)
+            LibraryFilter.RECURRING->task.repeat!=Repeat.NONE
+        }
+    }.sortedWith(compareBy<Task>{libraryCompleted(it)}.thenBy{if(it.unscheduled)LocalDate.MAX else it.date}.thenBy{it.time?:LocalTime.MAX}.thenBy{it.title.lowercase()})
+}
+
+@Composable internal fun TaskLibrary(tasks:List<Task>,pending:Set<String>,modifier:Modifier=Modifier,edit:(Task)->Unit,openDay:(Task)->Unit,remove:(Task)->Unit){
+    var query by remember{mutableStateOf("")}
+    var list by remember{mutableStateOf<String?>(null)}
+    var filter by remember{mutableStateOf(LibraryFilter.ACTIVE)}
+    var listsOpen by remember{mutableStateOf(false)}
+    val lists=remember(tasks){tasks.map(::libraryList).distinct().sorted()}
+    val results=remember(tasks,query,list,filter){libraryResults(tasks,query,list,filter)}
+    Column(modifier.fillMaxSize()){
+        Column(Modifier.fillMaxWidth().padding(horizontal=18.dp,vertical=10.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
+            Text(tr("Task library","タスク一覧"),style=MaterialTheme.typography.headlineMedium,fontWeight=FontWeight.Bold)
+            OutlinedTextField(query,{query=it},modifier=Modifier.fillMaxWidth(),singleLine=true,shape=RoundedCornerShape(24.dp),placeholder={Text(tr("Search titles or translations","タイトル・翻訳を検索"))},leadingIcon={Icon(Icons.Default.Search,null)},trailingIcon={if(query.isNotBlank())IconButton(onClick={query=""}){Icon(Icons.Default.Close,tr("Clear search","検索を消去"))}})
+            Row(horizontalArrangement=Arrangement.spacedBy(8.dp),verticalAlignment=Alignment.CenterVertically){
+                Box(Modifier.weight(1f)){
+                    OutlinedButton(onClick={listsOpen=true},modifier=Modifier.fillMaxWidth()){
+                        Text(list?:tr("All lists","すべてのリスト"),Modifier.weight(1f),maxLines=1)
+                        Icon(Icons.Default.ArrowDropDown,null)
+                    }
+                    DropdownMenu(expanded=listsOpen,onDismissRequest={listsOpen=false},modifier=Modifier.heightIn(max=320.dp)){
+                        DropdownMenuItem(text={Text(tr("All lists","すべてのリスト"))},onClick={list=null;listsOpen=false})
+                        lists.forEach{item->DropdownMenuItem(text={Text(item)},onClick={list=item;listsOpen=false})}
+                    }
+                }
+                Text("${results.size} / ${tasks.size}",style=MaterialTheme.typography.labelLarge,color=MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
+                FilterChip(filter==LibraryFilter.ACTIVE,{filter=LibraryFilter.ACTIVE},label={Text(tr("Active","未完了"))})
+                FilterChip(filter==LibraryFilter.ALL,{filter=LibraryFilter.ALL},label={Text(tr("All","すべて"))})
+                FilterChip(filter==LibraryFilter.COMPLETED,{filter=LibraryFilter.COMPLETED},label={Text(tr("Done","完了"))})
+                FilterChip(filter==LibraryFilter.RECURRING,{filter=LibraryFilter.RECURRING},label={Text(tr("Repeat","繰り返し"))})
+            }
+        }
+        LazyColumn(Modifier.weight(1f).fillMaxWidth(),contentPadding=PaddingValues(start=18.dp,end=18.dp,bottom=100.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+            if(results.isEmpty())item{Text(tr("No matching tasks","一致するタスクはありません"),modifier=Modifier.padding(16.dp),color=MaterialTheme.colorScheme.onSurfaceVariant)}
+            items(results,key={it.id}){task->
+                Surface(shape=RoundedCornerShape(20.dp),color=MaterialTheme.colorScheme.surfaceContainer,modifier=Modifier.fillMaxWidth().clickable{edit(task)}){
+                    Row(Modifier.padding(14.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
+                        Icon(if(libraryCompleted(task))Icons.Default.CheckCircle else if(task.repeat!=Repeat.NONE)Icons.Default.Repeat else Icons.Default.RadioButtonUnchecked,null,tint=MaterialTheme.colorScheme.primary)
+                        Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)){
+                            Text(task.displayTitle(),fontWeight=FontWeight.Medium,textDecoration=if(libraryCompleted(task))TextDecoration.LineThrough else null)
+                            val schedule=if(task.unscheduled)tr("Unscheduled","日付なし")else task.date.toString()+(task.time?.format(DateTimeFormatter.ofPattern(" HH:mm"))?:"")
+                            Text(listOf(libraryList(task),schedule,if(task.repeat!=Repeat.NONE)task.repeat.label()else "").filter{it.isNotBlank()}.joinToString(" · "),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                            if(task.id in pending)Text(tr("Pending sync","同期待ち"),style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.primary)
+                        }
+                        var menu by remember{mutableStateOf(false)}
+                        Box{
+                            IconButton(onClick={menu=true}){Icon(Icons.Default.MoreVert,tr("Task actions","タスク操作"))}
+                            DropdownMenu(expanded=menu,onDismissRequest={menu=false}){
+                                DropdownMenuItem(text={Text(tr("Edit","編集"))},onClick={menu=false;edit(task)})
+                                if(!task.unscheduled)DropdownMenuItem(text={Text(tr("View in calendar","カレンダーで表示"))},onClick={menu=false;openDay(task)})
+                                DropdownMenuItem(text={Text(tr("Delete","削除"))},onClick={menu=false;remove(task)})
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

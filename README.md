@@ -27,3 +27,6 @@ Configure repository Actions secrets `SECRETARY_KEYSTORE_BASE64` (Base64-encoded
 
 ## Two-way sync (v0.7)
 Opt-in task writes using the v2 Apps Script connector, persistent pending changes, optimistic conflict checks and soft deletes. See the [connector instructions](integration/google-apps-script/README.md). Goals, check-ins and timer history remain local. Conflicts require manual intervention; no automatic last-writer-wins.
+
+## v0.8 — Task library and sync visibility
+Search Japanese titles or English translations, browse source lists, filter active/completed/recurring tasks, and open task details from the library. Conflict review shows changed field values rather than a generic summary. The sync toolbar indicates pending changes or conflicts. Auto-sync runs while the app UI is open, including periodic refreshes and bounded retry backoff. No new Apps Script deployment is required. The library treats recurring series as active even if an individual occurrence is complete.
