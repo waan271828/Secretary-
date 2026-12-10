@@ -20,6 +20,7 @@ class Store(context: Context) {
         private fun JSONArray.dates() = (0 until length()).map { LocalDate.parse(getString(it)) }.toSet()
         fun encode(s: State): String = JSONObject().put("version",1)
             .put("tasks", JSONArray(s.tasks.map { t -> JSONObject().put("id",t.id).put("title",t.title).put("english",t.english).put("date",t.date.toString()).put("time",t.time?.toString() ?: "").put("minutes",t.minutes).put("area",t.area.name).put("repeat",t.repeat.name).put("priority",t.priority).put("completed",JSONArray(t.completed.map { it.toString() })).put("skipped",JSONArray(t.skipped.map { it.toString() })).put("unscheduled",t.unscheduled).put("interval",t.interval).put("weekdays",JSONArray(t.weekdays.toList())).put("until",t.until?.toString() ?: "").put("maxOccurrences",t.maxOccurrences ?: JSONObject.NULL).put("monthDay",t.monthDay ?: JSONObject.NULL).put("monthWeek",t.monthWeek ?: JSONObject.NULL).put("monthWeekday",t.monthWeekday ?: JSONObject.NULL).put("source",JSONObject(t.source)) }))
+            .put("deletedSheetIds",JSONArray(s.deletedSheetIds.toList()))
             .put("goals",JSONArray(s.goals.map { g -> JSONObject().put("id",g.id).put("title",g.title).put("target",g.target).put("area",g.area.name).put("start",g.start.toString()) }))
             .put("checkins",JSONArray(s.checkins.map { c -> JSONObject().put("date",c.date.toString()).put("energy",c.energy).put("motivation",c.motivation).put("sleep",c.sleep).put("notes",c.notes) })).toString(2)
         fun decode(raw: String): State {
@@ -28,7 +29,7 @@ class Store(context: Context) {
             val goals = o.getJSONArray("goals").objects().map { g -> Goal(g.getString("id"),g.getString("title"),g.getInt("target"),Area.valueOf(g.getString("area")),LocalDate.parse(g.getString("start"))).also { require(it.target > 0 && it.title.isNotBlank()) } }
             val checkins = o.getJSONArray("checkins").objects().map { c -> Checkin(LocalDate.parse(c.getString("date")),c.getInt("energy"),c.getInt("motivation"),c.getDouble("sleep"),c.getString("notes")).also { require(it.energy in 1..10 && it.motivation in 1..10 && it.sleep in 0.0..24.0) } }
             require(tasks.map { it.id }.distinct().size == tasks.size && goals.map { it.id }.distinct().size == goals.size && checkins.map { it.date }.distinct().size == checkins.size)
-            return State(tasks,goals,checkins)
+            return State(tasks,goals,checkins,o.optJSONArray("deletedSheetIds")?.let{a->(0 until a.length()).map{a.getString(it)}.toSet()}?:emptySet())
         }
     }
 }

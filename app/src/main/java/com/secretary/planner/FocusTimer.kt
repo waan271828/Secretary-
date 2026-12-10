@@ -1,6 +1,8 @@
 package com.secretary.planner
 import android.content.Context
 import androidx.compose.runtime.*
+import androidx.compose.animation.*
+import androidx.compose.animation.core.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.ui.Alignment
@@ -73,11 +75,13 @@ private fun Phase.display()=when(this){Phase.FOCUS->tr("Focus","集中");Phase.S
   Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
    Phase.entries.forEach{ph->FilterChip(selected=timer.phase==ph,onClick={timer.select(ph)},enabled=!timer.running,label={Text(ph.display())})}
   }
+  val ring by animateFloatAsState((timer.remaining.toFloat()/timer.duration.coerceAtLeast(1)).coerceIn(0f,1f),tween(450,easing=LinearOutSlowInEasing),label="focus progress")
+  val ringColor by animateColorAsState(if(timer.phase==Phase.FOCUS)MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.tertiary,tween(350),label="focus phase")
   Box(Modifier.size(264.dp),contentAlignment=Alignment.Center){
-   CircularProgressIndicator(progress={timer.remaining.toFloat()/timer.duration.coerceAtLeast(1)},modifier=Modifier.fillMaxSize(),strokeWidth=15.dp,trackColor=MaterialTheme.colorScheme.surfaceVariant)
+   CircularProgressIndicator(progress={ring},color=ringColor,modifier=Modifier.fillMaxSize(),strokeWidth=15.dp,trackColor=MaterialTheme.colorScheme.surfaceVariant)
    Column(horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(4.dp)){
     Text(String.format(Locale.ROOT,"%02d:%02d",timer.remaining/60,timer.remaining%60),style=MaterialTheme.typography.displayLarge,fontWeight=FontWeight.Medium)
-    Text(timer.phase.display(),style=MaterialTheme.typography.titleMedium)
+    AnimatedContent(targetState=timer.phase,transitionSpec={fadeIn(tween(220)) togetherWith fadeOut(tween(150))},label="phase"){phase->Text(phase.display(),style=MaterialTheme.typography.titleMedium)}
     Text(tr("Completed sessions","完了セッション")+": "+timer.count,style=MaterialTheme.typography.labelMedium)
    }
   }
