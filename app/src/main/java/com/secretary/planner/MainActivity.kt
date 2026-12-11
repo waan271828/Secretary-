@@ -316,7 +316,21 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
     val referenceItems=remember(state.tasks){state.tasks.filterNot{it.isActionable()}}
     BackHandler(enabled=tab!=0 && tab!=7){tab=if(tab in setOf(2,3,6,7))8 else 0}
     val destinations=flowDestinations()
-    Scaffold(containerColor = bg, snackbarHost={SnackbarHost(snackbar)}, modifier=Modifier.background(bg).statusBarsPadding(), topBar = {
+    var weekPlanOpen by remember{mutableStateOf(false)}
+    fun protectedFocusIds()=setOfNotNull(openFocus.taskId.takeIf{openFocus.active},timer.taskId.takeIf{timer.running||timer.remaining!=timer.duration}).filter{it.isNotBlank()}.toSet()
+    if(planOpen) DailyPlanDialog(state,day,{planOpen=false},{plan->
+        val next=if(plan.slots.any{it.task?.id in protectedFocusIds()})null else DailyPlanner.apply(state,plan)
+        if(next!=null&&commit(next,track=true))planOpen=false else {planOpen=false;error=tr("Tasks changed. Generate the plan again.","タスクが変更されました。計画を再作成してください。")}
+    },openWeek={planOpen=false;weekPlanOpen=true},protectedIds=protectedFocusIds())
+    else if(weekPlanOpen) WeeklyPlanDialog(state,maxOf(day,LocalDate.now()),{weekPlanOpen=false;planOpen=true},{plan->
+        val activeIds=setOfNotNull(openFocus.taskId.takeIf{openFocus.active},timer.taskId.takeIf{timer.running||timer.remaining!=timer.duration}).filter{it.isNotBlank()}.toSet()
+        val next=if(plan.assignments.keys.any{it in activeIds})null else WeeklyPlanner.apply(state,plan)
+        if(next!=null&&commit(next,track=true,origin="Weekly plan")){
+            plan.days.filter{it.tasks.isNotEmpty()}.forEach{d->dayFocus.choose(d.date,d.tasks.map{it.id});dayFocus.setEnabled(d.date,true)}
+            weekPlanOpen=false
+        }else{weekPlanOpen=false;error=tr("Tasks changed. Generate the plan again.","タスクが変更されました。計画を再作成してください。")}
+    },protectedIds=setOfNotNull(openFocus.taskId.takeIf{openFocus.active},timer.taskId.takeIf{timer.running||timer.remaining!=timer.duration}).filter{it.isNotBlank()}.toSet())
+    else Scaffold(containerColor = bg, snackbarHost={SnackbarHost(snackbar)}, modifier=Modifier.background(bg).statusBarsPadding(), topBar = {
         if(tab in setOf(2,3,6)) Row(Modifier.fillMaxWidth().padding(horizontal=8.dp),verticalAlignment=Alignment.CenterVertically){
             IconButton(onClick={tab=8}){Icon(Icons.Outlined.ArrowBack,tr("Back","戻る"))}
         }
@@ -476,19 +490,6 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
         }
         }
     }
-    var weekPlanOpen by remember{mutableStateOf(false)}
-    if(planOpen) DailyPlanDialog(state,day,{planOpen=false},{plan->
-        val next=DailyPlanner.apply(state,plan)
-        if(next!=null&&commit(next,track=true))planOpen=false else {planOpen=false;error=tr("Tasks changed. Generate the plan again.","タスクが変更されました。計画を再作成してください。")}
-    },openWeek={planOpen=false;weekPlanOpen=true})
-    if(weekPlanOpen) WeeklyPlanDialog(state,maxOf(day,LocalDate.now()),{weekPlanOpen=false},{plan->
-        val activeIds=setOfNotNull(openFocus.taskId.takeIf{openFocus.active},timer.taskId.takeIf{timer.running||timer.remaining!=timer.duration}).filter{it.isNotBlank()}.toSet()
-        val next=if(plan.assignments.keys.any{it in activeIds})null else WeeklyPlanner.apply(state,plan)
-        if(next!=null&&commit(next,track=true,origin="Weekly plan")){
-            plan.days.filter{it.tasks.isNotEmpty()}.forEach{d->dayFocus.choose(d.date,d.tasks.map{it.id});dayFocus.setEnabled(d.date,true)}
-            weekPlanOpen=false
-        }else{weekPlanOpen=false;error=tr("Tasks changed. Generate the plan again.","タスクが変更されました。計画を再作成してください。")}
-    },protectedIds=setOfNotNull(openFocus.taskId.takeIf{openFocus.active},timer.taskId.takeIf{timer.running||timer.remaining!=timer.duration}).filter{it.isNotBlank()}.toSet())
     if(androidOpen) AndroidControls(context,{androidOpen=false},{DeviceFeatures.refresh(context,state);BackgroundSync.schedule(context)})
     if(editOpen) TaskEditor(editor, day, { editOpen = false }, { t -> if(commit(state.copy(tasks = state.tasks.filterNot { it.id == t.id } + t),track=true))editOpen = false })
     if(checkOpen) CheckEditor(day,state.checkins.find { it.date == day }, { checkOpen = false }, { c -> commit(state.copy(checkins = state.checkins.filterNot { it.date == c.date } + c)); checkOpen = false })
@@ -497,7 +498,7 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
     move?.let { t -> val occurrence = if(t.occurs(day)) day else t.date; MoveDialog(occurrence, { move = null }, { target -> commit(state.copy(tasks = state.tasks.filterNot { it.id == t.id } + reschedule(t,occurrence,target)),track=true); move = null }) }
     remove?.let { t -> AlertDialog(onDismissRequest = { remove = null }, title = { Text(if(t.isActionable())tr("Delete task?","タスクを削除しますか？")else tr("Delete list item?","項目を削除しますか？")) }, text = { Text(if(t.repeat == Repeat.NONE) t.displayTitle() else t.displayTitle()+"\n"+tr("The entire series and its history will be deleted.","シリーズと履歴がすべて削除されます。")) }, confirmButton = { TextButton(onClick = { commit(state.copy(tasks = state.tasks.filterNot { it.id == t.id },deletedSheetIds=if(t.id.startsWith("sheet:"))state.deletedSheetIds+t.id else state.deletedSheetIds),track=true); remove = null }) { Text(tr("Delete","削除")) } }, dismissButton = { TextButton(onClick = { remove = null }) { Text(tr("Cancel","キャンセル")) } }) }
     LaunchedEffect(timer,foreground) { while(foreground) { timer.tick();openFocus.tick(); kotlinx.coroutines.delay(500L) } }
-    if(settings) SecretaryPanel(onDismissRequest = { settings = false }, title = { Text(tr("Settings","設定")+" · 0.21.1") }, text = { Column(Modifier.fillMaxWidth(),verticalArrangement = Arrangement.spacedBy(8.dp)) { PreferenceControls(prefs); HorizontalDivider(); OutlinedButton(onClick={settings=false;androidOpen=true},modifier=Modifier.fillMaxWidth()){Text(tr("Reminders & widgets","通知・ウィジェット"))}; HorizontalDivider(); OutlinedButton(onClick={settings=false;connectionOpen=true},modifier=Modifier.fillMaxWidth()){Icon(Icons.Default.Sync,null);Spacer(Modifier.width(8.dp));Text(tr("Google Sheets connection","Google Sheets接続"))}; Text(sheets.status(),style=MaterialTheme.typography.bodySmall,color=muted); if(syncConflicts.isNotEmpty())OutlinedButton(onClick={settings=false;conflictsOpen=true},modifier=Modifier.fillMaxWidth()){Text(tr("Review conflicts","競合を確認")+" (${syncConflicts.size})")}; HorizontalDivider(); Text(tr("Local storage. Export a backup before uninstalling.","端末内に保存されます。アンインストール前にバックアップを作成してください。")); OutlinedButton(onClick = { settings = false; export.launch("secretary-backup.json") }, enabled = !readBlocked, modifier = Modifier.fillMaxWidth()) { Text(tr("Export JSON","JSONをエクスポート")) }; OutlinedButton(onClick = { settings = false; importLauncher.launch(arrayOf("application/json","text/plain","application/octet-stream")) }, modifier = Modifier.fillMaxWidth()) { Text(tr("Import JSON","JSONをインポート")) }; OutlinedButton(onClick={settings=false;sheetLauncher.launch(arrayOf("text/csv","text/plain","application/vnd.ms-excel","application/octet-stream","*/*"))},enabled=!readBlocked,modifier=Modifier.fillMaxWidth()){Text(tr("Import / refresh Sheets CSV","Sheets CSVの更新・追加"))}; Text(tr("Refreshes unchanged tasks from Sheets. Local edits and deletions are protected. The source sheet is not changed.","未編集のタスクを更新します。ローカルの変更・削除は保持され、元のシートは変更されません。"),color=muted) } }, confirmButton = { TextButton(onClick = { settings = false }) { Text(tr("Close","閉じる")) } })
+    if(settings) SecretaryPanel(onDismissRequest = { settings = false }, title = { Text(tr("Settings","設定")+" · 0.21.2") }, text = { Column(Modifier.fillMaxWidth(),verticalArrangement = Arrangement.spacedBy(8.dp)) { PreferenceControls(prefs); HorizontalDivider(); OutlinedButton(onClick={settings=false;androidOpen=true},modifier=Modifier.fillMaxWidth()){Text(tr("Reminders & widgets","通知・ウィジェット"))}; HorizontalDivider(); OutlinedButton(onClick={settings=false;connectionOpen=true},modifier=Modifier.fillMaxWidth()){Icon(Icons.Default.Sync,null);Spacer(Modifier.width(8.dp));Text(tr("Google Sheets connection","Google Sheets接続"))}; Text(sheets.status(),style=MaterialTheme.typography.bodySmall,color=muted); if(syncConflicts.isNotEmpty())OutlinedButton(onClick={settings=false;conflictsOpen=true},modifier=Modifier.fillMaxWidth()){Text(tr("Review conflicts","競合を確認")+" (${syncConflicts.size})")}; HorizontalDivider(); Text(tr("Local storage. Export a backup before uninstalling.","端末内に保存されます。アンインストール前にバックアップを作成してください。")); OutlinedButton(onClick = { settings = false; export.launch("secretary-backup.json") }, enabled = !readBlocked, modifier = Modifier.fillMaxWidth()) { Text(tr("Export JSON","JSONをエクスポート")) }; OutlinedButton(onClick = { settings = false; importLauncher.launch(arrayOf("application/json","text/plain","application/octet-stream")) }, modifier = Modifier.fillMaxWidth()) { Text(tr("Import JSON","JSONをインポート")) }; OutlinedButton(onClick={settings=false;sheetLauncher.launch(arrayOf("text/csv","text/plain","application/vnd.ms-excel","application/octet-stream","*/*"))},enabled=!readBlocked,modifier=Modifier.fillMaxWidth()){Text(tr("Import / refresh Sheets CSV","Sheets CSVの更新・追加"))}; Text(tr("Refreshes unchanged tasks from Sheets. Local edits and deletions are protected. The source sheet is not changed.","未編集のタスクを更新します。ローカルの変更・削除は保持され、元のシートは変更されません。"),color=muted) } }, confirmButton = { TextButton(onClick = { settings = false }) { Text(tr("Close","閉じる")) } })
     if(connectionOpen) SheetsConnectionDialog(sheets,{connectionOpen=false;BackgroundSync.schedule(context)},{connectionOpen=false;BackgroundSync.schedule(context);refreshSheets()})
     if(conflictsOpen) AlertDialog(onDismissRequest={conflictsOpen=false},title={Text(tr("Sync conflicts","同期の競合"))},text={
         Column(Modifier.heightIn(max=480.dp).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(12.dp)){

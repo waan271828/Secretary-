@@ -2,6 +2,9 @@
 
 Historical release notes below describe each release at its time, not current limitations.
 
+## v0.21.2 — Planner navigation and explanations
+Daily and weekly planning now open as real activity destinations rather than dialogs. A fixed header and independently measured LazyColumn form/preview provide scrolling, including when the keyboard is visible. Preview explains protected tasks, proposed additions and deferred tasks, shows zero-change plans clearly, and distinguishes weekly priority selections from date changes. Protect active focus tasks during daily scheduling. Added regression coverage for full work budgets and active task protection. Device verification pending.
+
 ## v0.21.1 — Accessible layouts
 Use a shared bounded full-screen editor with persistent header actions for Day priorities and all preference panels; daily and weekly planners now use the same bounded content container and scrollable bodies without nested Scaffold bars. Add bottom scroll clearance and a viewport cap for task editing. Redesign navigation with independent full-width labels and a spring-driven icon-only selection pill; labels no longer clip to circles. Device verification pending.
 

@@ -21,6 +21,26 @@ class DailyPlannerTest{
         assertEquals(90,plan.workLimit)
         assertNull(DailyPlanner.apply(state.copy(tasks=emptyList()),plan))
     }
+    @Test fun fullBudgetExplainsProtectedAndDeferredWork(){
+        val fixed=Task(id="fixed",title="Class",date=day,minutes=240,time=LocalTime.of(8,0))
+        val flex=Task(id="flex",title="Study",date=day,minutes=60)
+        val state=State(tasks=listOf(fixed,flex))
+        val full=DailyPlanner.create(state,day,480,1200,240,6)
+        assertEquals(240,full.fixedWork)
+        assertEquals(listOf(fixed),full.fixedTasks)
+        assertEquals(listOf(flex),full.deferred)
+        assertTrue(full.slots.isEmpty())
+        assertEquals(state,DailyPlanner.apply(state,full))
+        val extra=DailyPlanner.create(state,day,480,1200,300,6)
+        assertEquals(listOf("flex"),extra.slots.mapNotNull{it.task?.id})
+        assertEquals(LocalTime.NOON,DailyPlanner.apply(state,extra)!!.tasks.find{it.id=="flex"}!!.time)
+    }
+    @Test fun activeFocusIsNotRescheduled(){
+        val active=Task(id="active",title="Active",date=day,minutes=60)
+        val plan=DailyPlanner.create(State(tasks=listOf(active)),day,480,1200,240,6,protectedIds=setOf(active.id))
+        assertEquals(listOf(active),plan.fixedTasks)
+        assertTrue(plan.slots.isEmpty())
+    }
     @Test fun orderPreservesOtherIds(){
         assertEquals(listOf("b","a","c"),moveList(listOf("a","b","c"),"a",1))
     }

@@ -18,7 +18,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 
 internal data class PlanSlot(val task:Task?,val start:Int,val minutes:Int)
-internal data class DailyPlan(val day:LocalDate,val slots:List<PlanSlot>,val deferred:List<Task>,val snapshot:List<Task>,val workLimit:Int,val fixedWork:Int,val estimatedCount:Int=0,val goalAware:Boolean=false,val goalSnapshot:List<Goal> = emptyList())
+internal data class DailyPlan(val day:LocalDate,val slots:List<PlanSlot>,val deferred:List<Task>,val snapshot:List<Task>,val workLimit:Int,val fixedWork:Int,val estimatedCount:Int=0,val goalAware:Boolean=false,val goalSnapshot:List<Goal> = emptyList(),val fixedTasks:List<Task> = emptyList())
 internal object DailyPlanner{
     private fun time(t:LocalTime)=t.hour*60+t.minute
     private fun at(n:Int)=LocalTime.of(n/60,n%60)
@@ -33,15 +33,15 @@ internal object DailyPlanner{
         state.goals.filter{it.start<=day&&it.target>0&&it.area!=Area.REST}.groupBy{it.area}.mapValues{(_,goals)->
             goals.maxOf{g->(1.0-completedMinutes(state.tasks,g.start,day,g.area).toDouble()/g.target).coerceIn(0.0,1.0)}
         }
-    fun create(state:State,day:LocalDate,start:Int,end:Int,budget:Int,energy:Int,goalAware:Boolean=false):DailyPlan{
+    fun create(state:State,day:LocalDate,start:Int,end:Int,budget:Int,energy:Int,goalAware:Boolean=false,protectedIds:Set<String> = emptySet()):DailyPlan{
         val tasks=state.tasks.filter{it.isActionable()&&!it.reminder}
-        val fixed=tasks.filter{it.occurs(day)&&!it.isDone(day)&&(it.time!=null||it.repeat!=Repeat.NONE||it.area==Area.REST)}
+        val fixed=tasks.filter{it.occurs(day)&&!it.isDone(day)&&(it.time!=null||it.repeat!=Repeat.NONE||it.area==Area.REST||it.id in protectedIds)}
         val occupied=fixed.filter{it.time!=null}.map{val a=time(it.time!!);a until (a+duration(it)).coerceAtMost(1440)}.toMutableList()
         val fixedWork=fixed.filter{it.area!=Area.REST}.sumOf{duration(it)}
         val limit=workLimit(budget,energy)
         var remaining=(limit-fixedWork).coerceAtLeast(0)
         val need=if(goalAware)goalNeed(state,day)else emptyMap()
-        val candidates=tasks.filter{it.repeat==Repeat.NONE&&it.area!=Area.REST&&!it.isDone(it.date)&&!it.isDone(day)&&(it.unscheduled||(it.time==null&&it.occurs(it.date)&&it.date<=day))}
+        val candidates=tasks.filter{it.id !in protectedIds&&it.repeat==Repeat.NONE&&it.area!=Area.REST&&!it.isDone(it.date)&&!it.isDone(day)&&(it.unscheduled||(it.time==null&&it.occurs(it.date)&&it.date<=day))}
             .sortedWith(compareBy<Task>{deadline(it)?:LocalDate.MAX}.thenByDescending{it.priority}.thenByDescending{need[it.area]?:0.0}.thenBy{if(it.unscheduled)LocalDate.MAX else it.date}.thenBy{it.id})
         val slots=mutableListOf<PlanSlot>()
         val deferred=mutableListOf<Task>()
@@ -65,7 +65,7 @@ internal object DailyPlanner{
             if(rest>0&&restAt!=null){slots.add(PlanSlot(null,restAt,rest));workSinceBreak=0}
             slots.add(PlanSlot(task,pos,duration));cursor=pos+duration;remaining-=duration;workSinceBreak+=duration
         }
-        return DailyPlan(day,slots,deferred,state.tasks,limit,fixedWork,fixed.count{it.area!=Area.REST&&it.minutes==0},goalAware,state.goals)
+        return DailyPlan(day,slots,deferred,state.tasks,limit,fixedWork,fixed.count{it.area!=Area.REST&&it.minutes==0},goalAware,state.goals,fixed)
     }
     fun apply(state:State,plan:DailyPlan):State?{
         if(state.tasks!=plan.snapshot||(plan.goalAware&&state.goals!=plan.goalSnapshot))return null
@@ -76,7 +76,7 @@ internal object DailyPlanner{
     fun label(n:Int)=String.format(java.util.Locale.ROOT,"%02d:%02d",n/60,n%60)
 }
 @OptIn(ExperimentalMaterial3Api::class)
-@Composable internal fun DailyPlanDialog(state:State,day:LocalDate,dismiss:()->Unit,apply:(DailyPlan)->Unit,openWeek:()->Unit={}){
+@Composable internal fun DailyPlanDialog(state:State,day:LocalDate,dismiss:()->Unit,apply:(DailyPlan)->Unit,openWeek:()->Unit={},protectedIds:Set<String> = emptySet()){
     val now=LocalTime.now()
     val startDefault=if(day==LocalDate.now())maxOf(8*60,((now.hour*60+now.minute+14)/15)*15).coerceAtMost(1439)else 8*60
     var start by remember{mutableStateOf(DailyPlanner.label(startDefault))}
@@ -85,37 +85,45 @@ internal object DailyPlanner{
     val check=state.checkins.find{it.date==day}
     var energy by remember{mutableFloatStateOf((check?.energy?:6).toFloat())}
     var preview by remember{mutableStateOf<DailyPlan?>(null)}
-    var showDeferred by remember{mutableStateOf(false)}
+    var showDeferred by remember{mutableStateOf(true)}
     var goalAware by remember{mutableStateOf(true)}
     fun parse(value:String)=runCatching{LocalTime.parse(value)}.getOrNull()?.let{it.hour*60+it.minute}
     val a=parse(start);val b=parse(end)
     val canPlan=day>=LocalDate.now()&&a!=null&&b!=null&&a<b
     val current=preview
-    val fixed=remember(state.tasks,day){DailyPlanner.create(state,day,0,1440,30,10).fixedWork}
-    fun generate(){if(canPlan&&a!=null&&b!=null){preview=DailyPlanner.create(state,day,a,b,budget.toInt(),energy.toInt(),goalAware);showDeferred=false}}
-    SecretaryPanel(
-        onDismissRequest={if(preview!=null)preview=null else dismiss()},
+    val fixed=remember(state.tasks,day,protectedIds){DailyPlanner.create(state,day,0,1440,30,10,protectedIds=protectedIds).fixedWork}
+    fun generate(){if(canPlan&&a!=null&&b!=null){preview=DailyPlanner.create(state,day,a,b,budget.toInt(),energy.toInt(),goalAware,protectedIds);showDeferred=true}}
+    PlannerScreen(
+        onBack={if(preview!=null)preview=null else dismiss()},
         title={Column{Text(tr("Plan my day","今日の計画"),maxLines=1);Text(day.toString(),style=MaterialTheme.typography.bodySmall)}},
-        confirmButton={
+        action={
             if(current==null)Button(onClick={generate()},enabled=canPlan){Text(tr("Preview","プレビュー"))}
             else if(current.slots.isEmpty())Button(onClick={preview=null}){Text(tr("Adjust","調整"))}
             else Button(onClick={apply(current)}){Text(tr("Apply","適用"))}
         },
-        scrollContent=false,
-        text={
-                if(current==null)Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(top=12.dp,bottom=28.dp),verticalArrangement=Arrangement.spacedBy(16.dp)){
+        content={
+                if(current==null)LazyColumn(Modifier.fillMaxSize(),contentPadding=PaddingValues(start=20.dp,end=20.dp,top=16.dp,bottom=36.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
+                  item{Column(verticalArrangement=Arrangement.spacedBy(12.dp)){
                     Text(tr("Build a realistic schedule","無理のない予定を作成"),style=MaterialTheme.typography.headlineSmall)
                     if(day<LocalDate.now())Text(tr("Past days cannot be automatically replanned. Use Adaptive week to plan from today.","過去の日は自動計画できません。週間計画は今日から作成できます。"),color=MaterialTheme.colorScheme.error)
                     OutlinedButton(onClick=openWeek,modifier=Modifier.fillMaxWidth()){Text(tr("Adaptive week · 1–2 priorities per day","週間計画・毎日1〜2件の優先事項"))}
                     Text(tr("Existing timed and recurring tasks stay in place. Flexible one-off tasks are ranked by deadline and priority.","時刻指定と繰り返しタスクを維持し、単発タスクを期限と優先度で並べます。"))
+                  }}
+                  item{
                     Row(horizontalArrangement=Arrangement.spacedBy(10.dp)){
                         OutlinedTextField(start,{start=it.take(5)},label={Text(tr("Start (HH:mm)","開始"))},modifier=Modifier.weight(1f),singleLine=true)
                         OutlinedTextField(end,{end=it.take(5)},label={Text(tr("End (HH:mm)","終了"))},modifier=Modifier.weight(1f),singleLine=true)
                     }
+                  }
+                  item{Column{
                     Text(tr("Base work budget","基本作業時間")+": "+minutesLabel(budget.toInt()),style=MaterialTheme.typography.titleMedium)
                     Slider(budget,{budget=it},valueRange=60f..720f,steps=21)
+                  }}
+                  item{Column{
                     Text(tr("Energy","活力")+": "+energy.toInt()+"/10",style=MaterialTheme.typography.titleMedium)
                     Slider(energy,{energy=it},valueRange=1f..10f,steps=8)
+                  }}
+                  item{
                     Row(verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){
                         Column(Modifier.weight(1f)){
                             Text(tr("Goal-aware planning","目標を考慮した計画"),style=MaterialTheme.typography.titleMedium)
@@ -123,17 +131,21 @@ internal object DailyPlanner{
                         }
                         Switch(goalAware,{goalAware=it})
                     }
+                  }
+                  item{
                     val limit=DailyPlanner.workLimit(budget.toInt(),energy.toInt())
                     Card(Modifier.fillMaxWidth()){
                         Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
                             Text(tr("Adjusted work limit","調整後の作業上限")+": "+minutesLabel(limit))
-                            Text(tr("Existing unfinished work","未完了の予定作業")+": "+minutesLabel(fixed))
+                            Text(tr("Protected work","固定作業")+": "+minutesLabel(fixed))
                             Text(tr("Available for more tasks","追加できる作業")+": "+minutesLabel((limit-fixed).coerceAtLeast(0)),style=MaterialTheme.typography.titleMedium)
                             if(fixed>=limit)Text(tr("Existing work already fills the budget. You can keep your schedule, or adjust the budget if realistic.","現在の予定が上限に達しています。予定を維持するか、無理のない範囲で上限を調整してください。"),color=MaterialTheme.colorScheme.error)
                             Text(tr("Tasks without a duration are estimated at 30 minutes.","所要時間がないタスクは30分と推定します。"),style=MaterialTheme.typography.bodySmall)
                         }
                     }
-                }else LazyColumn(Modifier.fillMaxSize(),contentPadding=PaddingValues(top=12.dp,bottom=28.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
+                  }
+                  item{Button(onClick={generate()},enabled=canPlan,modifier=Modifier.fillMaxWidth()){Text(tr("Preview plan","計画をプレビュー"))}}
+                }else LazyColumn(Modifier.fillMaxSize(),contentPadding=PaddingValues(start=20.dp,end=20.dp,top=16.dp,bottom=36.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
                     item{
                         Text(tr("Plan preview","計画プレビュー"),style=MaterialTheme.typography.headlineSmall)
                         Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
@@ -145,11 +157,15 @@ internal object DailyPlanner{
                                 Text(tr("Work limit","作業上限")+": "+minutesLabel(current.workLimit))
                                 Text(tr("Existing unfinished work","未完了の予定作業")+": "+minutesLabel(current.fixedWork))
                                 Text(tr("New work","追加作業")+": "+minutesLabel(current.slots.filter{it.task!=null}.sumOf{it.minutes}))
+                                Text(tr("Tasks to schedule","計画するタスク")+": "+current.slots.count{it.task!=null})
                                 if(current.estimatedCount>0)Text(tr("Estimated tasks (30 min each): ","30分と推定したタスク：")+current.estimatedCount,style=MaterialTheme.typography.bodySmall)
                                 if(current.slots.isEmpty())Text(if(current.fixedWork>=current.workLimit)tr("No additions: the existing schedule already uses your work budget.","追加なし：現在の予定で作業上限に達しています。")else tr("No flexible tasks fit the remaining time and budget.","残り時間と上限に収まるタスクがありません。"),color=MaterialTheme.colorScheme.error)
                             }
                         }
                     }
+                    item{Text(tr("Protected tasks · unchanged","固定タスク・変更なし")+" ("+current.fixedTasks.size+")",style=MaterialTheme.typography.titleMedium)}
+                    items(current.fixedTasks,key={"fixed:"+it.id}){task->Text((task.time?.toString()?.plus(" · ")?:"")+task.displayTitle()+" · "+minutesLabel(task.minutes.takeIf{it>0}?:30),style=MaterialTheme.typography.bodyMedium)}
+                    item{Text(tr("Proposed additions","追加提案")+" ("+current.slots.count{it.task!=null}+")",style=MaterialTheme.typography.titleMedium)}
                     items(current.slots){slot->
                         ElevatedCard(Modifier.fillMaxWidth()){
                             Row(Modifier.padding(16.dp),horizontalArrangement=Arrangement.spacedBy(16.dp)){
@@ -162,7 +178,7 @@ internal object DailyPlanner{
                         OutlinedButton(onClick={showDeferred=!showDeferred},modifier=Modifier.fillMaxWidth()){Text(tr("Not scheduled","未計画")+" · "+current.deferred.size);Spacer(Modifier.weight(1f));Icon(if(showDeferred)Icons.Default.ExpandLess else Icons.Default.ExpandMore,null)}
                         Text(tr("Unscheduled tasks remain in their original positions. Nothing is deleted.","未計画タスクは元の位置に残ります。削除されません。"),style=MaterialTheme.typography.bodySmall)
                     }
-                    if(showDeferred)items(current.deferred,key={it.id}){Text(it.displayTitle(),style=MaterialTheme.typography.bodyMedium)}
+                    if(showDeferred)items(current.deferred,key={"deferred:"+it.id}){task->Column{Text(task.displayTitle(),style=MaterialTheme.typography.bodyMedium);Text(minutesLabel(task.minutes.takeIf{it>0}?:30)+" · "+tr("Does not fit the remaining time or work budget","残り時間または作業上限に収まりません"),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)}}
                 }
         })
 }

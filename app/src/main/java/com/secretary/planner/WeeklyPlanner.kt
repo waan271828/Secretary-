@@ -89,16 +89,16 @@ internal object WeeklyPlanner {
     var two by remember{mutableStateOf(false)}
     var preview by remember{mutableStateOf<WeeklyPlan?>(null)}
     val plan=preview
-    SecretaryPanel(
-        onDismissRequest={if(preview!=null)preview=null else dismiss()},
+    PlannerScreen(
+        onBack={if(preview!=null)preview=null else dismiss()},
         title={Text(tr("Adaptive week","週間適応計画"),maxLines=1)},
-        confirmButton={
+        action={
             if(plan==null)Button(onClick={preview=WeeklyPlanner.create(state,start,budget.toInt(),energy.toInt(),if(two)2 else 1,recovery.toInt(),protectedIds)}){Text(tr("Preview","プレビュー"))}
             else if(plan.assignments.isEmpty())Button(onClick={preview=null}){Text(tr("Adjust","調整"))}
             else Button(onClick={apply(plan)}){Text(tr("Apply","適用"))}
         },
-        scrollContent=false,text={
-                LazyColumn(Modifier.fillMaxSize(),contentPadding=PaddingValues(top=12.dp,bottom=28.dp),verticalArrangement=Arrangement.spacedBy(14.dp)){
+        content={
+                LazyColumn(Modifier.fillMaxSize(),contentPadding=PaddingValues(start=20.dp,end=20.dp,top=16.dp,bottom=36.dp),verticalArrangement=Arrangement.spacedBy(14.dp)){
                     if(plan==null)item{
                         Text(start.toString()+" — "+start.plusDays(6),style=MaterialTheme.typography.titleMedium)
                         Text(tr("Protect uninterrupted work. Assign dates, not start or finish times. Timed appointments, recurring tasks, reminders and existing rest stay unchanged.","時間制限のない作業を確保します。時刻ではなく日付を割り当てます。時刻指定、繰り返し、通知、休憩は変更しません。"))
@@ -120,7 +120,9 @@ internal object WeeklyPlanner {
                                 OutlinedButton(onClick={preview=null}){Text(tr("Adjust settings","設定を調整"))}
                                 if(plan.assignments.isEmpty())TextButton(onClick=dismiss){Text(tr("Keep schedule","予定を維持"))}
                             }
-                            Text(tr("Only listed priorities change dates. Unassigned tasks remain in place; deadlines are flagged rather than silently ignored.","表示された優先事項のみ日付を変更します。未割当タスクはそのまま残ります。期限超過は表示されます。"),style=MaterialTheme.typography.bodyMedium)}
+                            Text(tr("Only listed priorities change dates. Unassigned tasks remain in place; deadlines are flagged rather than silently ignored.","表示された優先事項のみ日付を変更します。未割当タスクはそのまま残ります。期限超過は表示されます。"),style=MaterialTheme.typography.bodyMedium)
+                            Text(tr("Priorities selected: ","選択した優先事項：")+plan.assignments.size+" · "+tr("Date changes: ","日付変更：")+plan.days.sumOf{d->d.tasks.count{it.unscheduled||it.date!=d.date}},style=MaterialTheme.typography.bodySmall)
+                            if(plan.assignments.isEmpty())Text(tr("No eligible tasks fit. Increase the budget only if realistic, or keep the existing schedule.","条件に合うタスクがありません。無理のない範囲で上限を調整するか、現在の予定を維持してください。"),color=MaterialTheme.colorScheme.error)}
                         items(plan.days,key={it.date.toString()}){d->
                             ElevatedCard(Modifier.fillMaxWidth()){Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
                                 Text(d.date.toString()+" · "+d.date.dayOfWeek.getDisplayName(java.time.format.TextStyle.SHORT,java.util.Locale.forLanguageTag(appLanguage)),style=MaterialTheme.typography.titleMedium)
