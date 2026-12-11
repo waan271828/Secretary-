@@ -22,7 +22,8 @@ internal var appLanguage by mutableStateOf("en")
 internal var appTheme by mutableStateOf("system")
 internal var dynamicPalette by mutableStateOf(true)
 internal var accentChoice by mutableStateOf("blue")
-internal var iconChoice by mutableIntStateOf(0)
+internal const val DEFAULT_ICON=1
+internal var iconChoice by mutableIntStateOf(DEFAULT_ICON)
 internal val secretaryIcons=intArrayOf(R.drawable.secretary_icon_0,R.drawable.secretary_icon_1,R.drawable.secretary_icon_2,R.drawable.secretary_icon_3,R.drawable.secretary_icon_4,R.drawable.secretary_icon_5,R.drawable.secretary_icon_6,R.drawable.secretary_icon_7,R.drawable.secretary_icon_8,R.drawable.secretary_icon_9,R.drawable.secretary_icon_10,R.drawable.secretary_icon_11)
 internal var compactTasks by mutableStateOf(true)
 internal fun tr(en:String,ja:String)=if(appLanguage=="ja")ja else en
@@ -38,6 +39,14 @@ internal fun localizedSuggestions(state:State,day:LocalDate):List<String>{
   pending.filter{it.area!=Area.REST}.maxByOrNull{it.priority}?.let{add(tr("Next priority: ","次の優先タスク：")+it.displayTitle())}
   if(pending.isEmpty())add(tr("No pending tasks today.","今日の未完了タスクはありません。"))
  }
+}
+internal fun selectSecretaryIcon(context:android.content.Context,prefs:SharedPreferences,i:Int){
+    val chosen=i.coerceIn(0,11)
+    val pm=context.packageManager
+    pm.setComponentEnabledSetting(ComponentName(context.packageName,context.packageName+".Launcher"+chosen),PackageManager.COMPONENT_ENABLED_STATE_ENABLED,PackageManager.DONT_KILL_APP)
+    (0..11).filter{it!=chosen}.forEach{other->pm.setComponentEnabledSetting(ComponentName(context.packageName,context.packageName+".Launcher"+other),PackageManager.COMPONENT_ENABLED_STATE_DISABLED,PackageManager.DONT_KILL_APP)}
+    iconChoice=chosen
+    prefs.edit().putInt("iconChoice",chosen).apply()
 }
 @Composable internal fun PreferenceControls(prefs:SharedPreferences){
  Text(tr("Language","言語"),style=MaterialTheme.typography.titleMedium)
@@ -60,15 +69,13 @@ internal fun localizedSuggestions(state:State,day:LocalDate):List<String>{
   FilterChip(selected=!dynamicPalette&&accentChoice==palette.id,onClick={accentChoice=palette.id;dynamicPalette=false;prefs.edit().putString("accent",palette.id).putBoolean("dynamic",false).apply()},label={Text(paletteName(palette.id))},leadingIcon={Box(Modifier.size(18.dp).background(palette.light,CircleShape))})
  }}}
  Text(tr("App icon","アプリアイコン"),style=MaterialTheme.typography.titleMedium)
+ Text(tr("Blue ribbon on white is the default. Choose another launcher icon if you prefer.","既定は白地に青いリボンです。別のアイコンも選べます。"),style=MaterialTheme.typography.bodySmall)
  val context=LocalContext.current
  (0..2).forEach{row->
   Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceEvenly){
-   (row*4 until row*4+4).forEach{i->
+   (listOf(DEFAULT_ICON)+(0..11).filter{it!=DEFAULT_ICON}).drop(row*4).take(4).forEach{i->
     IconButton(onClick={
-     val pm=context.packageManager
-     pm.setComponentEnabledSetting(ComponentName(context.packageName,context.packageName+".Launcher"+i),PackageManager.COMPONENT_ENABLED_STATE_ENABLED,PackageManager.DONT_KILL_APP)
-     (0..11).filter{it!=i}.forEach{other->pm.setComponentEnabledSetting(ComponentName(context.packageName,context.packageName+".Launcher"+other),PackageManager.COMPONENT_ENABLED_STATE_DISABLED,PackageManager.DONT_KILL_APP)}
-     iconChoice=i;prefs.edit().putInt("iconChoice",i).apply()
+     selectSecretaryIcon(context,prefs,i)
     }){
      Box(contentAlignment=Alignment.Center){
       Icon(painterResource(secretaryIcons[i]),tr("App icon","アイコン")+" "+(i+1),Modifier.size(38.dp).clip(CircleShape),tint=Color.Unspecified)

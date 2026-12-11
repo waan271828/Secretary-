@@ -30,6 +30,7 @@ internal object DeviceFeatures{
     private const val TASKS="secretary.tasks"
     private const val REMINDERS="secretary.reminders"
     private const val FOCUS="secretary.focus.alarm.v2"
+    private const val BRIEFING="secretary.briefing"
     fun prefs(c:Context)=c.getSharedPreferences("secretary-settings",Context.MODE_PRIVATE)
     internal fun language(c:Context,en:String,ja:String)=if(prefs(c).getString("language","en")=="ja")ja else en
     internal fun title(c:Context,t:Task)=if(prefs(c).getString("language","en")=="en"&&t.english.isNotBlank())t.english else t.title
@@ -38,6 +39,7 @@ internal object DeviceFeatures{
     fun exact(c:Context)=Build.VERSION.SDK_INT<31||c.getSystemService(AlarmManager::class.java).canScheduleExactAlarms()
     private fun open(c:Context)=PendingIntent.getActivity(c,0,Intent(c,MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
     private fun channels(c:Context){
+        manager(c).createNotificationChannel(NotificationChannel(BRIEFING,language(c,"Daily briefing","毎日の概要"),NotificationManager.IMPORTANCE_DEFAULT))
         manager(c).createNotificationChannel(NotificationChannel(TASKS,language(c,"Scheduled tasks","予定タスク"),NotificationManager.IMPORTANCE_DEFAULT))
         manager(c).createNotificationChannel(NotificationChannel(REMINDERS,language(c,"Reminders","リマインダー"),NotificationManager.IMPORTANCE_DEFAULT))
         val sound=RingtoneManager.getActualDefaultRingtoneUri(c,RingtoneManager.TYPE_ALARM)?:RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
@@ -51,9 +53,9 @@ internal object DeviceFeatures{
     private fun notify(c:Context,id:Int,channel:String,heading:String,body:String){
         if(!allowed(c)||!manager(c).areNotificationsEnabled())return
         channels(c)
-        manager(c).notify(id,Notification.Builder(c,channel).setSmallIcon(if(channel==TASKS)R.drawable.ic_notification_task else android.R.drawable.ic_popup_reminder)
+        manager(c).notify(id,Notification.Builder(c,channel).setSmallIcon(R.drawable.ic_notification_task).setLargeIcon(android.graphics.BitmapFactory.decodeResource(c.resources,R.drawable.secretary_icon_1))
             .setCategory(if(channel==FOCUS)Notification.CATEGORY_ALARM else Notification.CATEGORY_REMINDER)
-            .setContentTitle(heading).setContentText(body).setAutoCancel(true).setContentIntent(open(c)).build())
+            .setContentTitle(heading).setContentText(body).setAutoCancel(true).setContentIntent(if(channel==BRIEFING)screen(c,"today")else open(c)).build())
     }
     fun testAlarm(c:Context){notify(c,104,FOCUS,language(c,"Test alarm","アラームテスト"),language(c,"Focus timer sound","集中タイマーの音"))}
     fun alarmSettings(c:Context){
@@ -78,6 +80,7 @@ internal object DeviceFeatures{
     }
     fun refresh(c:Context,state:State){
         refreshWidget(c,state)
+        scheduleBriefing(c)
         val pending=alarm(c,"task",101)
         if(!prefs(c).getBoolean("taskReminders",false)||!allowed(c)){schedule(c,0,pending);return}
         val now=System.currentTimeMillis()
@@ -100,6 +103,28 @@ internal object DeviceFeatures{
             sent.edit().putString("day",day).putStringSet("sent",previous+candidates.map{it.task.id}).apply()
         }
         refresh(c,state)
+    }
+    fun scheduleBriefing(c:Context){
+        val p=alarm(c,"briefing",106)
+        if(!prefs(c).getBoolean("proactiveBriefing",false)||!allowed(c)){schedule(c,0,p);return}
+        val now=ZonedDateTime.now()
+        val hour=prefs(c).getInt("proactiveBriefingHour",8).coerceIn(6,12)
+        val today=now.toLocalDate().atTime(hour,0).atZone(now.zone)
+        val next=if(today.isAfter(now))today else today.plusDays(1)
+        schedule(c,next.toInstant().toEpochMilli(),p)
+    }
+    @Synchronized fun deliverBriefing(c:Context,state:State){
+        if(!prefs(c).getBoolean("proactiveBriefing",false)||!allowed(c)){scheduleBriefing(c);return}
+        val day=LocalDate.now()
+        val sent=c.getSharedPreferences("secretary-reminders",Context.MODE_PRIVATE)
+        val hour=prefs(c).getInt("proactiveBriefingHour",8).coerceIn(6,12)
+        if(LocalTime.now().hour>=hour&&LocalTime.now().hour<hour+3&&sent.getString("briefingDay","")!=day.toString()){
+            val pending=tasksOn(state.tasks,day).count{!it.reminder&&it.area!=Area.REST&&!it.isDone(day)}
+            val overdue=state.tasks.count{it.isActionable()&&!it.reminder&&it.repeat==Repeat.NONE&&!it.unscheduled&&it.date<day&&!it.isDone(it.date)&&it.area!=Area.REST}
+            sent.edit().putString("briefingDay",day.toString()).apply()
+            notify(c,106,BRIEFING,language(c,"Your daily briefing","今日の概要"),language(c,"$pending tasks today · $overdue overdue. Review your priorities.","今日 $pending 件・期限超過 $overdue 件。優先事項を確認しましょう。"))
+        }
+        scheduleBriefing(c)
     }
     fun scheduleFocus(c:Context,end:Long){
         val p=alarm(c,"focus",102){putExtra("end",end)}
@@ -160,6 +185,7 @@ class ReminderReceiver:BroadcastReceiver(){
             try{
                 val store=Store(c);val state=store.load()
                 if(intent.action=="task")DeviceFeatures.deliverTasks(c,state)
+                if(intent.action=="briefing")DeviceFeatures.deliverBriefing(c,state)
                 if(intent.action=="widget_refresh"){
                     DeviceFeatures.refreshWidget(c,state)
                     val configured=SheetsConnection(c).configured

@@ -2,6 +2,9 @@
 
 Historical release notes below describe each release at its time, not current limitations.
 
+## v0.23.0 — Proactive Secretary
+Unified settings hub with dedicated AI, planning, appearance, notifications and storage pages; AI settings are accessible from More and the chat shortcut. In-process shared-memory approval survives navigation, without automatic sharing or cross-account reuse. Blue ribbon on white is the default launcher/package icon; all notification channels use a monochrome ribbon plus the full-color icon. Existing optional launcher variants remain. Local deadline, workload, recovery and priority suggestions provide actionable shortcuts and per-day dismissal. Optional 06:00–12:00 daily briefing uses local tasks, no automatic AI calls, and obeys notification permissions. Device verification pending.
+
 ## v0.22.2 — Focus-aware planning shortcut
 Today opens Adaptive week directly when Day focus is enabled; the daily planner stays available in standard mode and through the existing schedule overview. Back returns to the originating screen rather than opening an unrelated daily planner. Includes v0.22.1 AI fixes. Device verification pending.
 

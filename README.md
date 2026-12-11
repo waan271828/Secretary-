@@ -1,11 +1,11 @@
 <p align="center">
-  <img src="app/src/main/res/drawable-nodpi/secretary_icon_0.png" width="112" alt="Secretary logo">
+  <img src="app/src/main/res/drawable-nodpi/secretary_icon_1.png" width="112" alt="Secretary logo">
 </p>
 <h1 align="center">Secretary</h1>
 <p align="center">A personal planner for Android — organize your day, focus, and move toward your goals.</p>
 <p align="center"><a href="README.md">English</a> · <a href="README.zh-CN.md">简体中文</a> · <a href="README.ja.md">日本語</a> · <a href="README.ru.md">Русский</a></p>
 
-> Secretary is under active development. Intelligent AI (v0.22.2) introduces optional seven-day planning; verify the current APK through GitHub Actions.
+> Secretary is under active development. Proactive Secretary (v0.23.0) introduces local actionable suggestions and optional morning briefings; verify the current APK through GitHub Actions.
 
 ## What it does
 

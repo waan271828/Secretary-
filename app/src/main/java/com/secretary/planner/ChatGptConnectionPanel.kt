@@ -21,7 +21,7 @@ import androidx.lifecycle.Lifecycle
 import org.json.JSONArray
 import org.json.JSONObject
 
-@Composable internal fun ChatGptConnectionPanel(state:State,timer:FocusTimer,dayFocus:DayFocus,protectedIds:Set<String>,canUndo:Boolean,undo:()->Boolean,applyProposal:(AiProposal,Set<Int>)->Boolean){
+@Composable internal fun ChatGptConnectionPanel(state:State,timer:FocusTimer,dayFocus:DayFocus,protectedIds:Set<String>,canUndo:Boolean,settingsOnly:Boolean,onOpenSettings:()->Unit,sharedSession:AiSharedSession,undo:()->Boolean,applyProposal:(AiProposal,Set<Int>)->Boolean){
     val context=LocalContext.current
     val vault=remember{ChatVault(context)}
     val modelPrefs=remember{context.applicationContext.getSharedPreferences("secretary-chat-models",android.content.Context.MODE_PRIVATE)}
@@ -149,7 +149,7 @@ import org.json.JSONObject
                     val account=freshAccount()
                     withContext(Dispatchers.IO){ChatProtocol.respond(account,model,input,instructions)}
                 },
-                applyProposal=applyProposal,onAccountSettings={connectionExpanded=true},timer=timer,dayFocus=dayFocus,protectedIds=protectedIds,canUndo=canUndo,undo=undo)
+                applyProposal=applyProposal,onAccountSettings={connectionExpanded=true},timer=timer,dayFocus=dayFocus,protectedIds=protectedIds,canUndo=canUndo,undo=undo,settingsOnly=settingsOnly,onOpenSettings=onOpenSettings,sharedSession=sharedSession)
         }
     }
     
@@ -168,7 +168,7 @@ import org.json.JSONObject
                     DropdownMenu(accountMenu,{accountMenu=false}){
                         profiles.accounts.forEach{account->
                             DropdownMenuItem(text={Text(account.email.ifBlank{tr("ChatGPT account","ChatGPTアカウント")}+" · "+account.clientId.takeLast(6))},onClick={
-                                accountMenu=false;launchWork{profiles=withContext(Dispatchers.IO){vault.select(account.clientId)};clearModels()}
+                                accountMenu=false;launchWork{sharedSession.clear();profiles=withContext(Dispatchers.IO){vault.select(account.clientId)};clearModels()}
                             })
                         }
                     }
@@ -204,6 +204,7 @@ import org.json.JSONObject
             if(active?.signedIn==true)TextButton(onClick={launchWork{
                 val account=profiles.active?:return@launchWork
                 val revoked=withContext(Dispatchers.IO){ChatProtocol.revoke(account)}
+                sharedSession.clear()
                 profiles=withContext(Dispatchers.IO){vault.update(account.copy(idToken="",accessToken="",refreshToken="",scopes="",expiresAt=0))}
                 val key=catalogKey(account)
                 modelPrefs.edit().remove(key).remove(key+":selected").remove(key+":timestamp").apply()

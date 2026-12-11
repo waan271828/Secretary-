@@ -37,18 +37,18 @@ private fun AiScope.label()=when(this){
     AiScope.SHARED_MEMORY->tr("Shared Sheets memory","Sheets共有メモリ")
     AiScope.WEEK->tr("Next 7 days","今後7日間")
 }
-@Composable internal fun AiWorkspace(subject:String,state:State,models:List<ChatModel>,selected:String?,select:(String)->Unit,connectionBusy:Boolean,asking:Boolean,setAsking:(Boolean)->Unit,loadModels:()->Unit,infer:suspend(String,JSONArray,String)->String,applyProposal:(AiProposal,Set<Int>)->Boolean,onAccountSettings:()->Unit,timer:FocusTimer,dayFocus:DayFocus,protectedIds:Set<String>,canUndo:Boolean,undo:()->Boolean){
+@Composable internal fun AiWorkspace(subject:String,state:State,models:List<ChatModel>,selected:String?,select:(String)->Unit,connectionBusy:Boolean,asking:Boolean,setAsking:(Boolean)->Unit,loadModels:()->Unit,infer:suspend(String,JSONArray,String)->String,applyProposal:(AiProposal,Set<Int>)->Boolean,onAccountSettings:()->Unit,timer:FocusTimer,dayFocus:DayFocus,protectedIds:Set<String>,canUndo:Boolean,undo:()->Boolean,settingsOnly:Boolean,onOpenSettings:()->Unit,sharedSession:AiSharedSession){
     val scope=rememberCoroutineScope()
     var prompt by remember{mutableStateOf("")}
     var pendingQuestion by remember{mutableStateOf<String?>(null)}
     val context=LocalContext.current
     val prefs=remember(subject){context.getSharedPreferences("secretary-ai-context",android.content.Context.MODE_PRIVATE)}
     val scopeKey="scopes:"+subject
-    var scopes by remember(subject){mutableStateOf(prefs.getStringSet(scopeKey,setOf(AiScope.TODAY.name)).orEmpty().mapNotNull{runCatching{AiScope.valueOf(it)}.getOrNull()}.toSet()-AiScope.SHARED_MEMORY)}
+    var scopes by remember(subject){mutableStateOf((prefs.getStringSet(scopeKey,setOf(AiScope.TODAY.name)).orEmpty().mapNotNull{runCatching{AiScope.valueOf(it)}.getOrNull()}.toSet()-AiScope.SHARED_MEMORY)+(if(sharedSession.approved(subject))setOf(AiScope.SHARED_MEMORY)else emptySet()))}
     var sharingOpen by remember{mutableStateOf(false)}
     var modelMenu by remember{mutableStateOf(false)}
     val archive=remember(subject){AiMemoryStore(context,subject)}
-    var sharedMemory by remember{mutableStateOf<List<SharedMemoryRecord>?>(null)}
+    var sharedMemory by remember(subject){mutableStateOf(sharedSession.rows(subject))}
     var sharedOpen by remember{mutableStateOf(false)}
     var memory by remember(subject){mutableStateOf(AiMemory())}
     var memoryLoaded by remember(subject){mutableStateOf(false)}
@@ -59,7 +59,6 @@ private fun AiScope.label()=when(this){
     var renameChat by remember{mutableStateOf<SavedAiChat?>(null)}
     var historyOpen by remember{mutableStateOf(false)}
     var shareHistory by remember(subject){mutableStateOf(prefs.getBoolean("history:"+subject,true))}
-    var settingsOpen by remember{mutableStateOf(false)}
     var auditOpen by remember{mutableStateOf(false)}
     LaunchedEffect(scopes,shareHistory){prefs.edit().putStringSet(scopeKey,scopes.map{it.name}.toSet()).putBoolean("history:"+subject,shareHistory).apply()}
     val history=memory.active?.turns.orEmpty()
@@ -104,12 +103,13 @@ private fun AiScope.label()=when(this){
                     if(!connection.configured)throw SheetsFailure("Connect Google Sheets first")
                     connection.fetchSharedMemory()
                 }
+                sharedSession.clear()
                 sharedMemory=rows
                 scopes=scopes-AiScope.SHARED_MEMORY
                 sharedOpen=true
             }catch(e:CancellationException){throw e}
             catch(e:Exception){
-                sharedMemory=null;scopes=scopes-AiScope.SHARED_MEMORY
+                sharedSession.clear();sharedMemory=null;scopes=scopes-AiScope.SHARED_MEMORY
                 error=true;status=tr("Could not load shared memory. Check the Sheets connection and update Apps Script.","共有メモリを取得できません。Sheets接続とApps Scriptの更新を確認してください。")
             }finally{saving=false}
         }
@@ -143,7 +143,7 @@ private fun AiScope.label()=when(this){
     }
     val chatScroll=rememberLazyListState()
     LaunchedEffect(history.size,memory.activeId,asking){if(asking)chatScroll.scrollToItem(if(history.isEmpty())1 else history.size)else if(history.isNotEmpty())chatScroll.scrollToItem(history.size-1)}
-    Column(Modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(8.dp)){
+    if(!settingsOnly)Column(Modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(8.dp)){
         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
             IconButton(onClick={chatsOpen=true},enabled=!disabled){Icon(Icons.Outlined.Menu,tr("Chats","会話"))}
             Column(Modifier.weight(1f)){
@@ -151,7 +151,7 @@ private fun AiScope.label()=when(this){
                 Text(models.find{it.slug==selected}?.name?:tr("Connecting…","接続中…"),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant,maxLines=1)
             }
             IconButton(onClick={saveMemory(memory.copy(activeId=null)){resetProposal();prompt=""}},enabled=!disabled){Icon(Icons.Outlined.Edit,tr("New chat","新しい会話"))}
-            IconButton(onClick={settingsOpen=true}){Icon(Icons.Outlined.Settings,tr("AI settings","AI設定"))}
+            IconButton(onClick=onOpenSettings,enabled=!disabled){Icon(Icons.Outlined.Settings,tr("AI settings","AI設定"))}
         }
         LazyColumn(Modifier.weight(1f).fillMaxWidth(),state=chatScroll,contentPadding=PaddingValues(vertical=12.dp),verticalArrangement=Arrangement.spacedBy(18.dp)){
             if(history.isEmpty())item{
@@ -189,7 +189,7 @@ private fun AiScope.label()=when(this){
           }
         }
         if(canUndo)TextButton(onClick={undoReview=true},enabled=!disabled){Text(tr("Undo last AI task changes","最後のAIタスク変更を取り消す"))}
-        Text(tr("Context: ","共有データ：")+scopes.size+" "+tr("categories","項目")+(if(shareHistory)" · "+tr("Chat history","会話履歴")else ""),style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant,modifier=Modifier.clickable{settingsOpen=true})
+        Text(tr("Context: ","共有データ：")+scopes.size+" "+tr("categories","項目")+(if(shareHistory)" · "+tr("Chat history","会話履歴")else ""),style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant,modifier=Modifier.clickable(enabled=!disabled,onClick=onOpenSettings))
         if(selected==null&&!connectionBusy)TextButton(onClick=loadModels,enabled=!disabled){Text(tr("Retry model connection","モデル接続を再試行"))}
         if(status.isNotBlank())Text(status,color=if(error)MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,style=MaterialTheme.typography.bodySmall)
         Row(Modifier.fillMaxWidth().padding(bottom=6.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
@@ -197,8 +197,7 @@ private fun AiScope.label()=when(this){
             FilledIconButton(onClick={send()},enabled=!disabled&&selected!=null&&prompt.isNotBlank(),modifier=Modifier.size(48.dp)){Icon(Icons.Outlined.ArrowUpward,tr("Send","送信"))}
         }
     }
-    if(settingsOpen)SecretaryPanel(onDismissRequest={settingsOpen=false},title={Text(tr("AI settings","AI設定"))},confirmButton={TextButton(onClick={settingsOpen=false}){Text(tr("Done","完了"))}},text={
-        Column(verticalArrangement=Arrangement.spacedBy(10.dp)){
+    if(settingsOnly)Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom=24.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
             Text(tr("Context & privacy","共有データ・プライバシー"),style=MaterialTheme.typography.titleLarge)
             Text(tr("Only selected categories are sent with each request. By default AI sees today's tasks, not your entire ChatGPT account or its memory.","選択項目のみ送信されます。既定では今日の予定のみで、ChatGPT全体の記憶にはアクセスしません。"),style=MaterialTheme.typography.bodySmall)
             Text(scopes.sortedBy{it.ordinal}.joinToString(" · "){it.label()}.ifBlank{tr("No planner data selected","予定データ未選択")})
@@ -212,9 +211,8 @@ private fun AiScope.label()=when(this){
             Text(tr("History","履歴"),style=MaterialTheme.typography.titleLarge)
             Text(tr("Chats expire after 10 inactive days; only the 10 most recently used chats are kept. Task changes are retained separately.","10日間未使用の会話は削除され、最近使用した10件のみ保持します。タスク変更履歴は別に保存されます。"),style=MaterialTheme.typography.bodySmall)
             FilledTonalButton(onClick={auditOpen=true},modifier=Modifier.fillMaxWidth()){Text(tr("Task changelog","タスク変更履歴"))}
-            FilledTonalButton(onClick={settingsOpen=false;onAccountSettings()},modifier=Modifier.fillMaxWidth()){Text(tr("Account, models & diagnostics","アカウント・モデル・診断"))}
-        }
-    })
+            SettingsLink(Icons.Outlined.AccountCircle,tr("Account, models & diagnostics","アカウント・モデル・診断"),tr("Manage your connection and model","接続とモデルを管理"),onAccountSettings)
+    }
     if(auditOpen)SecretaryPanel(onDismissRequest={auditOpen=false},title={Text(tr("Task changelog","タスク変更履歴"))},confirmButton={TextButton(onClick={auditOpen=false}){Text(tr("Close","閉じる"))}},scrollContent=false,text={
         LazyColumn(Modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(10.dp)){
             if(state.taskAudit.isEmpty())item{Text(tr("No recorded changes yet.","変更履歴はまだありません。"))}
@@ -234,7 +232,7 @@ private fun AiScope.label()=when(this){
             AiScope.entries.forEach{item->Row(verticalAlignment=Alignment.CenterVertically){
                 Checkbox(item in scopes,{on->
                     if(item==AiScope.SHARED_MEMORY&&on){sharingOpen=false;loadShared()}
-                    else scopes=if(on)scopes+item else scopes-item
+                    else {scopes=if(on)scopes+item else scopes-item;if(item==AiScope.SHARED_MEMORY&&!on)sharedSession.clear()}
                 },enabled=!disabled)
                 Column(Modifier.weight(1f)){
                     Text(item.label())
@@ -249,7 +247,7 @@ private fun AiScope.label()=when(this){
             item{Text(tr("Only checked rows from Secretary Memory were loaded. Review them before allowing AI access. Refresh after changing the sheet; this is a session snapshot.","Secretary Memoryのチェック済み行のみ取得しました。AIに送信する前に確認してください。シート変更後は再取得してください。"),style=MaterialTheme.typography.bodySmall)}
             items(sharedMemory.orEmpty()){record->Text(record.topic,style=MaterialTheme.typography.titleSmall);Text(record.value);HorizontalDivider()}
         }
-    },confirmButton={TextButton(onClick={scopes=scopes+AiScope.SHARED_MEMORY;sharedOpen=false}){Text(tr("Include in AI requests","AIへの送信を許可"))}},dismissButton={TextButton(onClick={scopes=scopes-AiScope.SHARED_MEMORY;sharedOpen=false}){Text(tr("Keep private","共有しない"))}})
+    },confirmButton={TextButton(onClick={sharedSession.approve(subject,sharedMemory.orEmpty());scopes=scopes+AiScope.SHARED_MEMORY;sharedOpen=false}){Text(tr("Include in AI requests","AIへの送信を許可"))}},dismissButton={TextButton(onClick={sharedSession.clear();scopes=scopes-AiScope.SHARED_MEMORY;sharedOpen=false}){Text(tr("Keep private","共有しない"))}})
     if(profileOpen) PersonalProfileDialog(memory.profile,{profileOpen=false},{value->saveMemory(memory.copy(profile=value)){profileOpen=false}})
     if(chatsOpen)SecretaryPanel(onDismissRequest={chatsOpen=false},title={Text(tr("Chats","会話"))},scrollContent=false,text={
         LazyColumn(Modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(8.dp)){
