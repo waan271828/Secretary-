@@ -2,6 +2,9 @@
 
 Historical release notes below describe each release at its time, not current limitations.
 
+## v0.21.3 — Clear daily planner actions
+Remove duplicate Preview button. Always display Apply plan in the preview header, disabling it when no flexible task can be scheduled. Explain whether eligible tasks are absent, protected work consumes the budget, or remaining capacity is insufficient. Show a success notification after applying a plan. Device verification pending.
+
 ## v0.21.2 — Planner navigation and explanations
 Daily and weekly planning now open as real activity destinations rather than dialogs. A fixed header and independently measured LazyColumn form/preview provide scrolling, including when the keyboard is visible. Preview explains protected tasks, proposed additions and deferred tasks, shows zero-change plans clearly, and distinguishes weekly priority selections from date changes. Protect active focus tasks during daily scheduling. Added regression coverage for full work budgets and active task protection. Device verification pending.
 

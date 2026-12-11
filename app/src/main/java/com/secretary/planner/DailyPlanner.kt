@@ -98,8 +98,7 @@ internal object DailyPlanner{
         title={Column{Text(tr("Plan my day","今日の計画"),maxLines=1);Text(day.toString(),style=MaterialTheme.typography.bodySmall)}},
         action={
             if(current==null)Button(onClick={generate()},enabled=canPlan){Text(tr("Preview","プレビュー"))}
-            else if(current.slots.isEmpty())Button(onClick={preview=null}){Text(tr("Adjust","調整"))}
-            else Button(onClick={apply(current)}){Text(tr("Apply","適用"))}
+            else Button(onClick={apply(current)},enabled=current.slots.any{it.task!=null}){Text(tr("Apply plan","計画を適用"))}
         },
         content={
                 if(current==null)LazyColumn(Modifier.fillMaxSize(),contentPadding=PaddingValues(start=20.dp,end=20.dp,top=16.dp,bottom=36.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
@@ -144,13 +143,14 @@ internal object DailyPlanner{
                         }
                     }
                   }
-                  item{Button(onClick={generate()},enabled=canPlan,modifier=Modifier.fillMaxWidth()){Text(tr("Preview plan","計画をプレビュー"))}}
                 }else LazyColumn(Modifier.fillMaxSize(),contentPadding=PaddingValues(start=20.dp,end=20.dp,top=16.dp,bottom=36.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
                     item{
-                        Text(tr("Plan preview","計画プレビュー"),style=MaterialTheme.typography.headlineSmall)
+                        val count=current.slots.count{it.task!=null}
+                        Text(if(count>0)tr("Ready to apply","適用できます")else tr("No changes to apply","適用する変更はありません"),style=MaterialTheme.typography.headlineSmall)
+                        Text(if(count>0)tr("Tap Apply plan at the top to save these proposed times to your calendar. Your protected tasks will stay unchanged.","上部の「計画を適用」を押すと、提案された時刻がカレンダーに保存されます。固定タスクは変更されません。")else tr("Your calendar has not changed. Apply plan is disabled because no new tasks fit. Review the reason below, adjust settings, or keep your schedule.","カレンダーは変更されていません。追加可能なタスクがないため適用できません。下の理由を確認し、設定を調整するか、現在の予定を維持してください。"),style=MaterialTheme.typography.bodyMedium)
                         Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
                             OutlinedButton(onClick={preview=null}){Text(tr("Adjust settings","設定を調整"))}
-                            if(current.slots.isEmpty())TextButton(onClick=dismiss){Text(tr("Keep schedule","予定を維持"))}
+                            if(count==0)TextButton(onClick=dismiss){Text(tr("Keep schedule","予定を維持"))}
                         }
                         Card(Modifier.fillMaxWidth()){
                             Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
@@ -159,7 +159,11 @@ internal object DailyPlanner{
                                 Text(tr("New work","追加作業")+": "+minutesLabel(current.slots.filter{it.task!=null}.sumOf{it.minutes}))
                                 Text(tr("Tasks to schedule","計画するタスク")+": "+current.slots.count{it.task!=null})
                                 if(current.estimatedCount>0)Text(tr("Estimated tasks (30 min each): ","30分と推定したタスク：")+current.estimatedCount,style=MaterialTheme.typography.bodySmall)
-                                if(current.slots.isEmpty())Text(if(current.fixedWork>=current.workLimit)tr("No additions: the existing schedule already uses your work budget.","追加なし：現在の予定で作業上限に達しています。")else tr("No flexible tasks fit the remaining time and budget.","残り時間と上限に収まるタスクがありません。"),color=MaterialTheme.colorScheme.error)
+                                if(count==0)Text(when{
+                                    current.deferred.isEmpty()->tr("No eligible flexible tasks. Timed tasks, recurring tasks, reminders, completed tasks, and active focus tasks are not moved.","対象の柔軟なタスクがありません。時刻指定、繰り返し、通知、完了済み、集中中のタスクは移動しません。")
+                                    current.fixedWork>=current.workLimit->tr("Protected work already uses the entire work budget. Keep the schedule or increase the budget only if realistic.","固定作業が作業上限に達しています。現在の予定を維持するか、無理のない範囲で上限を増やしてください。")
+                                    else->tr("Flexible tasks exist, but none fit the remaining time window and work budget.","柔軟なタスクはありますが、残り時間と作業上限に収まるものがありません。")
+                                },color=MaterialTheme.colorScheme.error)
                             }
                         }
                     }
