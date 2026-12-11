@@ -21,6 +21,22 @@ import java.util.UUID
 class DailyUseDeviceTest {
     private val context: Context = ApplicationProvider.getApplicationContext()
 
+    @Test fun restoredTimerRecordsAnExpiredFocusSessionOnlyOnce() {
+        val prefs = context.getSharedPreferences("secretary-focus", Context.MODE_PRIVATE)
+        val end = System.currentTimeMillis() - 2_000L
+        val taskId = UUID.randomUUID().toString()
+        val date = java.time.Instant.ofEpochMilli(end).atZone(java.time.ZoneId.systemDefault()).toLocalDate()
+        prefs.edit().putString("phase", "FOCUS").putInt("focus", 25)
+            .putLong("end", end).putString("task", taskId).apply()
+        FocusTimer(context).tick()
+        val restored = FocusTimer(context)
+        restored.tick()
+        assertFalse(restored.running)
+        assertEquals(Phase.SHORT, restored.phase)
+        assertEquals(25, restored.taskMinutes(date, taskId))
+        assertEquals(1, restored.records().count { it.taskId == taskId })
+    }
+
     @Test fun successiveBackgroundWritesUseThePersistedAuditAndRejectStaleState() {
         val directory = File(context.cacheDir, UUID.randomUUID().toString()).apply { mkdirs() }
         val isolated = object : ContextWrapper(context) {

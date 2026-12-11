@@ -79,10 +79,13 @@ internal object DeviceFeatures{
         try{if(exact(c))am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP,whenMs,p)else am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP,whenMs,p)}
         catch(e:SecurityException){am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP,whenMs,p)}
     }
-    private data class Due(val task:Task,val day:LocalDate,val ms:Long)
-    private fun due(state:State,now:Long):List<Due>{
-        val zone=ZoneId.systemDefault();val today=Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
-        return (0L..1L).flatMap{offset->
+    internal data class Due(val task:Task,val day:LocalDate,val ms:Long) {
+        val key get() = "$ms:${task.id}"
+    }
+    internal fun due(state:State,now:Long,zone:ZoneId=ZoneId.systemDefault()):List<Due>{
+        val today=Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
+        val start=Instant.ofEpochMilli(now - 3_600_000L).atZone(zone).toLocalDate()
+        return (if(start < today) -1L..1L else 0L..1L).flatMap{offset->
             val day=today.plusDays(offset)
             tasksOn(state.tasks,day).filter{!it.isDone(day)&&it.time!=null}.map{Due(it,day,day.atTime(it.time!!).atZone(zone).toInstant().toEpochMilli())}
         }
@@ -98,19 +101,20 @@ internal object DeviceFeatures{
         val tomorrow=LocalDate.now().plusDays(1).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
         schedule(c,next?:tomorrow,pending)
     }
-    fun deliverTasks(c:Context,state:State){
+    @Synchronized fun deliverTasks(c:Context,state:State){
         if(!prefs(c).getBoolean("taskReminders",false))return
         val now=System.currentTimeMillis()
         val sent=c.getSharedPreferences("secretary-reminders",Context.MODE_PRIVATE)
-        val day=LocalDate.now().toString()
-        val previous=if(sent.getString("day","")==day)sent.getStringSet("sent",emptySet()).orEmpty() else emptySet()
-        val candidates=due(state,now).filter{it.ms in (now-60*60*1000)..now&&it.task.id !in previous}
+        // Identify the actual time slot so a postponed reminder can ring again.
+        val previous = sent.getStringSet("deliveredSlots", emptySet()).orEmpty()
+            .filter { (it.substringBefore(':').toLongOrNull() ?: 0L) >= now - 3_600_000L }.toSet()
+        val candidates=due(state,now).filter{it.ms in (now-3_600_000L)..now && it.key !in previous}
         if(candidates.isNotEmpty()&&allowed(c)){
             candidates.groupBy{it.task.reminder}.forEach{(reminder,items)->
                 val names=items.map{title(c,it.task)}
                 notify(c,if(reminder)105 else 101,if(reminder)REMINDERS else TASKS,if(reminder)language(c,"Reminder","リマインダー")else language(c,"Scheduled tasks","予定タスク"),names.take(3).joinToString(" · ")+(if(names.size>3)" +"+(names.size-3) else ""))
             }
-            sent.edit().putString("day",day).putStringSet("sent",previous+candidates.map{it.task.id}).apply()
+            sent.edit().putStringSet("deliveredSlots",previous+candidates.map{it.key}).apply()
         }
         refresh(c,state)
     }
@@ -246,6 +250,11 @@ class ReminderReceiver:BroadcastReceiver(){
 }
 class DeviceEventReceiver:BroadcastReceiver(){
     override fun onReceive(c:Context,intent:Intent){
+        when (intent.action) {
+            Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED, Intent.ACTION_TIME_CHANGED,
+            Intent.ACTION_TIMEZONE_CHANGED, "android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" -> Unit
+            else -> return
+        }
         val p=goAsync()
         Thread{try{runCatching{DeviceFeatures.refresh(c,Store(c).load())};DeviceFeatures.scheduleFocus(c,c.getSharedPreferences("secretary-focus",Context.MODE_PRIVATE).getLong("end",0));BackgroundSync.schedule(c)}finally{p.finish()}}.start()
     }
@@ -278,7 +287,7 @@ class TodayWidget:AppWidgetProvider(){
             Text(tr("Background sync is approximate (15 minutes or longer). Exact alarms require Android permission; without it alerts may be delayed.","バックグラウンド同期は約15分以上の間隔です。正確な通知には権限が必要です。"),style=MaterialTheme.typography.bodySmall)
             if(Build.VERSION.SDK_INT>=31&&!DeviceFeatures.exact(c))GlassTonalButton(onClick={runCatching{c.startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,Uri.parse("package:"+c.packageName)))}}){Text(tr("Allow exact alarms","正確なアラームを許可"))}
             Text(tr("Home screen widgets","ホーム画面のウィジェット"),style=MaterialTheme.typography.titleMedium)
-            SecretaryWidgets.pinControls(c)
+            SecretaryWidgets.PinControls(c)
             Text(tr("Or add Secretary from your launcher widget picker.","ホーム画面のウィジェット一覧からも追加できます。"),style=MaterialTheme.typography.bodySmall)
         }
     },confirmButton={TextButton(onClick=dismiss){Text(tr("Close","閉じる"))}})

@@ -58,13 +58,19 @@ internal fun selectSecretaryIcon(context:android.content.Context,prefs:SharedPre
     return runCatching{
         val changed=(listOf(chosen)+(0..11).filter{it!=chosen}).filter{current(it)!=desired(it)}
         if(android.os.Build.VERSION.SDK_INT>=33&&changed.isNotEmpty()){
-            pm.setComponentEnabledSettings(changed.map{index->PackageManager.ComponentEnabledSetting(component(index),desired(index),PackageManager.DONT_KILL_APP)})
-        }else changed.forEach{index->pm.setComponentEnabledSetting(component(index),desired(index),PackageManager.DONT_KILL_APP)}
+            pm.setComponentEnabledSettings(changed.map { index ->
+                val setting = if (index == chosen) PackageManager.COMPONENT_ENABLED_STATE_ENABLED else PackageManager.COMPONENT_ENABLED_STATE_DISABLED
+                PackageManager.ComponentEnabledSetting(component(index), setting, PackageManager.DONT_KILL_APP)
+            })
+        } else changed.forEach { index ->
+            val setting = if (index == chosen) PackageManager.COMPONENT_ENABLED_STATE_ENABLED else PackageManager.COMPONENT_ENABLED_STATE_DISABLED
+            pm.setComponentEnabledSetting(component(index), setting, PackageManager.DONT_KILL_APP)
+        }
         check((0..11).all{current(it)==desired(it)})
         iconChoice=chosen
         true
     }.getOrElse{
-        prefs.edit().putInt("iconChoice",previous).commit()
+        prefs.edit().putInt("iconChoice",previous).apply()
         iconChoice=previous
         false
     }

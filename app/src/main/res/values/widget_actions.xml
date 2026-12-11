@@ -1,0 +1,18 @@
+<resources>
+    <string name="widget_focus">Focus</string>
+    <string name="widget_reset">Reset</string>
+    <string name="widget_play_pause">Start or pause</string>
+    <string name="widget_next">Switch focus or rest</string>
+    <string name="widget_today">Today</string>
+    <string name="widget_empty_progress">0 / 0</string>
+    <string name="widget_shortcut">Shortcut</string>
+    <string name="widget_new_task">New task</string>
+    <string name="widget_empty_count">0/0</string>
+    <string name="widget_add">Add</string>
+    <string name="widget_checkin">Daily check-in</string>
+    <string name="widget_ai">AI</string>
+    <string name="widget_sync">Sync</string>
+    <string name="widget_complete">Complete</string>
+    <string name="widget_postpone">Postpone</string>
+    <string name="widget_start_focus">Start focus</string>
+</resources>

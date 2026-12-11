@@ -34,5 +34,7 @@ class SheetRefreshTest {
         assertEquals(listOf(updated.copy(id="1")), SheetRefresh.plan(state,listOf(updated)).tasks)
         val removed = TwoWaySync.track(state, state.copy(tasks=emptyList()))
         assertTrue(SheetRefresh.plan(removed, listOf(updated)).tasks.isEmpty())
+        // A disconnected phone can delete its own previously synced task.
+        assertEquals(1, SheetRefresh.plan(state.removeTask(old), listOf(updated)).deletedSkipped)
     }
 }

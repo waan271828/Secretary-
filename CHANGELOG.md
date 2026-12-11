@@ -9,6 +9,8 @@ Historical release notes below describe each release at its time, not current li
 - Continue background synchronization from the exact state saved to disk, including its audit history. A queue of conflicts no longer prevents later items from syncing.
 - Count scheduled recovery in weekly capacity, advance Today after midnight, and offer current dates when rescheduling the backlog.
 - Route focus notifications to the timer, exclude completed one-off tasks from its picker, and consume widget shortcuts once.
+- Offer Today and Tomorrow when moving a task. Recognize postponed reminders as new time slots and handle alarms delivered shortly after midnight.
+- Move file imports and exports off the UI thread. Pause refresh during backup confirmation and guard against stale deletes after resuming.
 - Detect a task changed by sync while its editor was open. Restore the audit history belonging to the selected backup.
 
 ## v0.25.0 — Adaptive planning

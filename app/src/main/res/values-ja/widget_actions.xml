@@ -1,0 +1,18 @@
+<resources>
+    <string name="widget_focus">集中</string>
+    <string name="widget_reset">リセット</string>
+    <string name="widget_play_pause">開始または一時停止</string>
+    <string name="widget_next">集中と休憩の切り替え</string>
+    <string name="widget_today">今日</string>
+    <string name="widget_empty_progress">0 / 0</string>
+    <string name="widget_shortcut">ショートカット</string>
+    <string name="widget_new_task">新規タスク</string>
+    <string name="widget_empty_count">0/0</string>
+    <string name="widget_add">追加</string>
+    <string name="widget_checkin">今日の振り返り</string>
+    <string name="widget_ai">AI</string>
+    <string name="widget_sync">同期</string>
+    <string name="widget_complete">完了</string>
+    <string name="widget_postpone">延期</string>
+    <string name="widget_start_focus">集中を開始</string>
+</resources>

@@ -64,6 +64,15 @@ data class Goal(val id: String = UUID.randomUUID().toString(), val title: String
 data class Checkin(val date: LocalDate, val energy: Int, val motivation: Int, val sleep: Double, val notes: String, val concentration:Int?=null)
 data class State(val tasks: List<Task> = emptyList(), val goals: List<Goal> = emptyList(), val checkins: List<Checkin> = emptyList(), val deletedSheetIds: Set<String> = emptySet(), val pendingSync: Map<String, Map<String,String>> = emptyMap(), val collections:Map<String,CollectionRecord> = emptyMap(), val collectionBase:Map<String,CollectionRecord> = emptyMap(), val collectionPending:Set<String> = emptySet(), val listOrder:List<String> = emptyList(), val taskAudit:List<TaskAudit> = emptyList())
 // Imported list names are preserved; only tasks and homework participate in planning.
+internal fun State.removeTask(task: Task): State {
+    val rawId = task.source["ID"]?.takeIf { it.isNotBlank() }
+        ?: task.id.takeIf { it.startsWith("sheet:") }?.removePrefix("sheet:")
+    return copy(
+        tasks = tasks.filterNot { it.id == task.id },
+        deletedSheetIds = if (rawId == null) deletedSheetIds else deletedSheetIds + "sheet:$rawId"
+    )
+}
+
 fun Task.listName():String = source["Список"]?.takeIf{it.isNotBlank()} ?: "タスク"
 fun Task.isActionable():Boolean = listName() in setOf("タスク","宿題")
 fun tasksOn(tasks: List<Task>, day: LocalDate) = tasks.filter { it.isActionable() && it.occurs(day) }.sortedWith(compareBy<Task> { it.isDone(day) }.thenBy { it.time ?: LocalTime.MAX }.thenByDescending { it.priority })

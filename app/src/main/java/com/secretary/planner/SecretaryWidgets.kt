@@ -71,6 +71,9 @@ internal object SecretaryWidgets{
         v.setChronometerCountDown(R.id.mini_clock,true);v.setChronometer(R.id.mini_clock,SystemClock.elapsedRealtime()+left*1000,null,running)
         v.setTextViewText(R.id.mini_time,String.format(Locale.ROOT,"%02d:%02d",left/60,left%60))
         v.setImageViewResource(R.id.mini_play,if(running)R.drawable.widget_pause else R.drawable.widget_play)
+        v.setContentDescription(R.id.mini_play,if(running)DeviceFeatures.language(c,"Pause","一時停止") else DeviceFeatures.language(c,"Start","開始"))
+        v.setContentDescription(R.id.mini_reset,DeviceFeatures.language(c,"Reset","リセット"))
+        v.setContentDescription(R.id.mini_next,DeviceFeatures.language(c,"Skip phase","フェーズをスキップ"))
         listOf(R.id.mini_play,R.id.mini_reset,R.id.mini_next).forEach{tint(v,it,p.accent)}
         v.setOnClickPendingIntent(R.id.mini_root,DeviceFeatures.screen(c,"focus"))
         v.setOnClickPendingIntent(R.id.mini_play,action(c,"toggle"));v.setOnClickPendingIntent(R.id.mini_reset,action(c,"reset"));v.setOnClickPendingIntent(R.id.mini_next,action(c,"next"))
@@ -93,6 +96,7 @@ internal object SecretaryWidgets{
         val manager=AppWidgetManager.getInstance(c);val ids=manager.getAppWidgetIds(ComponentName(c,type));if(ids.isEmpty())return
         val p=palette(c);val v=RemoteViews(c.packageName,R.layout.shortcut_widget)
         v.setInt(R.id.mini_root,"setBackgroundResource",p.panel);v.setImageViewResource(R.id.mini_icon,icon);tint(v,R.id.mini_icon,p.accent);v.setTextColor(R.id.mini_title,p.text);v.setTextViewText(R.id.mini_title,title)
+        v.setContentDescription(R.id.mini_icon,title)
         v.setOnClickPendingIntent(R.id.mini_root,DeviceFeatures.screen(c,route));manager.updateAppWidget(ids,v)
     }
     fun refresh(c:Context,state:State){
@@ -118,7 +122,7 @@ internal object SecretaryWidgets{
         v.setTextViewText(R.id.mini_detail,DeviceFeatures.language(c,"$recorded min focus · "+if(check)"Checked in"else "Check-in due","集中 $recorded 分 · "+if(check)"記録済み"else "未記録"))
         v.setOnClickPendingIntent(R.id.mini_root,DeviceFeatures.screen(c,"progress"));manager.updateAppWidget(ids,v)
     }
-    @Composable fun pinControls(c:Context){
+    @Composable fun PinControls(c:Context){
         val manager=AppWidgetManager.getInstance(c)
         val widgets=listOf(TodayWidget::class.java to tr("Today tasks","今日のタスク"),PomodoroWidget::class.java to tr("Pomodoro timer","ポモドーロ"),AddTaskWidget::class.java to tr("New task shortcut","新規タスク"),CheckInWidget::class.java to tr("Daily check-in shortcut","振り返り"),ProgressWidget::class.java to tr("Daily progress","今日の進捗"))
         widgets.forEach{(type,title)->GlassTonalButton(onClick={manager.requestPinAppWidget(ComponentName(c,type),null,null)},enabled=manager.isRequestPinAppWidgetSupported,modifier=Modifier.fillMaxWidth()){Text(title)}}
