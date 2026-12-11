@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/widget_root" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:padding="10dp" android:background="@drawable/widget_background">
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/widget_root" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:padding="12dp" android:background="@drawable/widget_background">
 <LinearLayout android:layout_width="match_parent" android:layout_height="36dp" android:gravity="center_vertical" android:orientation="horizontal">
 <TextView android:id="@+id/widget_title" android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent" android:gravity="center_vertical" android:text="Today" android:textSize="20sp" android:textStyle="bold" android:textColor="@color/widget_text"/>
 <TextView android:id="@+id/widget_count" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="0/0" android:textSize="14sp" android:textColor="@color/widget_accent"/>
@@ -9,9 +9,10 @@
 <ListView android:id="@+id/widget_rows" android:layout_width="match_parent" android:layout_height="match_parent" android:divider="@android:color/transparent" android:dividerHeight="2dp" android:scrollbars="vertical"/>
 <TextView android:id="@+id/widget_empty" android:layout_width="match_parent" android:layout_height="match_parent" android:gravity="center" android:textColor="@color/widget_secondary" android:textSize="14sp"/>
 </FrameLayout>
-<LinearLayout android:layout_width="match_parent" android:layout_height="44dp" android:gravity="center" android:orientation="horizontal" android:background="@drawable/widget_action_background">
+<LinearLayout android:id="@+id/widget_actions" android:layout_width="match_parent" android:layout_height="44dp" android:gravity="center" android:orientation="horizontal" android:background="@drawable/widget_action_background">
 <ImageView android:id="@+id/widget_add" android:layout_width="0dp" android:layout_weight="1" android:layout_height="44dp" android:padding="11dp" android:scaleType="centerInside" android:src="@drawable/widget_add" android:tint="@color/widget_accent" android:contentDescription="Add"/>
 <ImageView android:id="@+id/widget_focus" android:layout_width="0dp" android:layout_weight="1" android:layout_height="44dp" android:padding="11dp" android:scaleType="centerInside" android:src="@drawable/widget_timer" android:tint="@color/widget_accent" android:contentDescription="Focus"/>
+<ImageView android:id="@+id/widget_checkin" android:layout_width="0dp" android:layout_weight="1" android:layout_height="44dp" android:padding="11dp" android:scaleType="centerInside" android:src="@drawable/widget_checkin_icon" android:tint="@color/widget_accent" android:contentDescription="Daily check-in"/>
 <ImageView android:id="@+id/widget_ai" android:layout_width="0dp" android:layout_weight="1" android:layout_height="44dp" android:padding="11dp" android:scaleType="centerInside" android:src="@drawable/widget_sparkle" android:tint="@color/widget_accent" android:contentDescription="AI"/>
 <ImageView android:id="@+id/widget_sync" android:layout_width="0dp" android:layout_weight="1" android:layout_height="44dp" android:padding="11dp" android:scaleType="centerInside" android:src="@drawable/widget_sync" android:tint="@color/widget_accent" android:contentDescription="Sync"/>
 </LinearLayout></LinearLayout>

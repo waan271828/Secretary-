@@ -128,7 +128,7 @@ internal object DeviceFeatures{
     }
     fun scheduleFocus(c:Context,end:Long){
         val p=alarm(c,"focus",102){putExtra("end",end)}
-        schedule(c,if(prefs(c).getBoolean("focusAlerts",true)&&allowed(c)&&end>0)maxOf(System.currentTimeMillis()+100,end)else 0,p)
+        schedule(c,if(end>0)maxOf(System.currentTimeMillis()+100,end)else 0,p)
     }
     @Synchronized fun focusFinished(c:Context,end:Long,phase:String){
         if(end<=0||!prefs(c).getBoolean("focusAlerts",true)||!allowed(c))return
@@ -139,6 +139,7 @@ internal object DeviceFeatures{
     }
     internal fun screen(c:Context,route:String):PendingIntent=PendingIntent.getActivity(c,route.hashCode(),Intent(c,MainActivity::class.java).setData(Uri.parse("secretary://screen/"+route)).putExtra("secretary_screen",route).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP),PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
     fun refreshWidget(c:Context,state:State,ids:IntArray?=null){
+        SecretaryWidgets.refresh(c,state)
         val manager=AppWidgetManager.getInstance(c)
         val widgets=ids?:manager.getAppWidgetIds(ComponentName(c,TodayWidget::class.java))
         if(widgets.isEmpty())return
@@ -147,6 +148,7 @@ internal object DeviceFeatures{
         val done=tasks.count{it.isDone(day)}
         for(widget in widgets){
             val views=RemoteViews(c.packageName,R.layout.today_widget)
+            SecretaryWidgets.styleToday(c,views)
             views.setTextViewText(R.id.widget_title,language(c,"Today","今日"))
             views.setTextViewText(R.id.widget_count,"$done/${tasks.size}")
             views.setProgressBar(R.id.widget_progress,maxOf(1,tasks.size),done,false)
@@ -154,6 +156,8 @@ internal object DeviceFeatures{
             views.setOnClickPendingIntent(R.id.widget_add,screen(c,"add"))
             views.setOnClickPendingIntent(R.id.widget_focus,screen(c,"focus"))
             views.setOnClickPendingIntent(R.id.widget_ai,screen(c,"ai"))
+            views.setOnClickPendingIntent(R.id.widget_checkin,screen(c,"checkin"))
+            views.setContentDescription(R.id.widget_checkin,language(c,"Daily check-in","今日の振り返り"))
             views.setOnClickPendingIntent(R.id.widget_sync,alarm(c,"widget_refresh",105))
             views.setContentDescription(R.id.widget_add,language(c,"Add task","タスクを追加"))
             views.setContentDescription(R.id.widget_focus,language(c,"Focus timer","集中タイマー"))
@@ -174,10 +178,13 @@ internal object DeviceFeatures{
 }
 class ReminderReceiver:BroadcastReceiver(){
     override fun onReceive(c:Context,intent:Intent){
+        if(intent.action=="widget_timer"){SecretaryWidgets.timerAction(c,intent.getStringExtra("operation").orEmpty());return}
         if(intent.action=="focus"){
             val p=c.getSharedPreferences("secretary-focus",Context.MODE_PRIVATE)
             val end=intent.getLongExtra("end",0)
-            if(end>0&&p.getLong("end",0)==end&&end<=System.currentTimeMillis())DeviceFeatures.focusFinished(c,end,p.getString("phase","FOCUS")?:"FOCUS")
+            if(end>0&&p.getLong("end",0)==end&&end<=System.currentTimeMillis()){
+                synchronized(AppPresence.lock){if(!AppPresence.active)FocusTimer(c).tick()else DeviceFeatures.focusFinished(c,end,p.getString("phase","FOCUS")?:"FOCUS")}
+            }
             return
         }
         val pending=goAsync()
@@ -257,7 +264,8 @@ class TodayWidget:AppWidgetProvider(){
             Row(verticalAlignment=Alignment.CenterVertically){Text(tr("Background sync","バックグラウンド同期"),Modifier.weight(1f));Switch(bg,{bg=it;save()})}
             Text(tr("Background sync is approximate (15 minutes or longer). Exact alarms require Android permission; without it alerts may be delayed.","バックグラウンド同期は約15分以上の間隔です。正確な通知には権限が必要です。"),style=MaterialTheme.typography.bodySmall)
             if(Build.VERSION.SDK_INT>=31&&!DeviceFeatures.exact(c))GlassTonalButton(onClick={runCatching{c.startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,Uri.parse("package:"+c.packageName)))}}){Text(tr("Allow exact alarms","正確なアラームを許可"))}
-            GlassTonalButton(onClick={val manager=AppWidgetManager.getInstance(c);if(manager.isRequestPinAppWidgetSupported)manager.requestPinAppWidget(ComponentName(c,TodayWidget::class.java),null,null)},enabled=AppWidgetManager.getInstance(c).isRequestPinAppWidgetSupported){Text(tr("Add Today widget","今日のウィジェットを追加"))}
+            Text(tr("Home screen widgets","ホーム画面のウィジェット"),style=MaterialTheme.typography.titleMedium)
+            SecretaryWidgets.pinControls(c)
             Text(tr("Or add Secretary from your launcher widget picker.","ホーム画面のウィジェット一覧からも追加できます。"),style=MaterialTheme.typography.bodySmall)
         }
     },confirmButton={TextButton(onClick=dismiss){Text(tr("Close","閉じる"))}})

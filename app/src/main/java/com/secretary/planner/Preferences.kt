@@ -117,4 +117,5 @@ internal fun selectSecretaryIcon(context:android.content.Context,prefs:SharedPre
   Switch(compactTasks,{compactTasks=it;prefs.edit().putBoolean("compactTasks",it).apply()})
  }
  Text(tr("Task titles are not automatically translated.","タスク名は自動翻訳されません。"),style=MaterialTheme.typography.bodySmall)
+ LaunchedEffect(appTheme,dynamicPalette,accentChoice,appLanguage){kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO){runCatching{DeviceFeatures.refreshWidget(context,Store(context).load())}}}
 }

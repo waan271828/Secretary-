@@ -1,0 +1,4 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/mini_root" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:gravity="center" android:padding="6dp" android:background="@drawable/widget_background">
+<ImageView android:id="@+id/mini_icon" android:layout_width="32dp" android:layout_height="32dp" android:src="@drawable/widget_add" android:padding="3dp" android:contentDescription="Shortcut"/>
+<TextView android:id="@+id/mini_title" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center" android:textSize="12sp" android:maxLines="2" android:textColor="@color/widget_text" android:text="New task"/>
+</LinearLayout>

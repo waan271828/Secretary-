@@ -49,7 +49,7 @@ internal class FocusTimer(private val context:Context) {
  var revision by mutableIntStateOf(0); private set
  val duration:Long get()=when(phase){Phase.FOCUS->focus;Phase.SHORT->short;Phase.LONG->long}*60L
  val running:Boolean get()=end>0
- fun save(){p.edit().putInt("focus",focus).putInt("short",short).putInt("long",long).putInt("cycle",cycle).putString("phase",phase.name).putLong("remaining",remaining).putLong("end",end).putInt("count",count).putString("task",taskId).apply();DeviceFeatures.scheduleFocus(context,end)}
+ fun save(){p.edit().putInt("focus",focus).putInt("short",short).putInt("long",long).putInt("cycle",cycle).putString("phase",phase.name).putLong("remaining",remaining).putLong("end",end).putInt("count",count).putString("task",taskId).apply();DeviceFeatures.scheduleFocus(context,end);SecretaryWidgets.refreshTimer(context)}
  fun reload(){focus=p.getInt("focus",25);short=p.getInt("short",5);long=p.getInt("long",15);cycle=p.getInt("cycle",4);phase=runCatching{Phase.valueOf(p.getString("phase","FOCUS")!!)}.getOrDefault(Phase.FOCUS);remaining=p.getLong("remaining",duration);end=p.getLong("end",0);count=p.getInt("count",0);taskId=p.getString("task","").orEmpty();revision++}
  fun startForTask(id:String):Boolean{tick();if(context.getSharedPreferences("secretary-open-focus",Context.MODE_PRIVATE).getString("task","").orEmpty().isNotBlank()||context.getSharedPreferences("secretary-day-focus",Context.MODE_PRIVATE).getBoolean("enabled:"+LocalDate.now(),false)||running||remaining!=duration)return false;select(Phase.FOCUS);attach(id);startPause();return true}
  fun tick(){if(end>0){remaining=ceil((end-System.currentTimeMillis())/1000.0).toLong().coerceAtLeast(0);if(remaining==0L)finish()}}
@@ -63,7 +63,7 @@ internal class FocusTimer(private val context:Context) {
    count++
    phase=if(count%cycle==0)Phase.LONG else Phase.SHORT
   }else phase=Phase.FOCUS
-  end=0;remaining=duration;save()
+  end=0;remaining=duration;save();SecretaryWidgets.refreshProgressAsync(context)
  }
  fun startPause(){if(running){tick();if(running)end=0}else end=System.currentTimeMillis()+remaining.coerceAtLeast(1)*1000;save()}
  fun skip(){end=0;phase=if(phase==Phase.FOCUS)Phase.SHORT else Phase.FOCUS;remaining=duration;save()}

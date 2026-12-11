@@ -36,7 +36,9 @@ class WidgetTasksService:RemoteViewsService(){
         override fun getViewAt(position:Int):RemoteViews?{
             val task=rows.getOrNull(position)?:return null
             val views=RemoteViews(context.packageName,R.layout.today_widget_row)
+            SecretaryWidgets.styleRow(context,views)
             views.setTextViewText(R.id.widget_task_name,DeviceFeatures.title(context,task))
+            views.setImageViewResource(R.id.widget_check,if(task.reminder)R.drawable.widget_bell else R.drawable.widget_circle)
             val time=task.time?.format(DateTimeFormatter.ofPattern("HH:mm"))?:DeviceFeatures.language(context,"Any time","時刻なし")
             views.setTextViewText(R.id.widget_task_time,time+(if(task.minutes>0)" · ${task.minutes} min" else ""))
             fun fill(operation:String)=Intent().putExtra("id",task.id).putExtra("day",day.toString()).putExtra("operation",operation)
@@ -46,6 +48,7 @@ class WidgetTasksService:RemoteViewsService(){
             views.setContentDescription(R.id.widget_check,DeviceFeatures.language(context,"Complete ","完了：")+DeviceFeatures.title(context,task))
             views.setContentDescription(R.id.widget_task_focus,DeviceFeatures.language(context,"Start focus","集中を開始"))
             views.setContentDescription(R.id.widget_postpone,DeviceFeatures.language(context,"Postpone 15 minutes","15分延期"))
+            views.setViewVisibility(R.id.widget_task_focus,if(task.reminder)View.INVISIBLE else View.VISIBLE)
             views.setViewVisibility(R.id.widget_postpone,if(task.repeat==Repeat.NONE)View.VISIBLE else View.INVISIBLE)
             return views
         }

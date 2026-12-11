@@ -1,0 +1,9 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/mini_root" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:padding="10dp" android:gravity="center" android:background="@drawable/widget_background">
+<TextView android:id="@+id/mini_title" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center" android:text="Focus" android:textStyle="bold" android:textSize="14sp" android:textColor="@color/widget_secondary"/>
+<Chronometer android:id="@+id/mini_clock" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center" android:textSize="30sp" android:textStyle="bold" android:textColor="@color/widget_text" android:countDown="true"/>
+<TextView android:id="@+id/mini_time" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center" android:textSize="30sp" android:textStyle="bold" android:textColor="@color/widget_text" android:visibility="gone"/>
+<LinearLayout android:layout_width="match_parent" android:layout_height="44dp" android:gravity="center">
+<ImageView android:id="@+id/mini_reset" android:layout_width="40dp" android:layout_height="40dp" android:padding="9dp" android:src="@drawable/widget_reset" android:contentDescription="Reset"/>
+<ImageView android:id="@+id/mini_play" android:layout_width="48dp" android:layout_height="44dp" android:padding="10dp" android:src="@drawable/widget_play" android:background="@drawable/widget_action_background" android:contentDescription="Start or pause"/>
+<ImageView android:id="@+id/mini_next" android:layout_width="40dp" android:layout_height="40dp" android:padding="9dp" android:src="@drawable/widget_timer" android:contentDescription="Switch focus or rest"/>
+</LinearLayout></LinearLayout>
