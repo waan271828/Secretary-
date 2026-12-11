@@ -33,6 +33,20 @@ data class Task(val id: String = UUID.randomUUID().toString(), val title: String
     fun occurs(day: LocalDate): Boolean {
         if (unscheduled || day in skipped || (until != null && day > until) || !pattern(day)) return false
         val limit = maxOccurrences ?: return true
+        val step = interval.coerceAtLeast(1).toLong()
+        when (repeat) {
+            Repeat.NONE -> return limit > 0
+            Repeat.DAILY -> return ChronoUnit.DAYS.between(date, day) / step < limit
+            Repeat.YEARLY -> return (day.year.toLong() - date.year) / step < limit
+            Repeat.WEEKLY -> {
+                val selected = weekdays.ifEmpty { setOf(date.dayOfWeek.value) }
+                val week = (ChronoUnit.DAYS.between(date, day) + date.dayOfWeek.value - 1) / 7
+                val beforeStart = selected.count { it < date.dayOfWeek.value }
+                val throughToday = selected.count { it <= day.dayOfWeek.value }
+                return week / step * selected.size + throughToday - beforeStart <= limit
+            }
+            Repeat.MONTHLY -> Unit
+        }
         var n = 0
         var current = date
         while (current <= day) {
