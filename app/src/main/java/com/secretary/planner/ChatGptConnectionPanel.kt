@@ -21,7 +21,7 @@ import androidx.lifecycle.Lifecycle
 import org.json.JSONArray
 import org.json.JSONObject
 
-@Composable internal fun ChatGptConnectionPanel(state:State,applyProposal:(AiProposal,Set<Int>)->Boolean){
+@Composable internal fun ChatGptConnectionPanel(state:State,timer:FocusTimer,dayFocus:DayFocus,protectedIds:Set<String>,canUndo:Boolean,undo:()->Boolean,applyProposal:(AiProposal,Set<Int>)->Boolean){
     val context=LocalContext.current
     val vault=remember{ChatVault(context)}
     val modelPrefs=remember{context.applicationContext.getSharedPreferences("secretary-chat-models",android.content.Context.MODE_PRIVATE)}
@@ -149,7 +149,7 @@ import org.json.JSONObject
                     val account=freshAccount()
                     withContext(Dispatchers.IO){ChatProtocol.respond(account,model,input,instructions)}
                 },
-                applyProposal=applyProposal,onAccountSettings={connectionExpanded=true})
+                applyProposal=applyProposal,onAccountSettings={connectionExpanded=true},timer=timer,dayFocus=dayFocus,protectedIds=protectedIds,canUndo=canUndo,undo=undo)
         }
     }
     

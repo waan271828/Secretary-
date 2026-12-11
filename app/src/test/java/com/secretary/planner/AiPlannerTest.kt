@@ -27,6 +27,23 @@ class AiPlannerTest{
             assertTrue(p.changes.isEmpty());assertNotNull(p.warning)
         }
     }
+    @Test fun undoRestoresOnlyAffectedTasks(){
+        val s=State(tasks=listOf(task))
+        val p=AiPlanner.parse("""{"answer":"Plan","actions":[{"type":"update","id":"a","time":"10:00"}]}""",AiPlanner.context(s,setOf(AiScope.TODAY),day),day)
+        val applied=AiPlanner.apply(s,p,setOf(0))!!
+        assertEquals(s,AiPlanner.undo(applied,p.changes))
+        assertNull(AiPlanner.undo(applied,p.changes,setOf("a")))
+        assertNull(AiPlanner.apply(s,p,setOf(0),setOf("a")))
+        assertNull(AiPlanner.undo(applied.copy(tasks=listOf(task.copy(minutes=70))),p.changes))
+    }
+    @Test fun weeklyScopeAndExplicitMemorySuggestion(){
+        val future=task.copy(date=day.plusDays(2))
+        val context=AiPlanner.context(State(tasks=listOf(future)),setOf(AiScope.WEEK),day)
+        assertTrue(context.editable.containsKey("a"))
+        assertFalse(context.data.has("tracked_activity"))
+        val result=AiPlanner.parse("""{"answer":"Review this memory","actions":[],"memory_suggestion":"Prefer one priority per day"}""",context,day)
+        assertEquals("Prefer one priority per day",result.memorySuggestion)
+    }
     @Test fun widgetPostponeDoesNotMoveRecurringSeries(){
         val now=day.atTime(10,0)
         assertNull(widgetPostpone(task.copy(repeat=Repeat.DAILY),day,now))

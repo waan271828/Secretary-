@@ -30,13 +30,14 @@ private fun AiScope.label()=when(this){
     AiScope.TODAY->tr("Today's tasks","今日のタスク")
     AiScope.BACKLOG->tr("Backlog & upcoming","未計画・今後の予定")
     AiScope.GOALS->tr("Goals","目標")
-    AiScope.STATS->tr("Statistics (14 days)","統計（14日間）")
+    AiScope.STATS->tr("Tracked activity & estimates (14 days)","記録活動と見積もり（14日間）")
     AiScope.CHECKINS->tr("Energy & sleep (no notes)","活力・睡眠（メモなし）")
     AiScope.LISTS->tr("Reference lists","参考リスト")
     AiScope.PROFILE->tr("Personal profile & memory","個人プロフィール・記憶")
     AiScope.SHARED_MEMORY->tr("Shared Sheets memory","Sheets共有メモリ")
+    AiScope.WEEK->tr("Next 7 days","今後7日間")
 }
-@Composable internal fun AiWorkspace(subject:String,state:State,models:List<ChatModel>,selected:String?,select:(String)->Unit,connectionBusy:Boolean,asking:Boolean,setAsking:(Boolean)->Unit,loadModels:()->Unit,infer:suspend(String,JSONArray,String)->String,applyProposal:(AiProposal,Set<Int>)->Boolean,onAccountSettings:()->Unit){
+@Composable internal fun AiWorkspace(subject:String,state:State,models:List<ChatModel>,selected:String?,select:(String)->Unit,connectionBusy:Boolean,asking:Boolean,setAsking:(Boolean)->Unit,loadModels:()->Unit,infer:suspend(String,JSONArray,String)->String,applyProposal:(AiProposal,Set<Int>)->Boolean,onAccountSettings:()->Unit,timer:FocusTimer,dayFocus:DayFocus,protectedIds:Set<String>,canUndo:Boolean,undo:()->Boolean){
     val scope=rememberCoroutineScope()
     var prompt by remember{mutableStateOf("")}
     var pendingQuestion by remember{mutableStateOf<String?>(null)}
@@ -64,6 +65,9 @@ private fun AiScope.label()=when(this){
     val history=memory.active?.turns.orEmpty()
     var proposal by remember{mutableStateOf<AiProposal?>(null)}
     var review by remember{mutableStateOf(false)}
+    var memoryReview by remember{mutableStateOf(false)}
+    var undoReview by remember{mutableStateOf(false)}
+    var memoryDraft by remember{mutableStateOf("")}
     var approved by remember{mutableStateOf<Set<Int>>(emptySet())}
     var status by remember{mutableStateOf("")}
     var error by remember{mutableStateOf(false)}
@@ -119,7 +123,8 @@ private fun AiScope.label()=when(this){
         val chat=base.active?:return
         if(chat.turns.size>=MAX_AI_TURNS){error=true;status=tr("This chat is full. Start a new conversation.","この会話は上限に達しました。新しい会話を開始してください。");return}
         if(AiScope.SHARED_MEMORY in scopes&&sharedMemory==null){error=true;status=tr("Load and review shared memory first.","共有メモリを取得して確認してください。");return}
-        val data=AiPlanner.context(snapshot,scopes,day,memory.profile,sharedMemory.orEmpty())
+        val analytics=if(AiScope.STATS in scopes)Analytics.build(snapshot,day,14,timer.records(),timer::minutes,dayFocus::enabled)else null
+        val data=AiPlanner.context(snapshot,scopes,day,memory.profile,sharedMemory.orEmpty(),analytics,protectedIds)
         val input=AiPlanner.input(question,data,if(shareHistory)chat.turns else emptyList(),appLanguage)
         val language=if(appLanguage=="ja")"Japanese" else "English"
         pendingQuestion=question;setAsking(true);status="";error=false;proposal=null;approved=emptySet();prompt=""
@@ -166,16 +171,24 @@ private fun AiScope.label()=when(this){
         }
             proposal?.let{result->
                 result.warning?.let{Text(it,color=MaterialTheme.colorScheme.error,style=MaterialTheme.typography.bodySmall)}
+                result.memorySuggestion?.let{suggestion->OutlinedButton(onClick={memoryDraft=suggestion;memoryReview=true},enabled=!disabled,modifier=Modifier.fillMaxWidth()){Text(tr("Review memory suggestion","記憶の提案を確認"))}}
                 if(result.changes.isNotEmpty())Button(onClick={review=true;approved=emptySet()},enabled=!disabled,modifier=Modifier.fillMaxWidth()){
                     Text(tr("Review proposed changes","変更提案を確認")+" (${result.changes.size})")
                 }
             }
 
-        if(history.isEmpty())Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
+        if(history.isEmpty())Column(verticalArrangement=Arrangement.spacedBy(4.dp)){
+          Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
             FilledTonalButton(onClick={prompt=tr("Analyze today's workload and suggest priorities.","今日の作業量を分析し優先順位を提案して。")},enabled=!disabled,modifier=Modifier.weight(1f),contentPadding=PaddingValues(8.dp)){Text(tr("Analyze","分析"),maxLines=1)}
             FilledTonalButton(onClick={prompt=tr("Propose a realistic schedule for my remaining tasks, including recovery breaks.","残りのタスクと休憩の現実的な計画を提案して。")},enabled=!disabled,modifier=Modifier.weight(1f),contentPadding=PaddingValues(8.dp)){Text(tr("Plan day","計画"),maxLines=1)}
             FilledTonalButton(onClick={prompt=tr("Review my goals and propose specific next tasks.","目標に向けたタスクを提案して。");scopes=scopes+setOf(AiScope.GOALS,AiScope.BACKLOG,AiScope.TODAY)},enabled=!disabled,modifier=Modifier.weight(1f),contentPadding=PaddingValues(8.dp)){Text(tr("Goals","目標"),maxLines=1)}
         }
+          Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
+            FilledTonalButton(onClick={prompt=tr("Propose a realistic seven-day plan with one or two main priorities per day. Protect appointments and leave recovery time.","固定予定と休憩を確保し、毎日1〜2件の優先事項を含む週間計画を提案して。");scopes=scopes+setOf(AiScope.WEEK,AiScope.TODAY,AiScope.BACKLOG,AiScope.GOALS)},enabled=!disabled,modifier=Modifier.weight(1f)){Text(tr("Plan week","週間計画"))}
+            FilledTonalButton(onClick={prompt=tr("Analyze my recorded work, recovery and wellbeing. Suggest realistic improvements and distinguish missing data from zero activity.","記録した作業、休憩、体調を分析し改善を提案して。未記録とゼロを区別して。");scopes=scopes+setOf(AiScope.STATS,AiScope.CHECKINS)},enabled=!disabled,modifier=Modifier.weight(1f)){Text(tr("Insights","分析"))}
+          }
+        }
+        if(canUndo)TextButton(onClick={undoReview=true},enabled=!disabled){Text(tr("Undo last AI task changes","最後のAIタスク変更を取り消す"))}
         Text(tr("Context: ","共有データ：")+scopes.size+" "+tr("categories","項目")+(if(shareHistory)" · "+tr("Chat history","会話履歴")else ""),style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant,modifier=Modifier.clickable{settingsOpen=true})
         if(selected==null&&!connectionBusy)TextButton(onClick=loadModels,enabled=!disabled){Text(tr("Retry model connection","モデル接続を再試行"))}
         if(status.isNotBlank())Text(status,color=if(error)MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,style=MaterialTheme.typography.bodySmall)
@@ -259,6 +272,19 @@ private fun AiScope.label()=when(this){
             items(history){turn->Text(tr("You","あなた"),style=MaterialTheme.typography.labelMedium);SelectionContainer{Text(turn.question)};Text("Secretary AI",style=MaterialTheme.typography.labelMedium);SelectionContainer{Text(turn.answer)};HorizontalDivider()}
         }
     },confirmButton={TextButton(onClick={historyOpen=false}){Text(tr("Close","閉じる"))}})
+    if(memoryReview){
+        val combined=listOf(memory.profile.memory.trim(),memoryDraft.trim()).filter{it.isNotBlank()}.joinToString("\n")
+        AlertDialog(onDismissRequest={memoryReview=false},title={Text(tr("Save to personal memory?","個人の記憶に保存しますか？"))},text={
+            Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
+                Text(tr("Edit the suggestion before saving. It remains separate from chats and is only sent when profile sharing is enabled.","保存前に編集できます。会話とは別に保持され、プロフィール共有時のみ送信されます。"),style=MaterialTheme.typography.bodySmall)
+                OutlinedTextField(memoryDraft,{memoryDraft=it.take(500)},modifier=Modifier.fillMaxWidth(),minLines=3)
+                if(combined.length>3000)Text(tr("Memory is full. Edit existing memory in AI settings first.","記憶がいっぱいです。AI設定で既存の記憶を編集してください。"),color=MaterialTheme.colorScheme.error)
+            }
+        },confirmButton={Button(enabled=!disabled&&memoryDraft.isNotBlank()&&combined.length<=3000,onClick={
+            saveMemory(memory.copy(profile=memory.profile.copy(memory=combined))){memoryReview=false;proposal=proposal?.copy(memorySuggestion=null)}
+        }){Text(tr("Save memory","記憶を保存"))}},dismissButton={TextButton(onClick={memoryReview=false}){Text(tr("Cancel","キャンセル"))}})
+    }
+    if(undoReview)AlertDialog(onDismissRequest={undoReview=false},title={Text(tr("Undo last AI changes?","最後のAI変更を取り消しますか？"))},text={Text(tr("Restore the previous tasks and remove tasks created by that batch. Undo is refused if affected tasks changed or are active.","以前のタスクを復元し、作成されたタスクを削除します。変更済み・集中中のタスクがある場合は取り消せません。"))},confirmButton={Button(onClick={val ok=undo();undoReview=false;error=!ok;status=if(ok)tr("AI changes undone","AI変更を取り消しました")else tr("Cannot undo: affected tasks changed.","取り消せません：対象タスクが変更されています。")}){Text(tr("Undo","取り消す"))}},dismissButton={TextButton(onClick={undoReview=false}){Text(tr("Cancel","キャンセル"))}})
     val result=proposal
     if(review&&result!=null)AlertDialog(onDismissRequest={review=false},title={Text(tr("Approve task changes","タスク変更を承認"))},text={
         LazyColumn(Modifier.heightIn(max=440.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){

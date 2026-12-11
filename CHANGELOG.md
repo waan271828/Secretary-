@@ -2,6 +2,9 @@
 
 Historical release notes below describe each release at its time, not current limitations.
 
+## v0.22.0 — Intelligent AI
+Opt-in AI context now includes the next seven days and 14-day tracked work/recovery observations separately from estimates. Add weekly plan and insights quick actions, reviewed memory suggestions saved to the encrypted personal profile, and guarded undo of the last approved AI task batch during the current app session. Active focus tasks are excluded from modifications; stale undo is refused. Existing profiles and chats remain compatible. Tests cover context, memory and undo. Device and live AI verification pending.
+
 ## v0.21.3 — Clear daily planner actions
 Remove duplicate Preview button. Always display Apply plan in the preview header, disabling it when no flexible task can be scheduled. Explain whether eligible tasks are absent, protected work consumes the budget, or remaining capacity is insufficient. Show a success notification after applying a plan. Device verification pending.
 
