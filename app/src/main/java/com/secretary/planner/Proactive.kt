@@ -40,9 +40,9 @@ internal class ProactivePreferences(private val p:SharedPreferences){
     var briefing by mutableStateOf(p.getBoolean("proactiveBriefing",false));private set
     var hour by mutableIntStateOf(p.getInt("proactiveBriefingHour",8).coerceIn(6,12));private set
     private var dismissed by mutableStateOf(p.getStringSet("proactiveDismissed",emptySet()).orEmpty().toSet())
-    fun setEnabled(value:Boolean){enabled=value;p.edit().putBoolean("proactiveSuggestions",value).apply()}
-    fun setBriefing(value:Boolean){briefing=value;p.edit().putBoolean("proactiveBriefing",value).apply()}
-    fun setHour(value:Int){hour=value.coerceIn(6,12);p.edit().putInt("proactiveBriefingHour",hour).apply()}
+    fun updateEnabled(value:Boolean){enabled=value;p.edit().putBoolean("proactiveSuggestions",value).apply()}
+    fun updateBriefing(value:Boolean){briefing=value;p.edit().putBoolean("proactiveBriefing",value).apply()}
+    fun updateHour(value:Int){hour=value.coerceIn(6,12);p.edit().putInt("proactiveBriefingHour",hour).apply()}
     fun hidden(day:LocalDate,kind:NudgeKind)=("$day:${kind.name}" in dismissed)
     fun dismiss(day:LocalDate,kind:NudgeKind){dismissed=dismissed.filter{it.startsWith("$day:")}.toSet()+"$day:${kind.name}";p.edit().putStringSet("proactiveDismissed",dismissed).apply()}
 }
