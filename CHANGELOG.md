@@ -4,6 +4,7 @@ Historical release notes below describe each release at its time, not current li
 
 ## v0.25.1 — Daily planning and sync fixes
 
+- Complete or reopen one-off tasks from the task library, including completed items without a date. Scroll through filters on narrow screens.
 - Keep the first completed occurrence of a repeating task in its history while leaving the series open. Postponed homework retains its original list.
 - Preserve pending edits and deletions when importing CSV. Repeated imports recognize tasks originally created on the phone.
 - Continue background synchronization from the exact state saved to disk, including its audit history. A queue of conflicts no longer prevents later items from syncing.

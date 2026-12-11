@@ -75,6 +75,25 @@ class DailyUseDeviceTest {
         ActivityScenario.launch<MainActivity>(launcher).use {
             assertTrue(device.wait(Until.hasObject(By.text("Day focus")), 20_000))
             assertEquals(LocalDate.now(), Store(context).load().tasks.single { it.title == title }.date)
+            fun clickText(label: String) {
+                requireNotNull(device.wait(Until.findObject(By.text(label)), 10_000)) { "Missing $label" }.click()
+            }
+            fun openTaskActions() {
+                requireNotNull(device.wait(Until.findObject(By.desc("Task actions")), 10_000)).click()
+            }
+            clickText("More")
+            clickText("Task library")
+            assertTrue(device.wait(Until.hasObject(By.text(title)), 10_000))
+            openTaskActions()
+            clickText("Complete task")
+            assertTrue(device.wait(Until.gone(By.text(title)), 10_000))
+            clickText("Done")
+            assertTrue(device.wait(Until.hasObject(By.text(title)), 10_000))
+            openTaskActions()
+            clickText("Reopen task")
+            assertTrue(device.wait(Until.gone(By.text(title)), 10_000))
+            val reopened = Store(context).load().tasks.single { it.title == title }
+            assertFalse(reopened.isDone(reopened.date))
         }
     }
 }

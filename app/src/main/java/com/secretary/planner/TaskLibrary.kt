@@ -1,11 +1,12 @@
 package com.secretary.planner
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
@@ -35,7 +36,7 @@ internal fun libraryResults(tasks:List<Task>,query:String,list:String?,filter:Li
     }.sortedWith(compareBy<Task>{libraryCompleted(it)}.thenBy{if(it.unscheduled)LocalDate.MAX else it.date}.thenBy{it.time?:LocalTime.MAX}.thenBy{it.title.lowercase()})
 }
 
-@Composable internal fun TaskLibrary(tasks:List<Task>,pending:Set<String>,modifier:Modifier=Modifier,edit:(Task)->Unit,openDay:(Task)->Unit,remove:(Task)->Unit){
+@Composable internal fun TaskLibrary(tasks:List<Task>,pending:Set<String>,modifier:Modifier=Modifier,edit:(Task)->Unit,openDay:(Task)->Unit,remove:(Task)->Unit,toggle:(Task)->Unit){
     var query by remember{mutableStateOf("")}
     var list by remember{mutableStateOf<String?>(null)}
     var filter by remember{mutableStateOf(LibraryFilter.ACTIVE)}
@@ -59,7 +60,7 @@ internal fun libraryResults(tasks:List<Task>,query:String,list:String?,filter:Li
                 }
                 Text("${results.size} / ${tasks.size}",style=MaterialTheme.typography.labelLarge,color=MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement=Arrangement.spacedBy(6.dp)){
                 FilterChip(filter==LibraryFilter.ACTIVE,{filter=LibraryFilter.ACTIVE},label={Text(tr("Active","未完了"))})
                 FilterChip(filter==LibraryFilter.ALL,{filter=LibraryFilter.ALL},label={Text(tr("All","すべて"))})
                 FilterChip(filter==LibraryFilter.COMPLETED,{filter=LibraryFilter.COMPLETED},label={Text(tr("Done","完了"))})
@@ -69,7 +70,7 @@ internal fun libraryResults(tasks:List<Task>,query:String,list:String?,filter:Li
         LazyColumn(Modifier.weight(1f).fillMaxWidth(),contentPadding=PaddingValues(start=18.dp,end=18.dp,bottom=100.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
             if(results.isEmpty())item{Text(tr("No matching tasks","一致するタスクはありません"),modifier=Modifier.padding(16.dp),color=MaterialTheme.colorScheme.onSurfaceVariant)}
             items(results,key={it.id}){task->
-                Surface(shape=CircleShape,color=if(task.reminder)MaterialTheme.colorScheme.surfaceContainerHighest else MaterialTheme.colorScheme.surfaceContainer,modifier=Modifier.fillMaxWidth().clickable{edit(task)}){
+                Surface(shape=RoundedCornerShape(22.dp),color=if(task.reminder)MaterialTheme.colorScheme.surfaceContainerHighest else MaterialTheme.colorScheme.surfaceContainer,modifier=Modifier.fillMaxWidth().clickable{edit(task)}){
                     Row(Modifier.padding(14.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
                         Icon(if(libraryCompleted(task))Icons.Default.CheckCircle else if(task.reminder)Icons.Default.NotificationsNone else if(task.repeat!=Repeat.NONE)Icons.Default.Repeat else Icons.Default.RadioButtonUnchecked,null,tint=MaterialTheme.colorScheme.primary)
                         Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)){
@@ -82,6 +83,12 @@ internal fun libraryResults(tasks:List<Task>,query:String,list:String?,filter:Li
                         Box{
                             IconButton(onClick={menu=true}){Icon(Icons.Default.MoreVert,tr("Task actions","タスク操作"))}
                             DropdownMenu(expanded=menu,onDismissRequest={menu=false}){
+                                if (task.repeat == Repeat.NONE) {
+                                    DropdownMenuItem(
+                                        text={Text(if (libraryCompleted(task)) tr("Reopen task","未完了に戻す") else tr("Complete task","完了にする"))},
+                                        onClick={menu=false;toggle(task)}
+                                    )
+                                }
                                 DropdownMenuItem(text={Text(tr("Edit","編集"))},onClick={menu=false;edit(task)})
                                 if(!task.unscheduled)DropdownMenuItem(text={Text(tr("View in calendar","カレンダーで表示"))},onClick={menu=false;openDay(task)})
                                 DropdownMenuItem(text={Text(tr("Delete","削除"))},onClick={menu=false;remove(task)})
