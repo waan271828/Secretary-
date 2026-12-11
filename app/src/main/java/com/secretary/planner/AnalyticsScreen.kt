@@ -47,7 +47,6 @@ import java.util.Locale
     val tasks=state.tasks.associateBy{it.id}
     fun number(value:Double?)=value?.let{String.format(Locale.ROOT,"%.1f",it)}?:"—"
     Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(14.dp)){
-        Text(tr("Personal analytics","個人分析"),style=MaterialTheme.typography.headlineMedium)
         Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
             FilterChip(selected=length==7,onClick={length=7},label={Text(tr("7 days","7日間"))})
             FilterChip(selected=length==30,onClick={length=30},label={Text(tr("30 days","30日間"))})

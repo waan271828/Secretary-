@@ -1,0 +1,119 @@
+package com.secretary.planner
+
+import android.content.Context
+import android.content.Intent
+import androidx.test.core.app.ActivityScenario
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.uiautomator.By
+import androidx.test.uiautomator.UiDevice
+import androidx.test.uiautomator.Until
+import org.junit.Assert.*
+import org.junit.Assume.assumeTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.time.LocalDate
+import java.time.LocalTime
+
+@RunWith(AndroidJUnit4::class)
+class ScreenReviewTest {
+    @Test fun reviewDailyScreensOnCleanEmulator() {
+        assumeTrue(InstrumentationRegistry.getArguments().getString("captureScreens") == "true")
+        val context: Context = ApplicationProvider.getApplicationContext()
+        val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
+        val folder = "/data/local/tmp/secretary-screens"
+        device.executeShellCommand("mkdir -p $folder")
+        val store = Store(context)
+        val original = store.load()
+        val today = LocalDate.now()
+        val tasks = listOf(
+            Task(title="Review calculus notes", date=today, time=LocalTime.of(9,30), minutes=45, area=Area.STUDY),
+            Task(title="Japanese conversation", date=today, time=LocalTime.of(12,0), minutes=60, area=Area.JAPANESE),
+            Task(title="Outline the design proposal", date=today, priority=3, minutes=50, area=Area.PROJECT),
+            Task(title="Take a walk", date=today, area=Area.REST, minutes=20),
+            Task(title="Return library books", date=today.minusDays(1)),
+            Task(title="Buy a notebook", date=today, unscheduled=true),
+            Task(title="Morning reading", date=today, completed=setOf(today))
+        )
+        val seeded = requireNotNull(store.updateInactive(original, State(tasks=tasks)))
+        fun picture(name: String) {
+            device.waitForIdle(2000)
+            // Screen readers can see the destination before the theme and
+            // navigation animations finish drawing on a software renderer.
+            android.os.SystemClock.sleep(850)
+            assertEquals("", device.executeShellCommand("screencap -p $folder/$name.png").trim())
+        }
+        fun tab(label: String) {
+            requireNotNull(device.wait(Until.findObject(By.text(label)), 10_000)) { "Missing $label" }.click()
+        }
+        fun icon(label: String) {
+            requireNotNull(device.wait(Until.findObject(By.desc(label)), 10_000)) { "Missing $label" }.click()
+        }
+        fun expect(label: String) {
+            assertTrue("Missing $label", device.wait(Until.hasObject(By.text(label)), 12_000))
+        }
+        try {
+            val launch = Intent(context,MainActivity::class.java).setFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            ActivityScenario.launch<MainActivity>(launch).use { scenario ->
+                assertTrue(device.wait(Until.hasObject(By.text("More")), 15_000))
+                picture("today")
+                icon("Statistics")
+                assertTrue(device.wait(Until.hasObject(By.text("7 days")), 10_000))
+                device.pressBack()
+                assertTrue(device.wait(Until.hasObject(By.text("Agenda")), 10_000))
+                tab("Calendar")
+                expect(agendaDate(today))
+                picture("calendar")
+                icon("Next month")
+                expect(agendaDate(today.plusMonths(1)))
+                device.pressBack()
+                expect("Review calculus notes")
+                tab("Focus")
+                expect("Focus timer")
+                picture("focus")
+                tab("More")
+                expect("Workspace")
+                picture("more")
+                tab("Task library")
+                expect("Active")
+                picture("library")
+                tab("All")
+                icon("Task actions")
+                tab("View in calendar")
+                assertTrue(device.wait(Until.hasObject(By.desc("Next month")), 10_000))
+                device.pressBack()
+                expect("Active")
+                expect("7 / 7")
+                icon("Back")
+                expect("Workspace")
+                device.pressBack()
+                expect("Agenda")
+                icon("Add task")
+                val draft = "A draft in progress"
+                requireNotNull(device.wait(Until.findObject(By.clazz("android.widget.EditText")),10_000)).text=draft
+                expect(draft)
+                scenario.recreate()
+                expect(draft)
+                picture("editor")
+                scenario.onActivity { activity ->
+                    activity.startActivity(Intent(activity,MainActivity::class.java)
+                        .putExtra("secretary_screen","progress"))
+                }
+                icon("Close")
+                tab("Keep editing")
+                expect(draft)
+                icon("Close")
+                tab("Discard")
+                expect("7 days")
+                device.pressBack()
+                expect("Agenda")
+                scenario.onActivity { appTheme="dark" }
+                picture("today-dark")
+                scenario.onActivity { appTheme="system" }
+            }
+        } finally {
+            assertNotNull(store.updateInactive(seeded,original))
+        }
+    }
+}

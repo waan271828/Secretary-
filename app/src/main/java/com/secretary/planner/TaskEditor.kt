@@ -10,6 +10,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.platform.LocalContext
@@ -30,19 +33,19 @@ import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class,ExperimentalLayoutApi::class)
 @Composable internal fun TaskEditor(task:Task?,day:LocalDate,dismiss:()->Unit,save:(Task)->Unit){
-    var reminder by remember{mutableStateOf(task?.reminder?:false)}
-    var title by remember{mutableStateOf(task?.title.orEmpty())}
-    var english by remember{mutableStateOf(task?.english.orEmpty())}
-    var date by remember{mutableStateOf(if(task?.unscheduled==true)null else task?.date?:day)}
-    var time by remember{mutableStateOf(task?.time)}
-    var mins by remember{mutableStateOf((task?.minutes?:30).toString())}
-    var area by remember{mutableStateOf(task?.area?:Area.OTHER)}
-    var repeat by remember{mutableStateOf(task?.repeat?:Repeat.NONE)}
-    var priority by remember{mutableIntStateOf(task?.priority?:2)}
-    var interval by remember{mutableStateOf((task?.interval?:1).toString())}
-    var weekdays by remember{mutableStateOf(task?.weekdays?:emptySet())}
+    var reminder by rememberSaveable{mutableStateOf(task?.reminder?:false)}
+    var title by rememberSaveable{mutableStateOf(task?.title.orEmpty())}
+    var english by rememberSaveable{mutableStateOf(task?.english.orEmpty())}
+    var date by rememberSaveable{mutableStateOf(if(task?.unscheduled==true)null else task?.date?:day)}
+    var time by rememberSaveable{mutableStateOf(task?.time)}
+    var mins by rememberSaveable{mutableStateOf((task?.minutes?:30).toString())}
+    var area by rememberSaveable{mutableStateOf(task?.area?:Area.OTHER)}
+    var repeat by rememberSaveable{mutableStateOf(task?.repeat?:Repeat.NONE)}
+    var priority by rememberSaveable{mutableIntStateOf(task?.priority?:2)}
+    var interval by rememberSaveable{mutableStateOf((task?.interval?:1).toString())}
+    var weekdays by rememberSaveable{mutableStateOf(task?.weekdays?:emptySet())}
     var picker by remember{mutableStateOf("")}
-    var showTranslation by remember{mutableStateOf(english.isNotBlank())}
+    var showTranslation by rememberSaveable{mutableStateOf(english.isNotBlank())}
     val history=task?.completed?.isNotEmpty()==true
     val locale=Locale.forLanguageTag(appLanguage)
     val today=LocalDate.now()
@@ -60,21 +63,29 @@ import java.util.Locale
             monthDay=if(preserve)task?.monthDay else null,monthWeek=if(preserve)task?.monthWeek else null,monthWeekday=if(preserve)task?.monthWeekday else null
         ))
     }
-    Dialog(onDismissRequest=dismiss,properties=DialogProperties(usePlatformDefaultWidth=false,decorFitsSystemWindows=true)){
+    val initialDate = if(task?.unscheduled==true) null else task?.date ?: day
+    val dirty = title != task?.title.orEmpty() || english != task?.english.orEmpty() ||
+        reminder != (task?.reminder ?: false) || date != initialDate || time != task?.time ||
+        mins != (task?.minutes ?: 30).toString() || area != (task?.area ?: Area.OTHER) ||
+        repeat != (task?.repeat ?: Repeat.NONE) || priority != (task?.priority ?: 2) ||
+        interval != (task?.interval ?: 1).toString() || weekdays != task?.weekdays.orEmpty()
+    var discard by remember { mutableStateOf(false) }
+    fun close() { if (dirty) discard=true else dismiss() }
+    val focus = remember { FocusRequester() }
+    Dialog(onDismissRequest={close()},properties=DialogProperties(usePlatformDefaultWidth=false,decorFitsSystemWindows=true)){
         Surface(Modifier.fillMaxWidth().heightIn(max=(LocalConfiguration.current.screenHeightDp.dp-32.dp).coerceAtLeast(120.dp)).fillMaxHeight().safeDrawingPadding().imePadding(),color=MaterialTheme.colorScheme.background){
             Scaffold(modifier=Modifier.fillMaxSize(),contentWindowInsets=WindowInsets(0,0,0,0),
                 topBar={TopAppBar(windowInsets=WindowInsets(0,0,0,0),title={Text(if(task==null)tr("New item","新規項目") else tr("Edit item","項目を編集"),fontWeight=FontWeight.SemiBold)},
-                    navigationIcon={IconButton(onClick=dismiss){Icon(Icons.Default.Close,tr("Close","閉じる"))}},
+                    navigationIcon={IconButton(onClick={close()}){Icon(Icons.Default.Close,tr("Close","閉じる"))}},
                     actions={Button(enabled=valid,onClick={submit()},modifier=Modifier.padding(end=12.dp)){Text(tr("Save","保存"))}})}
             ){padding->
                 Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(start=20.dp,end=20.dp,top=12.dp,bottom=28.dp),verticalArrangement=Arrangement.spacedBy(16.dp)){
+                    LaunchedEffect(Unit) { if(task==null && title.isEmpty()) focus.requestFocus() }
                     TextField(value=title,onValueChange={title=it},placeholder={Text(tr("What needs to be done?","何をしますか？"))},label={Text(tr("Task name","タスク名"))},
-                        modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(20.dp),textStyle=MaterialTheme.typography.titleLarge,
+                        modifier=Modifier.fillMaxWidth().focusRequester(focus),shape=RoundedCornerShape(20.dp),textStyle=MaterialTheme.typography.titleLarge,
                         colors=TextFieldDefaults.colors(focusedIndicatorColor=androidx.compose.ui.graphics.Color.Transparent,unfocusedIndicatorColor=androidx.compose.ui.graphics.Color.Transparent),maxLines=3)
-                    if(showTranslation)OutlinedTextField(english,{english=it},label={Text(tr("English translation (optional)","英語訳（任意）"))},modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(16.dp))
-                    else TextButton(onClick={showTranslation=true}){Icon(Icons.Default.Translate,null,Modifier.size(18.dp));Spacer(Modifier.width(8.dp));Text(tr("Add English translation","英語訳を追加"))}
                     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
-                        Icon(Icons.Default.NotificationsNone,null,Modifier.size(22.dp));Spacer(Modifier.width(12.dp));Column(Modifier.weight(1f)){Text(tr("Reminder","リマインダー"),style=MaterialTheme.typography.titleMedium);Text(tr("A notification, not planned work time","通知のみ・作業時間に含めない"),style=MaterialTheme.typography.bodySmall)};Switch(reminder,{reminder=it})
+                        Icon(Icons.Default.NotificationsNone,null,Modifier.size(22.dp));Spacer(Modifier.width(12.dp));Column(Modifier.weight(1f)){Text(tr("Reminder","リマインダー"),style=MaterialTheme.typography.titleMedium);Text(tr("Exclude from planned work time","作業時間に含めない"),style=MaterialTheme.typography.bodySmall)};Switch(reminder,{reminder=it})
                     }
                     EditorGroup(tr("Schedule","スケジュール"),Icons.Default.DateRange){
                         FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp)){
@@ -92,6 +103,8 @@ import java.util.Locale
                         }
                         OutlinedTextField(mins,{mins=it.filter(Char::isDigit).take(4)},label={Text(tr("Custom minutes","分数を指定"))},singleLine=true,keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number),isError=duration==null||duration !in 0..1440,modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(16.dp))
                     }
+                    if(showTranslation)OutlinedTextField(english,{english=it},label={Text(tr("English translation (optional)","英語訳（任意）"))},modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(16.dp))
+                    else TextButton(onClick={showTranslation=true}){Icon(Icons.Default.Translate,null,Modifier.size(18.dp));Spacer(Modifier.width(8.dp));Text(tr("Add English translation","英語訳を追加"))}
                     EditorGroup(tr("Category","カテゴリ"),Icons.Default.Label){
                         FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp)){
                             Area.entries.forEach{item->FilterChip(selected=area==item,onClick={area=item},label={Text(item.display())})}
@@ -124,13 +137,18 @@ import java.util.Locale
                 }
             }
         }
+        if (discard) AlertDialog(
+            onDismissRequest={discard=false},
+            title={Text(tr("Discard changes?","変更を破棄しますか？"))},
+            confirmButton={TextButton(onClick=dismiss){Text(tr("Discard","破棄"),color=MaterialTheme.colorScheme.error)}},
+            dismissButton={TextButton(onClick={discard=false}){Text(tr("Keep editing","編集を続ける"))}}
+        )
         val context=LocalContext.current
         val config=remember(appLanguage,context){Configuration(context.resources.configuration).apply{setLocale(locale)}}
         val localized=remember(config,context){context.createConfigurationContext(config)}
         CompositionLocalProvider(LocalContext provides localized,LocalConfiguration provides config){
             if(picker=="date"){
-                val dateState=rememberDatePickerState(initialSelectedDateMillis=(date?:today).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli())
-                DatePickerDialog(onDismissRequest={picker=""},confirmButton={TextButton(onClick={dateState.selectedDateMillis?.let{date=Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate()};picker=""}){Text(tr("Select","選択"))}},dismissButton={TextButton(onClick={picker=""}){Text(tr("Cancel","キャンセル"))}}){DatePicker(state=dateState)}
+                ScheduleDatePicker(date?:today,{picker=""}) { date=it;picker="" }
             }
             if(picker=="time"){
                 val timeState=rememberTimePickerState(initialHour=time?.hour?:9,initialMinute=time?.minute?:0,is24Hour=true)
@@ -138,6 +156,16 @@ import java.util.Locale
             }
         }
     }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable internal fun ScheduleDatePicker(initial: LocalDate, dismiss: () -> Unit, select: (LocalDate) -> Unit) {
+    val dateState=rememberDatePickerState(initialSelectedDateMillis=initial.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli())
+    DatePickerDialog(onDismissRequest=dismiss,confirmButton={
+        TextButton(enabled=dateState.selectedDateMillis!=null,onClick={
+            dateState.selectedDateMillis?.let { select(Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate()) }
+        }) { Text(tr("Select","選択")) }
+    },dismissButton={TextButton(onClick=dismiss){Text(tr("Cancel","キャンセル"))}}) { DatePicker(state=dateState) }
 }
 
 @Composable private fun EditorGroup(title:String,icon:ImageVector,content:@Composable ColumnScope.()->Unit){

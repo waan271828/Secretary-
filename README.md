@@ -5,7 +5,15 @@
 <p align="center">A personal planner for Android — organize your day, focus, and move toward your goals.</p>
 <p align="center"><a href="README.md">English</a> · <a href="README.zh-CN.md">简体中文</a> · <a href="README.ja.md">日本語</a> · <a href="README.ru.md">Русский</a></p>
 
-> Version 0.25.1 includes adaptive planning and fixes for offline task edits, recurring homework, and Google Sheets synchronization.
+> Version 0.26.0 brings your agenda to the top of Today and keeps your place when you switch between search, Calendar and a task.
+
+## Daily shortcuts
+
+- On **Today**, tap **+** to capture a task, the circle beside it to complete it, or the title to edit it. Use **Undo** to reverse a completion. Tap the progress ring to open **Statistics**.
+- Start a session with the play button or choose **Start focus** from a task menu. Pause or resume on Today and open **Focus** for the full timer.
+- Turn on **Day focus** to work on one or two priorities without a countdown.
+- Use the search icon to open the **Task library**. Choose **View in calendar** from a task menu, then use Back to return to the same search.
+- On **Calendar**, select a date before tapping **+**. Tap **Today** in the month header to jump back to the current date.
 
 ## What it does
 

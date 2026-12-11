@@ -84,4 +84,30 @@ internal class OpenFocus(private val context:Context){
     })
 }
 
-@Composable internal fun OpenFocusPanel(session:OpenFocus,timer:FocusTimer,task:Task?,day:LocalDate,activeTitle:String?=null){GlassOpenFocusDashboard(session,timer,task,day,activeTitle)}
+@Composable internal fun PriorityFocus(
+    session: OpenFocus, timer: FocusTimer, day: LocalDate, eligible: List<Task>,
+    ids: List<String>, activeTitle: String?, choose: (List<String>) -> Unit, onStats: () -> Unit
+) {
+    val priorities = ids.mapNotNull { id -> eligible.find { it.id==id } }.take(2)
+    var selectedId by remember(ids) { mutableStateOf<String?>(null) }
+    var picking by remember { mutableStateOf(false) }
+    val selected = priorities.find { it.id==selectedId } ?: priorities.firstOrNull()
+    Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(14.dp)) {
+        Text(tr("Day focus","一日集中"),style=MaterialTheme.typography.headlineMedium,fontWeight=FontWeight.Bold)
+        if (!session.active && priorities.size > 1) {
+            Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                priorities.forEach { task ->
+                    FilterChip(selected=task==selected,onClick={selectedId=task.id},modifier=Modifier.weight(1f),
+                        label={Text(task.displayTitle(),maxLines=2,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis)})
+                }
+            }
+        }
+        GlassOpenFocusDashboard(session,timer,selected,day,activeTitle,onStats)
+        if (!session.active) {
+            if (eligible.isEmpty()) Text(tr("Add a task on Today to start a priority session.","今日にタスクを追加して集中を始めましょう。"))
+            else GlassTonalButton({picking=true},Modifier.fillMaxWidth()) { Text(tr("Choose priorities","優先事項を選択")) }
+        }
+        FocusSummary(timer)
+    }
+    if (picking) DayPriorityPicker(eligible,ids,{picking=false},{choose(it);picking=false})
+}

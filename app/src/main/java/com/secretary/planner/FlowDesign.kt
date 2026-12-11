@@ -4,6 +4,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.Spring
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
@@ -43,82 +44,12 @@ internal fun flowDestinations()=listOf(
 )
 internal fun flowSelected(tab:Int)=if(tab in setOf(0,1,4,5))tab else 8
 
-@Composable internal fun FlowOverview(day:LocalDate,tasks:List<Task>,onPlan:()->Unit,onCheckIn:()->Unit,check:Checkin?,weekly:Boolean=false){
-    val colors=MaterialTheme.colorScheme
-    val done=tasks.count{it.isDone(day)}
-    val fraction=if(tasks.isEmpty())0f else done.toFloat()/tasks.size
-    val progress by animateFloatAsState(fraction,secretarySpring(),label="today progress")
-    val work=tasks.filter{!it.reminder&&!it.isDone(day)&&it.area!=Area.REST}.sumOf{it.minutes}
-    val rest=tasks.filter{!it.reminder&&!it.isDone(day)&&it.area==Area.REST}.sumOf{it.minutes}
-    Surface(Modifier.fillMaxWidth().secretaryGlass(RoundedCornerShape(26.dp)),shape=RoundedCornerShape(26.dp),color=Color.Transparent){
-        Column(Modifier.padding(18.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
-            Row(verticalAlignment=Alignment.CenterVertically){
-                Column(Modifier.weight(1f)){
-                    Text(tr("Daily progress","今日の進捗"),style=MaterialTheme.typography.labelLarge,color=colors.onSurfaceVariant)
-                    Row(verticalAlignment=Alignment.Bottom){
-                        Text(done.toString(),style=MaterialTheme.typography.displaySmall,fontWeight=FontWeight.SemiBold,color=colors.primary)
-                        Text(" / "+tasks.size,style=MaterialTheme.typography.headlineSmall,color=colors.onSurfaceVariant,modifier=Modifier.padding(bottom=3.dp))
-                    }
-                    Text(tr("Tasks completed","完了したタスク"),style=MaterialTheme.typography.bodySmall,color=colors.onSurfaceVariant)
-                }
-                Box(Modifier.size(70.dp),contentAlignment=Alignment.Center){
-                    CircularProgressIndicator(progress={progress},modifier=Modifier.fillMaxSize(),strokeWidth=7.dp,trackColor=colors.surfaceVariant)
-                    Text((fraction*100).toInt().toString()+"%",style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.SemiBold)
-                }
-            }
-            HorizontalDivider(color=colors.outlineVariant.copy(alpha=.65f))
-            Row(horizontalArrangement=Arrangement.spacedBy(12.dp)){
-                FlowMiniMetric(tr("Work left","残りの作業"),minutesLabel(work),Icons.Default.Schedule,Modifier.weight(1f))
-                FlowMiniMetric(tr("Rest left","残りの休憩"),minutesLabel(rest),Icons.Default.SelfImprovement,Modifier.weight(1f))
-            }
-            Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                Button(onClick=onPlan,modifier=Modifier.weight(1f),contentPadding=PaddingValues(horizontal=10.dp,vertical=10.dp)){
-                    Icon(Icons.Outlined.AutoAwesome,null,Modifier.size(18.dp));Spacer(Modifier.width(6.dp));Text(if(weekly)tr("Plan week","週間計画")else tr("Plan day","計画を作成"),maxLines=1)
-                }
-                GlassTonalButton(onClick=onCheckIn,modifier=Modifier.weight(1f),contentPadding=PaddingValues(horizontal=10.dp,vertical=10.dp)){
-                    Icon(Icons.Default.Bolt,null,Modifier.size(18.dp));Spacer(Modifier.width(6.dp));Text(check?.let{tr("Energy ","活力 ")+it.energy+"/10"}?:tr("Check-in","振り返り"),maxLines=1)
-                }
-            }
-        }
-    }
-}
-@Composable private fun FlowMiniMetric(label:String,value:String,icon:ImageVector,modifier:Modifier){
-    Row(modifier,verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(9.dp)){
-        Icon(icon,null,tint=MaterialTheme.colorScheme.primary,modifier=Modifier.size(21.dp))
-        Column{
-            Text(label,style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.onSurfaceVariant,maxLines=1)
-            Text(value,style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.SemiBold,maxLines=1)
-        }
-    }
-}
-
-@Composable internal fun FlowNext(task:Task?,day:LocalDate,focusRunning:Boolean,onOpen:()->Unit,onFocus:()->Unit){
-    val colors=MaterialTheme.colorScheme
-    val now=LocalTime.now()
-    val label=if(task==null)tr("All caught up","すべて完了")else if(task.time!=null&&day==LocalDate.now()&&task.time<=now)tr("Up next · scheduled earlier","次のタスク・予定時刻を経過")else tr("Up next","次のタスク")
-    Surface(Modifier.fillMaxWidth(),shape=RoundedCornerShape(24.dp),color=colors.primaryContainer,contentColor=colors.onPrimaryContainer){
-        Column(Modifier.padding(17.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
-            Row(verticalAlignment=Alignment.CenterVertically){
-                Icon(Icons.Default.Bolt,null,Modifier.size(19.dp));Spacer(Modifier.width(6.dp))
-                Text(label,style=MaterialTheme.typography.labelLarge)
-            }
-            if(task==null)Text(tr("Your scheduled tasks are complete. Take a break or review your goals.","予定タスクは完了しました。休憩するか目標を確認しましょう。"),style=MaterialTheme.typography.bodyMedium)
-            else{
-                Text(task.displayTitle(),style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.SemiBold,maxLines=3,overflow=TextOverflow.Ellipsis)
-                Text(listOfNotNull(task.time?.toString(),if(task.minutes>0)minutesLabel(task.minutes)else null,task.area.display()).joinToString(" · "),style=MaterialTheme.typography.bodySmall)
-                Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                    Button(onClick=onFocus,modifier=Modifier.weight(1f)){Icon(if(focusRunning)Icons.Outlined.Timer else Icons.Default.PlayArrow,null,Modifier.size(19.dp));Spacer(Modifier.width(6.dp));Text(if(focusRunning)tr("Open timer","タイマー")else tr("Focus","集中"))}
-                    OutlinedButton(onClick=onOpen){Text(tr("Details","詳細"))}
-                }
-            }
-        }
-    }
-}
 @Composable internal fun FlowSectionTitle(title:String,count:Int?=null,expanded:Boolean?=null,onToggle:(()->Unit)?=null){
-    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
+    val action = if(onToggle!=null) Modifier.heightIn(min=48.dp).clickable(onClick=onToggle) else Modifier
+    Row(Modifier.fillMaxWidth().then(action),verticalAlignment=Alignment.CenterVertically){
         Text(title,style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Medium,modifier=Modifier.weight(1f))
         if(count!=null)Text(count.toString(),style=MaterialTheme.typography.labelLarge,color=MaterialTheme.colorScheme.onSurfaceVariant)
-        if(onToggle!=null)IconButton(onClick=onToggle){
+        if(onToggle!=null)Box(Modifier.size(48.dp),contentAlignment=Alignment.Center){
             val angle by animateFloatAsState(if(expanded==true)180f else 0f,secretarySpring(),label="section arrow")
             Icon(Icons.Default.ExpandMore,if(expanded==true)tr("Collapse","折りたたむ")else tr("Expand","展開"),modifier=Modifier.graphicsLayer{rotationZ=angle})
         }
@@ -127,9 +58,9 @@ internal fun flowSelected(tab:Int)=if(tab in setOf(0,1,4,5))tab else 8
 @Composable internal fun FlowMore(goalCount:Int,listCount:Int,onGo:(Int)->Unit,onSettings:()->Unit,onCheckIn:()->Unit,onDevice:()->Unit){
     Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(16.dp)){
         Text(tr("Workspace","ワークスペース"),style=MaterialTheme.typography.headlineMedium,fontWeight=FontWeight.SemiBold)
-        Row(horizontalArrangement=Arrangement.spacedBy(10.dp)){
-            WorkspaceTile(Icons.Outlined.Flag,tr("Goals & projects","目標・プロジェクト"),goalCount.toString()+" "+tr("items","件"),{onGo(2)},Modifier.weight(1f))
-            WorkspaceTile(Icons.Outlined.BarChart,tr("Statistics","統計"),tr("Your activity","活動記録"),{onGo(3)},Modifier.weight(1f))
+        Row(Modifier.height(IntrinsicSize.Max),horizontalArrangement=Arrangement.spacedBy(10.dp)){
+            WorkspaceTile(Icons.Outlined.Flag,tr("Goals & projects","目標・プロジェクト"),goalCount.toString()+" "+tr("items","件"),{onGo(2)},Modifier.weight(1f).fillMaxHeight())
+            WorkspaceTile(Icons.Outlined.BarChart,tr("Statistics","統計"),tr("Your activity","活動記録"),{onGo(3)},Modifier.weight(1f).fillMaxHeight())
         }
         Text(tr("Organize","整理"),style=MaterialTheme.typography.labelLarge,color=MaterialTheme.colorScheme.onSurfaceVariant)
         MenuGroup{

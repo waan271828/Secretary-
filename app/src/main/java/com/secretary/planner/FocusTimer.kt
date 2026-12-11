@@ -97,11 +97,11 @@ private fun Phase.display()=when(this){Phase.FOCUS->tr("Focus","集中");Phase.S
   }}
  }}
 }
-@Composable internal fun FocusScreen(timer:FocusTimer,tasks:List<Task>){
+@Composable internal fun FocusScreen(timer:FocusTimer,tasks:List<Task>,onStats:()->Unit){
  var taskMenu by remember{mutableStateOf(false)}
  Column(Modifier.fillMaxWidth(),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(16.dp)){
-  Text(tr("Pomodoro","ポモドーロ"),style=MaterialTheme.typography.titleMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
-  GlassTimerDashboard(timer,tasks.find{it.id==timer.taskId}?.displayTitle(),{timer.startPause()})
+  Text(tr("Focus timer","集中タイマー"),Modifier.fillMaxWidth(),style=MaterialTheme.typography.headlineMedium,fontWeight=FontWeight.Bold)
+  GlassTimerDashboard(timer,tasks.find{it.id==timer.taskId}?.displayTitle(),{timer.startPause()},onStats)
   Box(Modifier.fillMaxWidth()){
    GlassTonalButton(onClick={taskMenu=true},enabled=!timer.running&&timer.remaining==timer.duration,modifier=Modifier.fillMaxWidth()){Text(tasks.find{it.id==timer.taskId}?.displayTitle() ?: tr("Choose task (optional)","タスクを選択（任意）"),maxLines=1)}
    if(taskMenu)FocusTaskPicker(tasks.filterNot{libraryCompleted(it)||it.isDone(LocalDate.now())},timer.taskId,{taskMenu=false},{id->timer.attach(id);taskMenu=false})
@@ -197,7 +197,7 @@ private fun Phase.display()=when(this){Phase.FOCUS->tr("Focus","集中");Phase.S
   Column(Modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(8.dp)){
    OutlinedTextField(query,{query=it},modifier=Modifier.fillMaxWidth(),singleLine=true,shape=RoundedCornerShape(24.dp),placeholder={Text(tr("Search tasks","タスクを検索"))},leadingIcon={Icon(Icons.Outlined.Search,null)})
    LazyColumn(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(6.dp)){
-    item{Surface(onClick={choose("")},shape=CircleShape,color=MaterialTheme.colorScheme.surfaceContainerLow){Row(Modifier.fillMaxWidth().padding(14.dp),verticalAlignment=Alignment.CenterVertically){Text(tr("No task / automatic","タスクなし・自動"),Modifier.weight(1f));if(selected.isEmpty())Icon(Icons.Outlined.Check,null)}}}
+    item{Surface(onClick={choose("")},shape=CircleShape,color=MaterialTheme.colorScheme.surfaceContainerLow){Row(Modifier.fillMaxWidth().padding(14.dp),verticalAlignment=Alignment.CenterVertically){Text(tr("No task","タスクなし"),Modifier.weight(1f));if(selected.isEmpty())Icon(Icons.Outlined.Check,null)}}}
     items(tasks.filter{it.displayTitle().contains(query,true)||it.title.contains(query,true)},key={it.id}){task->
      Surface(onClick={choose(task.id)},shape=CircleShape,color=MaterialTheme.colorScheme.surfaceContainerLow){Row(Modifier.fillMaxWidth().padding(14.dp),verticalAlignment=Alignment.CenterVertically){Text(task.displayTitle(),Modifier.weight(1f));if(task.id==selected)Icon(Icons.Outlined.Check,null)}}
     }

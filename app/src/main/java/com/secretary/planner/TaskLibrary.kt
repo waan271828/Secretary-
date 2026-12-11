@@ -11,6 +11,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -36,17 +37,29 @@ internal fun libraryResults(tasks:List<Task>,query:String,list:String?,filter:Li
     }.sortedWith(compareBy<Task>{libraryCompleted(it)}.thenBy{if(it.unscheduled)LocalDate.MAX else it.date}.thenBy{it.time?:LocalTime.MAX}.thenBy{it.title.lowercase()})
 }
 
-@Composable internal fun TaskLibrary(tasks:List<Task>,pending:Set<String>,modifier:Modifier=Modifier,edit:(Task)->Unit,openDay:(Task)->Unit,remove:(Task)->Unit,toggle:(Task)->Unit){
-    var query by remember{mutableStateOf("")}
-    var list by remember{mutableStateOf<String?>(null)}
-    var filter by remember{mutableStateOf(LibraryFilter.ACTIVE)}
+@Composable internal fun TaskLibrary(tasks:List<Task>,pending:Set<String>,modifier:Modifier=Modifier,reset:Int=0,edit:(Task)->Unit,openDay:(Task)->Unit,remove:(Task)->Unit,toggle:(Task)->Unit){
+    var query by rememberSaveable(reset){mutableStateOf("")}
+    var list by rememberSaveable(reset){mutableStateOf<String?>(null)}
+    var filter by rememberSaveable(reset){mutableStateOf(LibraryFilter.ACTIVE)}
     var listsOpen by remember{mutableStateOf(false)}
     val lists=remember(tasks){tasks.map(::libraryList).distinct().sorted()}
-    val results=remember(tasks,query,list,filter){libraryResults(tasks,query,list,filter)}
+    val selectedList = list?.takeIf { it in lists }
+    LaunchedEffect(selectedList) { if(selectedList==null) list=null }
+    val results=remember(tasks,query,selectedList,filter){libraryResults(tasks,query,selectedList,filter)}
+    val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
+    val scroll = androidx.compose.foundation.lazy.rememberLazyListState()
+    var previous by remember { mutableStateOf(Triple(query,selectedList,filter)) }
+    LaunchedEffect(query,selectedList,filter) {
+        val current = Triple(query,selectedList,filter)
+        if (current!=previous) scroll.scrollToItem(0)
+        previous = current
+    }
     Column(modifier.fillMaxSize()){
         Column(Modifier.fillMaxWidth().padding(horizontal=18.dp,vertical=10.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
-            Text(tr("Task library","タスク一覧"),style=MaterialTheme.typography.headlineMedium,fontWeight=FontWeight.Bold)
-            OutlinedTextField(query,{query=it},modifier=Modifier.fillMaxWidth(),singleLine=true,shape=RoundedCornerShape(24.dp),placeholder={Text(tr("Search titles or translations","タイトル・翻訳を検索"))},leadingIcon={Icon(Icons.Default.Search,null)},trailingIcon={if(query.isNotBlank())IconButton(onClick={query=""}){Icon(Icons.Default.Close,tr("Clear search","検索を消去"))}})
+            OutlinedTextField(query,{query=it},modifier=Modifier.fillMaxWidth(),singleLine=true,
+                keyboardOptions=androidx.compose.foundation.text.KeyboardOptions(imeAction=androidx.compose.ui.text.input.ImeAction.Search),
+                keyboardActions=androidx.compose.foundation.text.KeyboardActions(onSearch={focusManager.clearFocus()}),
+                shape=RoundedCornerShape(20.dp),placeholder={Text(tr("Search tasks","タスクを検索"))},leadingIcon={Icon(Icons.Default.Search,null)},trailingIcon={if(query.isNotBlank())IconButton(onClick={query=""}){Icon(Icons.Default.Close,tr("Clear search","検索を消去"))}})
             Row(horizontalArrangement=Arrangement.spacedBy(8.dp),verticalAlignment=Alignment.CenterVertically){
                 Box(Modifier.weight(1f)){
                     OutlinedButton(onClick={listsOpen=true},modifier=Modifier.fillMaxWidth()){
@@ -67,8 +80,13 @@ internal fun libraryResults(tasks:List<Task>,query:String,list:String?,filter:Li
                 FilterChip(filter==LibraryFilter.RECURRING,{filter=LibraryFilter.RECURRING},label={Text(tr("Repeat","繰り返し"))})
             }
         }
-        LazyColumn(Modifier.weight(1f).fillMaxWidth(),contentPadding=PaddingValues(start=18.dp,end=18.dp,bottom=100.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
-            if(results.isEmpty())item{Text(tr("No matching tasks","一致するタスクはありません"),modifier=Modifier.padding(16.dp),color=MaterialTheme.colorScheme.onSurfaceVariant)}
+        LazyColumn(Modifier.weight(1f).fillMaxWidth(),state=scroll,contentPadding=PaddingValues(start=18.dp,end=18.dp,bottom=24.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+            if(results.isEmpty())item{
+                Column(Modifier.fillMaxWidth().padding(16.dp),horizontalAlignment=Alignment.CenterHorizontally) {
+                    Text(if(tasks.isEmpty())tr("Tap + to add your first task","＋で最初のタスクを追加")else tr("No matching tasks","一致するタスクはありません"),color=MaterialTheme.colorScheme.onSurfaceVariant)
+                    if(tasks.isNotEmpty()) TextButton(onClick={query="";list=null;filter=LibraryFilter.ALL;focusManager.clearFocus()}){Text(tr("Show all tasks","すべてのタスクを表示"))}
+                }
+            }
             items(results,key={it.id}){task->
                 Surface(shape=RoundedCornerShape(22.dp),color=if(task.reminder)MaterialTheme.colorScheme.surfaceContainerHighest else MaterialTheme.colorScheme.surfaceContainer,modifier=Modifier.fillMaxWidth().clickable{edit(task)}){
                     Row(Modifier.padding(14.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
@@ -76,7 +94,7 @@ internal fun libraryResults(tasks:List<Task>,query:String,list:String?,filter:Li
                         Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)){
                             Text(task.displayTitle(),fontWeight=FontWeight.Medium,textDecoration=if(libraryCompleted(task))TextDecoration.LineThrough else null)
                             val schedule=if(task.unscheduled)tr("Unscheduled","日付なし")else task.date.toString()+(task.time?.format(DateTimeFormatter.ofPattern(" HH:mm"))?:"")
-                            Text(listOf(libraryList(task),schedule,if(task.repeat!=Repeat.NONE)task.repeat.label()else "").filter{it.isNotBlank()}.joinToString(" · "),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(listOf(when(val name=libraryList(task)) { "タスク" -> tr("Tasks","タスク"); "宿題" -> tr("Homework","宿題"); else -> name },schedule,if(task.repeat!=Repeat.NONE)task.repeat.label()else "").filter{it.isNotBlank()}.joinToString(" · "),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
                             if(task.id in pending)Text(tr("Pending sync","同期待ち"),style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.primary)
                         }
                         var menu by remember{mutableStateOf(false)}

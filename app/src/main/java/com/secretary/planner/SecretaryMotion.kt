@@ -21,11 +21,11 @@ internal fun <T> secretaryTween(duration:Int=260):TweenSpec<T> = tween(duration,
 
 @Composable internal fun Modifier.secretaryArrival(identity:Any?=Unit):Modifier {
     val progress=remember(identity){Animatable(0f)}
-    LaunchedEffect(identity){progress.animateTo(1f,secretaryTween(310))}
+    LaunchedEffect(identity){progress.animateTo(1f,secretaryTween(180))}
     return graphicsLayer{
         val p=progress.value.coerceIn(0f,1f)
-        alpha=p
-        translationY=(1f-p)*12.dp.toPx()
+        alpha=.8f+.2f*p
+        translationY=(1f-p)*5.dp.toPx()
         scaleX=0.985f+0.015f*p
         scaleY=scaleX
     }

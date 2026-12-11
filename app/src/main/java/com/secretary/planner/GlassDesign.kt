@@ -46,12 +46,15 @@ import java.util.Locale
     val interaction=remember{MutableInteractionSource()}
     IconButton(onClick=onClick,interactionSource=interaction,modifier=Modifier.size(48.dp).secretaryPress(interaction).secretaryGlass(RoundedCornerShape(17.dp),subtle=true),content=content)
 }
-@Composable internal fun GlassHeader(onStats:()->Unit,onSettings:()->Unit){
-    Row(Modifier.fillMaxWidth().padding(horizontal=18.dp,vertical=8.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
-        Icon(painterResource(R.drawable.secretary_ribbon),null,Modifier.size(32.dp),tint=Color.Unspecified)
-        Text("Secretary",Modifier.weight(1f),style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.SemiBold)
-        GlassIcon(onStats){Icon(Icons.Outlined.BarChart,tr("Statistics","統計"))}
-        GlassIcon(onSettings){Icon(Icons.Outlined.PersonOutline,tr("Settings","設定"))}
+@Composable internal fun GlassHeader(day:LocalDate,onSearch:()->Unit,onAdd:()->Unit,onSettings:()->Unit){
+    Row(Modifier.fillMaxWidth().padding(start=18.dp,end=8.dp,top=6.dp,bottom=6.dp),verticalAlignment=Alignment.CenterVertically){
+        Column(Modifier.weight(1f)) {
+            Text(tr("Today","今日"),style=MaterialTheme.typography.headlineMedium,fontWeight=FontWeight.Bold)
+            Text(agendaDate(day),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        IconButton(onClick=onSearch){Icon(Icons.Outlined.Search,tr("Search tasks","タスクを検索"))}
+        IconButton(onClick=onSettings){Icon(Icons.Outlined.Settings,tr("Settings","設定"))}
+        AddButton(onClick=onAdd)
     }
 }
 @Composable internal fun GlassFocusSurface(content:@Composable ColumnScope.()->Unit){
