@@ -89,19 +89,20 @@ internal object DailyPlanner{
     var goalAware by remember{mutableStateOf(true)}
     fun parse(value:String)=runCatching{LocalTime.parse(value)}.getOrNull()?.let{it.hour*60+it.minute}
     val a=parse(start);val b=parse(end)
+    val canPlan=day>=LocalDate.now()&&a!=null&&b!=null&&a<b
     val current=preview
     val fixed=remember(state.tasks,day){DailyPlanner.create(state,day,0,1440,30,10).fixedWork}
-    fun generate(){if(a!=null&&b!=null&&a<b){preview=DailyPlanner.create(state,day,a,b,budget.toInt(),energy.toInt(),goalAware);showDeferred=false}}
-    Dialog(onDismissRequest=dismiss,properties=DialogProperties(usePlatformDefaultWidth=false,decorFitsSystemWindows=false)){
-        Surface(Modifier.fillMaxSize()){
-            Scaffold(modifier=Modifier.fillMaxSize().imePadding(),topBar={
-                TopAppBar(title={Column{Text(tr("Plan my day","今日の計画"));Text(day.toString(),style=MaterialTheme.typography.bodySmall)}},navigationIcon={
+    fun generate(){if(canPlan&&a!=null&&b!=null){preview=DailyPlanner.create(state,day,a,b,budget.toInt(),energy.toInt(),goalAware);showDeferred=false}}
+    Dialog(onDismissRequest=dismiss,properties=DialogProperties(usePlatformDefaultWidth=false,decorFitsSystemWindows=true)){
+        Surface(Modifier.fillMaxSize().safeDrawingPadding().imePadding()){
+            Scaffold(modifier=Modifier.fillMaxSize(),contentWindowInsets=WindowInsets(0,0,0,0),topBar={
+                TopAppBar(windowInsets=WindowInsets(0,0,0,0),title={Column{Text(tr("Plan my day","今日の計画"));Text(day.toString(),style=MaterialTheme.typography.bodySmall)}},navigationIcon={
                     IconButton(onClick={if(preview!=null)preview=null else dismiss()}){Icon(Icons.Default.ArrowBack,tr("Back","戻る"))}
                 })
             },bottomBar={
                 Surface(tonalElevation=2.dp){
-                    Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(16.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
-                        if(current==null)Button(onClick={generate()},enabled=a!=null&&b!=null&&a<b,modifier=Modifier.fillMaxWidth().height(52.dp)){Text(tr("Preview plan","計画をプレビュー"))}
+                    Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
+                        if(current==null)Button(onClick={generate()},enabled=canPlan,modifier=Modifier.fillMaxWidth().height(52.dp)){Text(tr("Preview plan","計画をプレビュー"))}
                         else if(current.slots.isEmpty()){
                             Button(onClick={preview=null},modifier=Modifier.fillMaxWidth().height(52.dp)){Text(tr("Adjust plan settings","計画設定を調整"))}
                             TextButton(onClick=dismiss,modifier=Modifier.fillMaxWidth()){Text(tr("Keep existing schedule","現在の予定を維持"))}
@@ -114,6 +115,7 @@ internal object DailyPlanner{
             }){padding->
                 if(current==null)Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(20.dp),verticalArrangement=Arrangement.spacedBy(16.dp)){
                     Text(tr("Build a realistic schedule","無理のない予定を作成"),style=MaterialTheme.typography.headlineSmall)
+                    if(day<LocalDate.now())Text(tr("Past days cannot be automatically replanned. Use Adaptive week to plan from today.","過去の日は自動計画できません。週間計画は今日から作成できます。"),color=MaterialTheme.colorScheme.error)
                     OutlinedButton(onClick=openWeek,modifier=Modifier.fillMaxWidth()){Text(tr("Adaptive week · 1–2 priorities per day","週間計画・毎日1〜2件の優先事項"))}
                     Text(tr("Existing timed and recurring tasks stay in place. Flexible one-off tasks are ranked by deadline and priority.","時刻指定と繰り返しタスクを維持し、単発タスクを期限と優先度で並べます。"))
                     Row(horizontalArrangement=Arrangement.spacedBy(10.dp)){

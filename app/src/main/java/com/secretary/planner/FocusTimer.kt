@@ -115,13 +115,13 @@ private fun Phase.display()=when(this){Phase.FOCUS->tr("Focus","集中");Phase.S
  if(settings){
   var f by remember{mutableStateOf(timer.focus.toString())};var b by remember{mutableStateOf(timer.short.toString())};var l by remember{mutableStateOf(timer.long.toString())};var c by remember{mutableStateOf(timer.cycle.toString())}
   val valid=(f.toIntOrNull()?:0) in 1..180 && (b.toIntOrNull()?:0) in 1..60 && (l.toIntOrNull()?:0) in 1..120 && (c.toIntOrNull()?:0) in 1..12
-  SecretaryPanel(onDismissRequest={settings=false},title={Text(tr("Timer settings","タイマー設定"))},text={Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
+  SecretaryPanel(onDismissRequest={settings=false},title={Text(tr("Timer settings","タイマー設定"))},actionsAtTop=true,text={Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
    if(timer.remaining!=timer.duration)Text(tr("Saving resets the paused phase to the new duration.","保存すると一時停止中のタイマーが新しい時間にリセットされます。"),style=MaterialTheme.typography.bodySmall)
    OutlinedTextField(f,{f=it},modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(18.dp),keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number),label={Text(tr("Focus (min)","集中（分）"))},singleLine=true)
    OutlinedTextField(b,{b=it},modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(18.dp),keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number),label={Text(tr("Short break (min)","短い休憩（分）"))},singleLine=true)
    OutlinedTextField(l,{l=it},modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(18.dp),keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number),label={Text(tr("Long break (min)","長い休憩（分）"))},singleLine=true)
    OutlinedTextField(c,{c=it},modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(18.dp),keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number),label={Text(tr("Sessions before long break","長い休憩までの回数"))},singleLine=true)
-  }},confirmButton={TextButton(enabled=valid&&!timer.running,onClick={timer.configure(f.toInt(),b.toInt(),l.toInt(),c.toInt());settings=false}){Text(tr("Save","保存"))}},dismissButton={TextButton(onClick={settings=false}){Text(tr("Cancel","キャンセル"))}})
+  }},confirmButton={Button(enabled=valid&&!timer.running,onClick={timer.configure(f.toInt(),b.toInt(),l.toInt(),c.toInt());settings=false}){Text(tr("Save","保存"))}},dismissButton={TextButton(onClick={settings=false}){Text(tr("Cancel","キャンセル"))}})
  }
 }
 

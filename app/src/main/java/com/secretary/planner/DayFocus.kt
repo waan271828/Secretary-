@@ -86,14 +86,14 @@ internal class OpenFocus(context:Context){
         Surface(Modifier.size(200.dp),shape=CircleShape,color=MaterialTheme.colorScheme.surfaceContainerLow){
             Column(Modifier.fillMaxSize(),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center){
                 Text(String.format(Locale.ROOT,"%02d:%02d:%02d",seconds/3600,(seconds/60)%60,seconds%60),style=MaterialTheme.typography.headlineLarge,fontWeight=FontWeight.Medium)
-                FilledIconButton(onClick={if(session.active)session.toggle()else task?.let{session.start(it.id,day)}},enabled=session.active||(!timer.running&&task!=null),modifier=Modifier.size(56.dp)){
+                FilledIconButton(onClick={if(session.active)session.toggle()else task?.let{session.start(it.id,day)}},enabled=session.active||(!timer.running&&timer.remaining==timer.duration&&task!=null),modifier=Modifier.size(56.dp)){
                     Icon(if(session.running)Icons.Filled.Pause else Icons.Filled.PlayArrow,if(session.running)tr("Pause","一時停止")else tr("Start / resume","開始・再開"))
                 }
             }
         }
         Text(activeTitle?:task?.displayTitle()?:tr("Choose a day priority first","優先事項を選択してください"),style=MaterialTheme.typography.titleMedium)
         if(session.active)TextButton(onClick={session.finish(timer)}){Text(tr("Finish & record focus time","終了して集中時間を記録"))}
-        else if(timer.running)Text(tr("Pause the Pomodoro timer first.","先にポモドーロを一時停止してください。"),style=MaterialTheme.typography.bodySmall)
+        else if(timer.running||timer.remaining!=timer.duration)Text(tr("Finish or reset the Pomodoro timer first.","先にポモドーロを終了またはリセットしてください。"),style=MaterialTheme.typography.bodySmall)
         Text(tr("No countdown. Take breaks, eat and finish when you need to.","時間制限なし。必要に応じて休憩・食事を取り、終了してください。"),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }

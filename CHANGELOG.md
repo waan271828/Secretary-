@@ -2,6 +2,9 @@
 
 Historical release notes below describe each release at its time, not current limitations.
 
+## v0.20.1 — Layout and planning fixes
+Fit full-screen dialogs within Android system bars and keyboard; give timer settings a prominent top Save action. Apply the inset correction to the task editor and both planners. Preserve active focus tasks during weekly planning, retain manually selected priorities on days without new assignments, warn about workload from unassigned tasks left in place, and provide clear empty-plan actions. Disable daily replanning of past dates. Added regression coverage for protected active tasks and retained workload. Device verification pending.
+
 ## v0.20.0 — Adaptive Planning 2.0
 Seven-day, date-only planning with one or two priorities per day, energy and sleep-aware work capacity, recovery reserves, deadline warnings, review and stale-preview protection. Timed appointments, reminders and recurring tasks are unchanged. Day focus priorities are saved locally. Timer settings are accessible from Today and Focus, including Day Focus; changing a paused timer resets its current phase. Active timer task reassignment is blocked. Foreground sync/import changes now enter the task audit; reminders no longer count toward basic work suggestions. Added weekly planner regression tests. Device verification pending.
 

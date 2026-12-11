@@ -60,14 +60,14 @@ import java.util.Locale
             monthDay=if(preserve)task?.monthDay else null,monthWeek=if(preserve)task?.monthWeek else null,monthWeekday=if(preserve)task?.monthWeekday else null
         ))
     }
-    Dialog(onDismissRequest=dismiss,properties=DialogProperties(usePlatformDefaultWidth=false,decorFitsSystemWindows=false)){
-        Surface(Modifier.fillMaxSize(),color=MaterialTheme.colorScheme.background){
-            Scaffold(modifier=Modifier.fillMaxSize().imePadding(),
-                topBar={TopAppBar(title={Text(if(task==null)tr("New item","新規項目") else tr("Edit item","項目を編集"),fontWeight=FontWeight.SemiBold)},
+    Dialog(onDismissRequest=dismiss,properties=DialogProperties(usePlatformDefaultWidth=false,decorFitsSystemWindows=true)){
+        Surface(Modifier.fillMaxSize().safeDrawingPadding().imePadding(),color=MaterialTheme.colorScheme.background){
+            Scaffold(modifier=Modifier.fillMaxSize(),contentWindowInsets=WindowInsets(0,0,0,0),
+                topBar={TopAppBar(windowInsets=WindowInsets(0,0,0,0),title={Text(if(task==null)tr("New item","新規項目") else tr("Edit item","項目を編集"),fontWeight=FontWeight.SemiBold)},
                     navigationIcon={IconButton(onClick=dismiss){Icon(Icons.Default.Close,tr("Close","閉じる"))}},
                     actions={TextButton(enabled=valid,onClick={submit()}){Text(tr("Save","保存"))}})},
                 bottomBar={Surface(color=MaterialTheme.colorScheme.surfaceContainer,tonalElevation=2.dp){
-                    Box(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal=20.dp,vertical=12.dp)){
+                    Box(Modifier.fillMaxWidth().padding(horizontal=20.dp,vertical=12.dp)){
                         Button(onClick={submit()},enabled=valid,modifier=Modifier.fillMaxWidth().height(56.dp)){
                             Icon(if(task==null)Icons.Default.Add else Icons.Default.Check,null)
                             Spacer(Modifier.width(8.dp))

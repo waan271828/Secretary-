@@ -14,7 +14,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.ui.Alignment
 
-internal data class WeekDayPlan(val date:LocalDate,val tasks:List<Task>,val fixedMinutes:Int,val workLimit:Int,val recoveryMinutes:Int)
+internal data class WeekDayPlan(val date:LocalDate,val tasks:List<Task>,val fixedMinutes:Int,val workLimit:Int,val recoveryMinutes:Int,val retainedMinutes:Int=0){
+    val totalMinutes get()=fixedMinutes+retainedMinutes+tasks.sumOf{WeeklyPlanner.minutes(it)}+recoveryMinutes
+    val overBudget get()=(totalMinutes-workLimit).coerceAtLeast(0)
+}
 internal data class WeeklyPlan(val days:List<WeekDayPlan>,val deferred:List<Task>,val snapshot:State){
     val assignments get()=days.flatMap{d->d.tasks.map{it.id to d.date}}.toMap()
 }
@@ -22,12 +25,12 @@ internal data class WeeklyPlan(val days:List<WeekDayPlan>,val deferred:List<Task
 /** Date-only assignments intentionally preserve uninterrupted work and never overwrite appointments. */
 internal object WeeklyPlanner {
     fun minutes(t:Task)=t.minutes.takeIf{it>0}?:30
-    fun create(state:State,start:LocalDate,budget:Int,energy:Int,maxDaily:Int=2,recovery:Int=45):WeeklyPlan {
+    fun create(state:State,start:LocalDate,budget:Int,energy:Int,maxDaily:Int=2,recovery:Int=45,protectedIds:Set<String> = emptySet()):WeeklyPlan {
         val dates=(0L..6L).map{start.plusDays(it)}
         val last=dates.last()
         val work=state.tasks.filter{it.isActionable()&&!it.reminder}
         val eligible=work.filter{t->
-            t.repeat==Repeat.NONE&&t.area!=Area.REST&&t.time==null&&
+            t.id !in protectedIds&&t.repeat==Repeat.NONE&&t.area!=Area.REST&&t.time==null&&
                 !t.isDone(t.date)&&(t.unscheduled||(t.date<=last&&t.occurs(t.date)))
         }
         val ids=eligible.map{it.id}.toSet()
@@ -65,7 +68,9 @@ internal object WeeklyPlanner {
             }
             WeekDayPlan(date,selected.toList(),fixedMinutes,limit,reserve)
         }
-        return WeeklyPlan(days,candidates.filter{it.id !in chosen},state)
+        val deferred=candidates.filter{it.id !in chosen}
+        val actualDays=days.map{d->d.copy(retainedMinutes=deferred.filter{it.occurs(d.date)&&!it.isDone(d.date)}.sumOf(::minutes))}
+        return WeeklyPlan(actualDays,deferred,state)
     }
     fun apply(state:State,plan:WeeklyPlan):State?{
         if(state.tasks!=plan.snapshot.tasks||state.goals!=plan.snapshot.goals||state.checkins!=plan.snapshot.checkins)return null
@@ -77,23 +82,24 @@ internal object WeeklyPlanner {
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
-@Composable internal fun WeeklyPlanDialog(state:State,start:LocalDate,dismiss:()->Unit,apply:(WeeklyPlan)->Unit){
+@Composable internal fun WeeklyPlanDialog(state:State,start:LocalDate,dismiss:()->Unit,apply:(WeeklyPlan)->Unit,protectedIds:Set<String> = emptySet()){
     var budget by remember{mutableFloatStateOf(360f)}
     var energy by remember{mutableFloatStateOf(6f)}
     var recovery by remember{mutableFloatStateOf(45f)}
     var two by remember{mutableStateOf(false)}
     var preview by remember{mutableStateOf<WeeklyPlan?>(null)}
     val plan=preview
-    Dialog(onDismissRequest=dismiss,properties=DialogProperties(usePlatformDefaultWidth=false,decorFitsSystemWindows=false)){
-        Surface(Modifier.fillMaxSize()){
-            Scaffold(topBar={TopAppBar(title={Text(tr("Adaptive week","週間適応計画"))},navigationIcon={
+    Dialog(onDismissRequest=dismiss,properties=DialogProperties(usePlatformDefaultWidth=false,decorFitsSystemWindows=true)){
+        Surface(Modifier.fillMaxSize().safeDrawingPadding().imePadding()){
+            Scaffold(modifier=Modifier.fillMaxSize(),contentWindowInsets=WindowInsets(0,0,0,0),topBar={TopAppBar(windowInsets=WindowInsets(0,0,0,0),title={Text(tr("Adaptive week","週間適応計画"))},navigationIcon={
                 IconButton(onClick={if(plan!=null)preview=null else dismiss()}){Icon(Icons.Default.ArrowBack,tr("Back","戻る"))}
             })},bottomBar={
-                Surface(tonalElevation=2.dp){Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(16.dp)){
-                    if(plan==null)Button(onClick={preview=WeeklyPlanner.create(state,start,budget.toInt(),energy.toInt(),if(two)2 else 1,recovery.toInt())},modifier=Modifier.fillMaxWidth()){Text(tr("Preview week","週間プレビュー"))}
+                Surface(tonalElevation=2.dp){Column(Modifier.fillMaxWidth().padding(16.dp)){
+                    if(plan==null)Button(onClick={preview=WeeklyPlanner.create(state,start,budget.toInt(),energy.toInt(),if(two)2 else 1,recovery.toInt(),protectedIds)},modifier=Modifier.fillMaxWidth()){Text(tr("Preview week","週間プレビュー"))}
                     else{
-                        Button(onClick={apply(plan)},enabled=plan.assignments.isNotEmpty(),modifier=Modifier.fillMaxWidth()){Text(tr("Apply week & day focus","週間計画と集中を適用"))}
-                        TextButton(onClick={preview=null},modifier=Modifier.fillMaxWidth()){Text(tr("Adjust settings","設定を調整"))}
+                        if(plan.assignments.isEmpty())Button(onClick={preview=null},modifier=Modifier.fillMaxWidth()){Text(tr("Adjust plan settings","計画設定を調整"))}
+                        else Button(onClick={apply(plan)},modifier=Modifier.fillMaxWidth()){Text(tr("Apply week & day focus","週間計画と集中を適用"))}
+                        TextButton(onClick={if(plan.assignments.isEmpty())dismiss() else preview=null},modifier=Modifier.fillMaxWidth()){Text(if(plan.assignments.isEmpty())tr("Keep existing schedule","現在の予定を維持") else tr("Adjust settings","設定を調整"))}
                     }
                 }}
             }){padding->
@@ -121,6 +127,8 @@ internal object WeeklyPlanner {
                                 Text(d.date.toString()+" · "+d.date.dayOfWeek.getDisplayName(java.time.format.TextStyle.SHORT,java.util.Locale.forLanguageTag(appLanguage)),style=MaterialTheme.typography.titleMedium)
                                 Text(tr("Fixed work","固定作業")+": "+minutesLabel(d.fixedMinutes)+" · "+tr("Recovery reserve","回復時間")+": "+minutesLabel(d.recoveryMinutes))
                                 Text(tr("Priority work","優先作業")+": "+minutesLabel(d.tasks.sumOf{WeeklyPlanner.minutes(it)})+" / "+minutesLabel((d.workLimit-d.fixedMinutes-d.recoveryMinutes).coerceAtLeast(0)))
+                                if(d.retainedMinutes>0)Text(tr("Other tasks staying on this date","この日に残る他のタスク")+": "+minutesLabel(d.retainedMinutes),style=MaterialTheme.typography.bodySmall)
+                                if(d.overBudget>0)Text(tr("Over budget by ","予算超過：")+minutesLabel(d.overBudget),color=MaterialTheme.colorScheme.error,style=MaterialTheme.typography.bodySmall)
                                 if(d.tasks.isEmpty())Text(tr("No additional priority","追加優先事項なし"),style=MaterialTheme.typography.bodySmall)
                                 d.tasks.forEach{task->
                                     Text(task.displayTitle(),style=MaterialTheme.typography.titleSmall)

@@ -26,6 +26,18 @@ class WeeklyPlannerTest {
         assertEquals(day.plusDays(3),plan.assignments[task.id])
         assertNull(WeeklyPlanner.apply(state.copy(checkins=emptyList()),plan))
     }
+    @Test fun reportsRetainedWorkAndProtectsActiveSessions(){
+        val active=Task(id="active",title="Active",date=day,minutes=60)
+        val large=Task(id="large",title="Too large",date=day,minutes=500)
+        val small=Task(id="small",title="Small",date=day,minutes=60)
+        val state=State(tasks=listOf(active,large,small))
+        val plan=WeeklyPlanner.create(state,day,240,8,1,45,setOf(active.id))
+        assertFalse(active.id in plan.assignments)
+        assertEquals(60,plan.days.first().fixedMinutes)
+        assertEquals(500,plan.days.first().retainedMinutes)
+        assertTrue(plan.days.first().overBudget>0)
+        assertEquals(active,WeeklyPlanner.apply(state,plan)!!.tasks.first())
+    }
     @Test fun leavesUnassignedTasksAndPastTimedAppointmentsIntact(){
         val huge=Task(id="big",title="Large",date=day,minutes=900)
         val timed=Task(id="past",title="Past",date=day.minusDays(1),time=LocalTime.NOON)
