@@ -321,29 +321,33 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
             IconButton(onClick={tab=8}){Icon(Icons.Outlined.ArrowBack,tr("Back","戻る"))}
         }
     },bottomBar={
-        Surface(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal=12.dp,vertical=8.dp),shape=CircleShape,color=secretaryColorScheme.surfaceContainerLow){
-        BoxWithConstraints(Modifier.fillMaxWidth().padding(4.dp)){
-            val cell=maxWidth/destinations.size
-            val indicatorSize=minOf(58.dp,cell)
-            val selectedIndex=destinations.indexOfFirst{it.tab==flowSelected(tab)}.coerceAtLeast(0)
-            val indicatorX by animateDpAsState(cell*selectedIndex+(cell-indicatorSize)/2,secretarySpring(),label="navigation indicator")
-            Box(Modifier.offset(x=indicatorX).size(indicatorSize).clip(CircleShape).background(lavender))
-            Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceEvenly){
-            destinations.forEach{d->
-                val selected=flowSelected(tab)==d.tab
-                val foreground by animateColorAsState(if(selected)secretaryColorScheme.onPrimary else muted,secretaryTween(210),label="navigation foreground")
-                val interaction=remember{MutableInteractionSource()}
-                Box(Modifier.weight(1f),contentAlignment=Alignment.Center){
-                    Column(Modifier.size(indicatorSize).secretaryPress(interaction).clip(CircleShape).clickable(interactionSource=interaction,indication=LocalIndication.current){tab=d.tab;if(d.tab==0){day=LocalDate.now();month=YearMonth.from(day)};if(d.tab==1)month=YearMonth.from(day)}.semantics{this.selected=selected;role=Role.Tab},
-                        horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center){
-                        Icon(d.icon,null,Modifier.size(22.dp),tint=foreground)
-                        Spacer(Modifier.height(3.dp))
-                        Text(d.title,maxLines=1,style=MaterialTheme.typography.labelSmall,color=foreground)
+        Surface(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal=10.dp,vertical=5.dp),
+            shape=RoundedCornerShape(28.dp),color=secretaryColorScheme.surfaceContainerLow){
+            BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal=4.dp,vertical=5.dp)){
+                val cell=maxWidth/destinations.size
+                val indicatorWidth=minOf(56.dp,(cell-6.dp).coerceAtLeast(24.dp))
+                val selectedIndex=destinations.indexOfFirst{it.tab==flowSelected(tab)}.coerceAtLeast(0)
+                val indicatorX by animateDpAsState(cell*selectedIndex+(cell-indicatorWidth)/2,secretarySpring(),label="navigation indicator")
+                Box(Modifier.offset(x=indicatorX,y=3.dp).size(width=indicatorWidth,height=34.dp).clip(CircleShape).background(lavender))
+                Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
+                    destinations.forEach{d->
+                        val selected=flowSelected(tab)==d.tab
+                        val iconColor by animateColorAsState(if(selected)secretaryColorScheme.onPrimary else muted,secretaryTween(190),label="navigation icon")
+                        val labelColor by animateColorAsState(if(selected)lavender else muted,secretaryTween(190),label="navigation label")
+                        val interaction=remember{MutableInteractionSource()}
+                        Column(Modifier.weight(1f).heightIn(min=64.dp).secretaryPress(interaction).clip(RoundedCornerShape(20.dp))
+                            .clickable(interactionSource=interaction,indication=LocalIndication.current){tab=d.tab;if(d.tab==0){day=LocalDate.now();month=YearMonth.from(day)};if(d.tab==1)month=YearMonth.from(day)}
+                            .semantics{this.selected=selected;role=Role.Tab},
+                            horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Top){
+                            Box(Modifier.height(40.dp).fillMaxWidth(),contentAlignment=Alignment.Center){Icon(d.icon,null,Modifier.size(23.dp),tint=iconColor)}
+                            Text(d.title,modifier=Modifier.fillMaxWidth().padding(horizontal=1.dp),maxLines=1,softWrap=false,
+                                overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis,textAlign=androidx.compose.ui.text.style.TextAlign.Center,
+                                style=MaterialTheme.typography.labelSmall.copy(fontSize=11.sp),color=labelColor,
+                                fontWeight=if(selected)FontWeight.SemiBold else FontWeight.Medium)
+                        }
                     }
                 }
             }
-        }
-        }
         }
     }, floatingActionButton = { AnimatedVisibility(visible=tab in 1..2 || tab==6 || (tab==0 && day!=LocalDate.now()),enter=scaleIn(secretarySpring(),initialScale=.72f)+fadeIn(secretaryTween(180)),exit=scaleOut(secretaryTween(170),targetScale=.78f)+fadeOut(secretaryTween(130))){ FloatingActionButton(onClick = { if(tab == 2) { goalEdit = null; goalOpen = true } else { editor = null; editOpen = true } }, containerColor = lavender, contentColor = secretaryColorScheme.onPrimary,shape=CircleShape) { Icon(Icons.Default.Add,contentDescription=tr("Add","追加")) } } }) { padding ->
         if(tab==7) ReferenceLists(referenceItems,CollectionCatalog.visibleRecords(state),state.listOrder,state.pendingSync.keys,state.collectionPending,collectionConflicts,catalogSupported,Modifier.padding(padding).secretaryArrival(tab),onExit={tab=8},saveOrder={order->commit(state.copy(listOrder=order))},save={t->commit(state.copy(tasks=state.tasks.filterNot{it.id==t.id}+t),track=true)},remove={remove=it},changeCollection={record->commit(CollectionCatalog.change(state,record))},resolveCollection={conflict,keep->commit(CollectionCatalog.resolve(state,conflict,keep));collectionConflicts=collectionConflicts.filterNot{it.id==conflict.id}})
@@ -493,7 +497,7 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
     move?.let { t -> val occurrence = if(t.occurs(day)) day else t.date; MoveDialog(occurrence, { move = null }, { target -> commit(state.copy(tasks = state.tasks.filterNot { it.id == t.id } + reschedule(t,occurrence,target)),track=true); move = null }) }
     remove?.let { t -> AlertDialog(onDismissRequest = { remove = null }, title = { Text(if(t.isActionable())tr("Delete task?","タスクを削除しますか？")else tr("Delete list item?","項目を削除しますか？")) }, text = { Text(if(t.repeat == Repeat.NONE) t.displayTitle() else t.displayTitle()+"\n"+tr("The entire series and its history will be deleted.","シリーズと履歴がすべて削除されます。")) }, confirmButton = { TextButton(onClick = { commit(state.copy(tasks = state.tasks.filterNot { it.id == t.id },deletedSheetIds=if(t.id.startsWith("sheet:"))state.deletedSheetIds+t.id else state.deletedSheetIds),track=true); remove = null }) { Text(tr("Delete","削除")) } }, dismissButton = { TextButton(onClick = { remove = null }) { Text(tr("Cancel","キャンセル")) } }) }
     LaunchedEffect(timer,foreground) { while(foreground) { timer.tick();openFocus.tick(); kotlinx.coroutines.delay(500L) } }
-    if(settings) SecretaryPanel(onDismissRequest = { settings = false }, title = { Text(tr("Settings","設定")+" · 0.21.0") }, text = { Column(Modifier.fillMaxWidth(),verticalArrangement = Arrangement.spacedBy(8.dp)) { PreferenceControls(prefs); HorizontalDivider(); OutlinedButton(onClick={settings=false;androidOpen=true},modifier=Modifier.fillMaxWidth()){Text(tr("Reminders & widgets","通知・ウィジェット"))}; HorizontalDivider(); OutlinedButton(onClick={settings=false;connectionOpen=true},modifier=Modifier.fillMaxWidth()){Icon(Icons.Default.Sync,null);Spacer(Modifier.width(8.dp));Text(tr("Google Sheets connection","Google Sheets接続"))}; Text(sheets.status(),style=MaterialTheme.typography.bodySmall,color=muted); if(syncConflicts.isNotEmpty())OutlinedButton(onClick={settings=false;conflictsOpen=true},modifier=Modifier.fillMaxWidth()){Text(tr("Review conflicts","競合を確認")+" (${syncConflicts.size})")}; HorizontalDivider(); Text(tr("Local storage. Export a backup before uninstalling.","端末内に保存されます。アンインストール前にバックアップを作成してください。")); OutlinedButton(onClick = { settings = false; export.launch("secretary-backup.json") }, enabled = !readBlocked, modifier = Modifier.fillMaxWidth()) { Text(tr("Export JSON","JSONをエクスポート")) }; OutlinedButton(onClick = { settings = false; importLauncher.launch(arrayOf("application/json","text/plain","application/octet-stream")) }, modifier = Modifier.fillMaxWidth()) { Text(tr("Import JSON","JSONをインポート")) }; OutlinedButton(onClick={settings=false;sheetLauncher.launch(arrayOf("text/csv","text/plain","application/vnd.ms-excel","application/octet-stream","*/*"))},enabled=!readBlocked,modifier=Modifier.fillMaxWidth()){Text(tr("Import / refresh Sheets CSV","Sheets CSVの更新・追加"))}; Text(tr("Refreshes unchanged tasks from Sheets. Local edits and deletions are protected. The source sheet is not changed.","未編集のタスクを更新します。ローカルの変更・削除は保持され、元のシートは変更されません。"),color=muted) } }, confirmButton = { TextButton(onClick = { settings = false }) { Text(tr("Close","閉じる")) } })
+    if(settings) SecretaryPanel(onDismissRequest = { settings = false }, title = { Text(tr("Settings","設定")+" · 0.21.1") }, text = { Column(Modifier.fillMaxWidth(),verticalArrangement = Arrangement.spacedBy(8.dp)) { PreferenceControls(prefs); HorizontalDivider(); OutlinedButton(onClick={settings=false;androidOpen=true},modifier=Modifier.fillMaxWidth()){Text(tr("Reminders & widgets","通知・ウィジェット"))}; HorizontalDivider(); OutlinedButton(onClick={settings=false;connectionOpen=true},modifier=Modifier.fillMaxWidth()){Icon(Icons.Default.Sync,null);Spacer(Modifier.width(8.dp));Text(tr("Google Sheets connection","Google Sheets接続"))}; Text(sheets.status(),style=MaterialTheme.typography.bodySmall,color=muted); if(syncConflicts.isNotEmpty())OutlinedButton(onClick={settings=false;conflictsOpen=true},modifier=Modifier.fillMaxWidth()){Text(tr("Review conflicts","競合を確認")+" (${syncConflicts.size})")}; HorizontalDivider(); Text(tr("Local storage. Export a backup before uninstalling.","端末内に保存されます。アンインストール前にバックアップを作成してください。")); OutlinedButton(onClick = { settings = false; export.launch("secretary-backup.json") }, enabled = !readBlocked, modifier = Modifier.fillMaxWidth()) { Text(tr("Export JSON","JSONをエクスポート")) }; OutlinedButton(onClick = { settings = false; importLauncher.launch(arrayOf("application/json","text/plain","application/octet-stream")) }, modifier = Modifier.fillMaxWidth()) { Text(tr("Import JSON","JSONをインポート")) }; OutlinedButton(onClick={settings=false;sheetLauncher.launch(arrayOf("text/csv","text/plain","application/vnd.ms-excel","application/octet-stream","*/*"))},enabled=!readBlocked,modifier=Modifier.fillMaxWidth()){Text(tr("Import / refresh Sheets CSV","Sheets CSVの更新・追加"))}; Text(tr("Refreshes unchanged tasks from Sheets. Local edits and deletions are protected. The source sheet is not changed.","未編集のタスクを更新します。ローカルの変更・削除は保持され、元のシートは変更されません。"),color=muted) } }, confirmButton = { TextButton(onClick = { settings = false }) { Text(tr("Close","閉じる")) } })
     if(connectionOpen) SheetsConnectionDialog(sheets,{connectionOpen=false;BackgroundSync.schedule(context)},{connectionOpen=false;BackgroundSync.schedule(context);refreshSheets()})
     if(conflictsOpen) AlertDialog(onDismissRequest={conflictsOpen=false},title={Text(tr("Sync conflicts","同期の競合"))},text={
         Column(Modifier.heightIn(max=480.dp).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(12.dp)){

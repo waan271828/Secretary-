@@ -89,18 +89,16 @@ internal object WeeklyPlanner {
     var two by remember{mutableStateOf(false)}
     var preview by remember{mutableStateOf<WeeklyPlan?>(null)}
     val plan=preview
-    Dialog(onDismissRequest={if(preview!=null)preview=null else dismiss()},properties=DialogProperties(usePlatformDefaultWidth=false,decorFitsSystemWindows=true)){
-        Surface(Modifier.fillMaxSize().safeDrawingPadding().imePadding().secretaryArrival()){
-            Scaffold(modifier=Modifier.fillMaxSize(),contentWindowInsets=WindowInsets(0,0,0,0),topBar={
-                TopAppBar(windowInsets=WindowInsets(0,0,0,0),title={Text(tr("Adaptive week","週間適応計画"),maxLines=1,style=MaterialTheme.typography.titleLarge)},
-                    navigationIcon={IconButton(onClick={if(plan!=null)preview=null else dismiss()}){Icon(Icons.Default.ArrowBack,tr("Back","戻る"))}},
-                    actions={
-                        if(plan==null)Button(onClick={preview=WeeklyPlanner.create(state,start,budget.toInt(),energy.toInt(),if(two)2 else 1,recovery.toInt(),protectedIds)},modifier=Modifier.padding(end=12.dp)){Text(tr("Preview","プレビュー"))}
-                        else if(plan.assignments.isEmpty())Button(onClick={preview=null},modifier=Modifier.padding(end=12.dp)){Text(tr("Adjust","調整"))}
-                        else Button(onClick={apply(plan)},modifier=Modifier.padding(end=12.dp)){Text(tr("Apply","適用"))}
-                    })
-            }){padding->
-                LazyColumn(Modifier.fillMaxSize().padding(padding),contentPadding=PaddingValues(20.dp),verticalArrangement=Arrangement.spacedBy(14.dp)){
+    SecretaryPanel(
+        onDismissRequest={if(preview!=null)preview=null else dismiss()},
+        title={Text(tr("Adaptive week","週間適応計画"),maxLines=1)},
+        confirmButton={
+            if(plan==null)Button(onClick={preview=WeeklyPlanner.create(state,start,budget.toInt(),energy.toInt(),if(two)2 else 1,recovery.toInt(),protectedIds)}){Text(tr("Preview","プレビュー"))}
+            else if(plan.assignments.isEmpty())Button(onClick={preview=null}){Text(tr("Adjust","調整"))}
+            else Button(onClick={apply(plan)}){Text(tr("Apply","適用"))}
+        },
+        scrollContent=false,text={
+                LazyColumn(Modifier.fillMaxSize(),contentPadding=PaddingValues(top=12.dp,bottom=28.dp),verticalArrangement=Arrangement.spacedBy(14.dp)){
                     if(plan==null)item{
                         Text(start.toString()+" — "+start.plusDays(6),style=MaterialTheme.typography.titleMedium)
                         Text(tr("Protect uninterrupted work. Assign dates, not start or finish times. Timed appointments, recurring tasks, reminders and existing rest stay unchanged.","時間制限のない作業を確保します。時刻ではなく日付を割り当てます。時刻指定、繰り返し、通知、休憩は変更しません。"))
@@ -146,7 +144,5 @@ internal object WeeklyPlanner {
                         }}
                     }
                 }
-            }
-        }
-    }
+        })
 }

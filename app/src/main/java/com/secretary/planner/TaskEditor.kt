@@ -17,6 +17,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -61,13 +62,13 @@ import java.util.Locale
         ))
     }
     Dialog(onDismissRequest=dismiss,properties=DialogProperties(usePlatformDefaultWidth=false,decorFitsSystemWindows=true)){
-        Surface(Modifier.fillMaxSize().safeDrawingPadding().imePadding().secretaryArrival(),color=MaterialTheme.colorScheme.background){
+        Surface(Modifier.fillMaxWidth().heightIn(max=(LocalConfiguration.current.screenHeightDp.dp-32.dp).coerceAtLeast(120.dp)).fillMaxHeight().safeDrawingPadding().imePadding(),color=MaterialTheme.colorScheme.background){
             Scaffold(modifier=Modifier.fillMaxSize(),contentWindowInsets=WindowInsets(0,0,0,0),
                 topBar={TopAppBar(windowInsets=WindowInsets(0,0,0,0),title={Text(if(task==null)tr("New item","新規項目") else tr("Edit item","項目を編集"),fontWeight=FontWeight.SemiBold)},
                     navigationIcon={IconButton(onClick=dismiss){Icon(Icons.Default.Close,tr("Close","閉じる"))}},
                     actions={Button(enabled=valid,onClick={submit()},modifier=Modifier.padding(end=12.dp)){Text(tr("Save","保存"))}})}
             ){padding->
-                Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(horizontal=20.dp,vertical=12.dp),verticalArrangement=Arrangement.spacedBy(16.dp)){
+                Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(start=20.dp,end=20.dp,top=12.dp,bottom=28.dp),verticalArrangement=Arrangement.spacedBy(16.dp)){
                     TextField(value=title,onValueChange={title=it},placeholder={Text(tr("What needs to be done?","何をしますか？"))},label={Text(tr("Task name","タスク名"))},
                         modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(20.dp),textStyle=MaterialTheme.typography.titleLarge,
                         colors=TextFieldDefaults.colors(focusedIndicatorColor=androidx.compose.ui.graphics.Color.Transparent,unfocusedIndicatorColor=androidx.compose.ui.graphics.Color.Transparent),maxLines=3)

@@ -29,6 +29,7 @@ import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalConfiguration
 import java.time.LocalDate
 import java.time.LocalTime
 
@@ -198,21 +199,22 @@ internal val SecretaryTypography = Typography().let { base ->
     )
 }
 
-/** Full-screen preferences and editors, with pinned actions and scrollable content. */
-@Composable internal fun SecretaryPanel(onDismissRequest:()->Unit,title:@Composable ()->Unit,text:@Composable ()->Unit,confirmButton:@Composable ()->Unit,dismissButton:(@Composable ()->Unit)?=null,scrollContent:Boolean=true,actionsAtTop:Boolean=false){
+/** Shared full-screen editor. Header actions never depend on scrolling or a bottom bar.
+ * A conservative height cap protects dialogs whose Android window reports oversized bounds.
+ * Secondary dismissal is equivalent to the back arrow at every current call site.
+ */
+@Suppress("UNUSED_PARAMETER")
+@Composable internal fun SecretaryPanel(onDismissRequest:()->Unit,title:@Composable ()->Unit,text:@Composable ()->Unit,confirmButton:@Composable ()->Unit,dismissButton:(@Composable ()->Unit)?=null,scrollContent:Boolean=true,actionsAtTop:Boolean=true){
+ val viewport=(LocalConfiguration.current.screenHeightDp.dp-32.dp).coerceAtLeast(120.dp)
  Dialog(onDismissRequest=onDismissRequest,properties=DialogProperties(usePlatformDefaultWidth=false,decorFitsSystemWindows=true)){
-  Surface(Modifier.fillMaxSize().secretaryArrival(),color=MaterialTheme.colorScheme.background){
-   Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding().padding(horizontal=20.dp)){
-    Row(Modifier.fillMaxWidth().padding(vertical=8.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
+  Surface(Modifier.fillMaxSize(),color=MaterialTheme.colorScheme.background){
+   Column(Modifier.fillMaxWidth().heightIn(max=viewport).fillMaxHeight().safeDrawingPadding().imePadding().padding(horizontal=16.dp)){
+    Row(Modifier.fillMaxWidth().padding(vertical=6.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)){
      IconButton(onClick=onDismissRequest){Icon(Icons.Outlined.ArrowBack,tr("Back","戻る"))}
      Box(Modifier.weight(1f)){ProvideTextStyle(MaterialTheme.typography.titleLarge){title()}}
-     if(actionsAtTop)confirmButton()
+     confirmButton()
     }
-    Box(Modifier.weight(1f).fillMaxWidth().then(if(scrollContent)Modifier.verticalScroll(rememberScrollState()) else Modifier)){text()}
-    if(!actionsAtTop){
-     HorizontalDivider(color=MaterialTheme.colorScheme.outlineVariant)
-     Row(Modifier.fillMaxWidth().padding(vertical=12.dp),horizontalArrangement=Arrangement.spacedBy(8.dp,Alignment.End),verticalAlignment=Alignment.CenterVertically){dismissButton?.invoke();confirmButton()}
-    }
+    Box(Modifier.weight(1f).fillMaxWidth().then(if(scrollContent)Modifier.verticalScroll(rememberScrollState()).padding(bottom=20.dp) else Modifier)){text()}
    }
   }
  }

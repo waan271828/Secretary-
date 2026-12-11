@@ -93,19 +93,17 @@ internal object DailyPlanner{
     val current=preview
     val fixed=remember(state.tasks,day){DailyPlanner.create(state,day,0,1440,30,10).fixedWork}
     fun generate(){if(canPlan&&a!=null&&b!=null){preview=DailyPlanner.create(state,day,a,b,budget.toInt(),energy.toInt(),goalAware);showDeferred=false}}
-    Dialog(onDismissRequest={if(preview!=null)preview=null else dismiss()},properties=DialogProperties(usePlatformDefaultWidth=false,decorFitsSystemWindows=true)){
-        Surface(Modifier.fillMaxSize().safeDrawingPadding().imePadding().secretaryArrival()){
-            Scaffold(modifier=Modifier.fillMaxSize(),contentWindowInsets=WindowInsets(0,0,0,0),topBar={
-                TopAppBar(windowInsets=WindowInsets(0,0,0,0),
-                    title={Column{Text(tr("Plan my day","今日の計画"),maxLines=1,style=MaterialTheme.typography.titleLarge);Text(day.toString(),style=MaterialTheme.typography.bodySmall)}},
-                    navigationIcon={IconButton(onClick={if(preview!=null)preview=null else dismiss()}){Icon(Icons.Default.ArrowBack,tr("Back","戻る"))}},
-                    actions={
-                        if(current==null)Button(onClick={generate()},enabled=canPlan,modifier=Modifier.padding(end=12.dp)){Text(tr("Preview","プレビュー"))}
-                        else if(current.slots.isEmpty())Button(onClick={preview=null},modifier=Modifier.padding(end=12.dp)){Text(tr("Adjust","調整"))}
-                        else Button(onClick={apply(current)},modifier=Modifier.padding(end=12.dp)){Text(tr("Apply","適用"))}
-                    })
-            }){padding->
-                if(current==null)Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(20.dp),verticalArrangement=Arrangement.spacedBy(16.dp)){
+    SecretaryPanel(
+        onDismissRequest={if(preview!=null)preview=null else dismiss()},
+        title={Column{Text(tr("Plan my day","今日の計画"),maxLines=1);Text(day.toString(),style=MaterialTheme.typography.bodySmall)}},
+        confirmButton={
+            if(current==null)Button(onClick={generate()},enabled=canPlan){Text(tr("Preview","プレビュー"))}
+            else if(current.slots.isEmpty())Button(onClick={preview=null}){Text(tr("Adjust","調整"))}
+            else Button(onClick={apply(current)}){Text(tr("Apply","適用"))}
+        },
+        scrollContent=false,
+        text={
+                if(current==null)Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(top=12.dp,bottom=28.dp),verticalArrangement=Arrangement.spacedBy(16.dp)){
                     Text(tr("Build a realistic schedule","無理のない予定を作成"),style=MaterialTheme.typography.headlineSmall)
                     if(day<LocalDate.now())Text(tr("Past days cannot be automatically replanned. Use Adaptive week to plan from today.","過去の日は自動計画できません。週間計画は今日から作成できます。"),color=MaterialTheme.colorScheme.error)
                     OutlinedButton(onClick=openWeek,modifier=Modifier.fillMaxWidth()){Text(tr("Adaptive week · 1–2 priorities per day","週間計画・毎日1〜2件の優先事項"))}
@@ -135,7 +133,7 @@ internal object DailyPlanner{
                             Text(tr("Tasks without a duration are estimated at 30 minutes.","所要時間がないタスクは30分と推定します。"),style=MaterialTheme.typography.bodySmall)
                         }
                     }
-                }else LazyColumn(Modifier.fillMaxSize().padding(padding),contentPadding=PaddingValues(20.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
+                }else LazyColumn(Modifier.fillMaxSize(),contentPadding=PaddingValues(top=12.dp,bottom=28.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
                     item{
                         Text(tr("Plan preview","計画プレビュー"),style=MaterialTheme.typography.headlineSmall)
                         Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
@@ -166,7 +164,5 @@ internal object DailyPlanner{
                     }
                     if(showDeferred)items(current.deferred,key={it.id}){Text(it.displayTitle(),style=MaterialTheme.typography.bodyMedium)}
                 }
-            }
-        }
-    }
+        })
 }

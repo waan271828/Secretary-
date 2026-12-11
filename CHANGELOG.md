@@ -2,6 +2,9 @@
 
 Historical release notes below describe each release at its time, not current limitations.
 
+## v0.21.1 — Accessible layouts
+Use a shared bounded full-screen editor with persistent header actions for Day priorities and all preference panels; daily and weekly planners now use the same bounded content container and scrollable bodies without nested Scaffold bars. Add bottom scroll clearance and a viewport cap for task editing. Redesign navigation with independent full-width labels and a spring-driven icon-only selection pill; labels no longer clip to circles. Device verification pending.
+
 ## v0.21.0 — Advanced Personal Analytics
 Seven- and thirty-day reports distinguish actual timer/manual work and recovery from current task estimates. Completed Pomodoro and break phases and open-ended sessions receive separate records; existing focus totals remain intact. Manual work/recovery logs support deletion, concentration is optional in check-ins, and correlation estimates require seven paired observed days and varying values. Goal-area attribution and Day Focus comparison use current local task/settings metadata. Untracked time is unknown; no retrospective session reconstruction. Session log remains local with timer preferences; check-ins remain in planner backups. AI check-in context includes concentration only when selected; tracked session context is not yet shared. Added analytics regression tests. Device verification pending.
 

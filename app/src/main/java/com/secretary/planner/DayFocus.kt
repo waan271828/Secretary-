@@ -64,12 +64,12 @@ internal class OpenFocus(context:Context){
 @Composable internal fun DayPriorityPicker(tasks:List<Task>,initial:List<String>,dismiss:()->Unit,save:(List<String>)->Unit){
     var selected by remember{mutableStateOf(initial.filter{id->tasks.any{it.id==id}})}
     var query by remember{mutableStateOf("")}
-    SecretaryPanel(onDismissRequest=dismiss,title={Text(tr("Day priorities","今日の優先事項"))},confirmButton={TextButton(onClick={save(selected)}){Text(tr("Save","保存"))}},scrollContent=false,text={
+    SecretaryPanel(onDismissRequest=dismiss,title={Text(tr("Day priorities","今日の優先事項"))},confirmButton={Button(onClick={save(selected)}){Text(tr("Save","保存"))}},scrollContent=false,text={
         Column(Modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(8.dp)){
             Text(tr("Choose one or two meaningful tasks. Everything else stays in your schedule.","大切なタスクを1〜2件選択します。他の予定は残ります。"),style=MaterialTheme.typography.bodyMedium)
             OutlinedTextField(query,{query=it},singleLine=true,modifier=Modifier.fillMaxWidth(),placeholder={Text(tr("Search tasks","タスクを検索"))},leadingIcon={Icon(Icons.Outlined.Search,null)})
             Text("${selected.size}/2",style=MaterialTheme.typography.labelMedium)
-            LazyColumn(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(6.dp)){
+            LazyColumn(Modifier.weight(1f).fillMaxWidth(),contentPadding=PaddingValues(bottom=24.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
                 items(tasks.filter{it.displayTitle().contains(query,true)||it.title.contains(query,true)},key={it.id}){task->
                     val checked=task.id in selected
                     Surface(shape=CircleShape,color=MaterialTheme.colorScheme.surfaceContainerLow){
