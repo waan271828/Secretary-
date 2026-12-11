@@ -2,6 +2,9 @@
 
 Historical release notes below describe each release at its time, not current limitations.
 
+## v0.24.1 — Widgets, focus and AI attachments
+Remember explicit account/Sheets endpoint-specific automatic memory approval, refresh on foreground entry and before first chat after account switch. Focus/rest use configured durations; minimalist transparent play control and nearby check-in. Rest supports existing short/long cycles. Restyle Today widget, add interactive Pomodoro countdown, new task and check-in shortcuts, and daily progress widget; use native RemoteViews with gradient backgrounds and actual timer/task data. Add user-selected JPEG/PNG/WebP, PDF and UTF-8 text attachments to AI requests; 4 files, 4 MB each, 8 MB total, text files up to 100 KB; attachment bytes not kept in chat archive. Model/provider compatibility and device behavior need live verification.
+
 ## v0.24.0 — Goals & projects
 Compact grouped workspace, AI settings, settings hub and chat history, with overflow menus and neutral text. Refine Today control spacing and simplify timer play control. Add projects with explicit task links, milestones, target dates, notes and archive; extend time goals with optional task links while preserving legacy category-based progress. Persist in local planner backup, include selected goals in AI context and use goal/task links as planner tie-breakers. Project metadata is local; linked task rows retain existing Sheets sync. Device verification pending.
 

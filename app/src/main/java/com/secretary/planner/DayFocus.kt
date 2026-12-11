@@ -21,17 +21,17 @@ import java.time.LocalDate
 import java.util.Locale
 
 /** A day focus is a local, reversible view preference, not a schedule mutation. */
-internal class DayFocus(context:Context){
+internal class DayFocus(private val context:Context){
     private val prefs=context.getSharedPreferences("secretary-day-focus",Context.MODE_PRIVATE)
     private var revision by mutableIntStateOf(0)
     fun enabled(day:LocalDate):Boolean { val observed=revision;return prefs.getBoolean("enabled:$day",false) }
     fun priorities(day:LocalDate):List<String>{val observed=revision;return prefs.getString("priorities:$day","").orEmpty().split("|").filter{it.isNotBlank()}.take(2)}
-    fun setEnabled(day:LocalDate,value:Boolean){prefs.edit().putBoolean("enabled:$day",value).apply();revision++}
+    fun setEnabled(day:LocalDate,value:Boolean){prefs.edit().putBoolean("enabled:$day",value).apply();revision++;SecretaryWidgets.refreshTimer(context)}
     fun choose(day:LocalDate,ids:List<String>){prefs.edit().putString("priorities:$day",ids.distinct().take(2).joinToString("|")).apply();revision++}
 }
 
 /** A stopwatch has no deadline or alarm. It persists across app restarts. */
-internal class OpenFocus(context:Context){
+internal class OpenFocus(private val context:Context){
     private val prefs=context.getSharedPreferences("secretary-open-focus",Context.MODE_PRIVATE)
     var taskId by mutableStateOf(prefs.getString("task","").orEmpty());private set
     private var sessionId=prefs.getString("sessionId","").orEmpty()
@@ -43,7 +43,7 @@ internal class OpenFocus(context:Context){
     val active get()=taskId.isNotBlank()
     init{tick()}
     fun tick(){elapsed=accumulated+if(running)(System.currentTimeMillis()-started).coerceAtLeast(0)/1000 else 0}
-    private fun save(){prefs.edit().putString("task",taskId).putString("sessionId",sessionId).putString("day",day).putLong("started",started).putLong("accumulated",accumulated).apply()}
+    private fun save(){prefs.edit().putString("task",taskId).putString("sessionId",sessionId).putString("day",day).putLong("started",started).putLong("accumulated",accumulated).apply();SecretaryWidgets.refreshTimer(context)}
     fun start(id:String,date:LocalDate){
         if(active||id.isBlank())return
         taskId=id;sessionId=java.util.UUID.randomUUID().toString();day=date.toString();accumulated=0;started=System.currentTimeMillis();tick();save()

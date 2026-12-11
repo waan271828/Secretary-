@@ -71,7 +71,7 @@ internal class FocusTimer(private val context:Context) {
  fun select(value:Phase){if(!running){phase=value;remaining=duration;save()}}
  fun attach(id:String){if(!running&&remaining==duration){taskId=id;save()}}
  fun configure(f:Int,b:Int,l:Int,c:Int){if(!running){focus=f.coerceIn(1,180);short=b.coerceIn(1,60);long=l.coerceIn(1,120);cycle=c.coerceIn(1,12);remaining=duration;save()}}
- fun recordOpenFocus(day:LocalDate,id:String,minutes:Int,sessionId:String){if(minutes<=0)return;activityLog.add(ActivityEntry("open:"+sessionId,day,ActivityKind.OPEN_FOCUS,minutes,id,System.currentTimeMillis()));revision++}
+ fun recordOpenFocus(day:LocalDate,id:String,minutes:Int,sessionId:String){if(minutes<=0)return;activityLog.add(ActivityEntry("open:"+sessionId,day,ActivityKind.OPEN_FOCUS,minutes,id,System.currentTimeMillis()));revision++;SecretaryWidgets.refreshProgressAsync(context)}
  fun records():List<ActivityEntry>{val observed=revision;return activityLog.entries()}
  fun recordManual(day:LocalDate,kind:ActivityKind,minutes:Int,area:Area){
   require(kind==ActivityKind.MANUAL_WORK||kind==ActivityKind.MANUAL_REST)

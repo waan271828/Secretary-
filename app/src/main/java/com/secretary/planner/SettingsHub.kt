@@ -64,7 +64,7 @@ internal class AiSharedSession{
     fun failureFor(id:String)=loadError.takeIf{failedSubject==id}
     suspend fun refreshActive(c:Context){
         val account=try{withContext(Dispatchers.IO){ChatVault(c).load().active}}catch(e:CancellationException){throw e}catch(e:Exception){null}
-        if(account?.planAllowed==true)refresh(c,account.subject,true)
+        if(account?.planAllowed==true)refresh(c,account.subject,true)else clear()
     }
     suspend fun refresh(c:Context,id:String,force:Boolean=false){
         if(!autoEnabled(c,id)){if(force)clear();return}
@@ -104,7 +104,7 @@ internal class AiSharedSession{
         Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(14.dp)){
             Row(Modifier.fillMaxWidth().padding(vertical=8.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)){
                 Icon(painterResource(R.drawable.secretary_ribbon),null,Modifier.size(44.dp),tint=androidx.compose.ui.graphics.Color.Unspecified)
-                Column{Text("Secretary",style=MaterialTheme.typography.headlineSmall);Text("v0.24.0",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)}
+                Column{Text("Secretary",style=MaterialTheme.typography.headlineSmall);Text("v0.24.1",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)}
             }
             Text(tr("Personalize","カスタマイズ"),style=MaterialTheme.typography.labelLarge,color=MaterialTheme.colorScheme.onSurfaceVariant)
             MenuGroup{
