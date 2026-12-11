@@ -11,6 +11,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -37,15 +38,14 @@ internal fun libraryResults(tasks:List<Task>,query:String,list:String?,filter:Li
 }
 
 @Composable internal fun TaskLibrary(tasks:List<Task>,pending:Set<String>,modifier:Modifier=Modifier,edit:(Task)->Unit,openDay:(Task)->Unit,remove:(Task)->Unit,toggle:(Task)->Unit){
-    var query by remember{mutableStateOf("")}
-    var list by remember{mutableStateOf<String?>(null)}
-    var filter by remember{mutableStateOf(LibraryFilter.ACTIVE)}
+    var query by rememberSaveable{mutableStateOf("")}
+    var list by rememberSaveable{mutableStateOf<String?>(null)}
+    var filter by rememberSaveable{mutableStateOf(LibraryFilter.ACTIVE)}
     var listsOpen by remember{mutableStateOf(false)}
     val lists=remember(tasks){tasks.map(::libraryList).distinct().sorted()}
     val results=remember(tasks,query,list,filter){libraryResults(tasks,query,list,filter)}
     Column(modifier.fillMaxSize()){
         Column(Modifier.fillMaxWidth().padding(horizontal=18.dp,vertical=10.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
-            Text(tr("Task library","タスク一覧"),style=MaterialTheme.typography.headlineMedium,fontWeight=FontWeight.Bold)
             OutlinedTextField(query,{query=it},modifier=Modifier.fillMaxWidth(),singleLine=true,shape=RoundedCornerShape(24.dp),placeholder={Text(tr("Search titles or translations","タイトル・翻訳を検索"))},leadingIcon={Icon(Icons.Default.Search,null)},trailingIcon={if(query.isNotBlank())IconButton(onClick={query=""}){Icon(Icons.Default.Close,tr("Clear search","検索を消去"))}})
             Row(horizontalArrangement=Arrangement.spacedBy(8.dp),verticalAlignment=Alignment.CenterVertically){
                 Box(Modifier.weight(1f)){

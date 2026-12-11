@@ -13,7 +13,6 @@ import org.junit.Assert.*
 import org.junit.Assume.assumeTrue
 import org.junit.Test
 import org.junit.runner.RunWith
-import java.io.File
 import java.time.LocalDate
 import java.time.LocalTime
 
@@ -23,7 +22,8 @@ class ScreenReviewTest {
         assumeTrue(InstrumentationRegistry.getArguments().getString("captureScreens") == "true")
         val context: Context = ApplicationProvider.getApplicationContext()
         val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
-        val folder = File(context.getExternalFilesDir(null), "screens").apply { mkdirs() }
+        val folder = "/data/local/tmp/secretary-screens"
+        device.executeShellCommand("mkdir -p $folder")
         val store = Store(context)
         val original = store.load()
         val today = LocalDate.now()
@@ -39,7 +39,7 @@ class ScreenReviewTest {
         val seeded = requireNotNull(store.updateInactive(original, State(tasks=tasks)))
         fun picture(name: String) {
             device.waitForIdle(2000)
-            assertTrue(device.takeScreenshot(File(folder, "$name.png")))
+            assertEquals("", device.executeShellCommand("screencap -p $folder/$name.png").trim())
         }
         fun tab(label: String) {
             requireNotNull(device.wait(Until.findObject(By.text(label)), 10_000)) { "Missing $label" }.click()
@@ -49,6 +49,10 @@ class ScreenReviewTest {
             ActivityScenario.launch<MainActivity>(launch).use {
                 assertTrue(device.wait(Until.hasObject(By.text("More")), 15_000))
                 picture("today")
+                requireNotNull(device.findObject(By.desc("Statistics"))).click()
+                assertTrue(device.wait(Until.hasObject(By.text("7 days")), 10_000))
+                device.pressBack()
+                assertTrue(device.wait(Until.hasObject(By.text("Agenda")), 10_000))
                 tab("Calendar")
                 picture("calendar")
                 tab("Focus")
@@ -57,6 +61,11 @@ class ScreenReviewTest {
                 picture("more")
                 tab("Task library")
                 picture("library")
+                requireNotNull(device.findObject(By.desc("Task actions"))).click()
+                tab("View in calendar")
+                assertTrue(device.wait(Until.hasObject(By.desc("Next month")), 10_000))
+                device.pressBack()
+                assertTrue(device.wait(Until.hasObject(By.text("Active")), 10_000))
             }
         } finally {
             assertNotNull(store.updateInactive(seeded,original))

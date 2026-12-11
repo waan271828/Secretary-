@@ -1,0 +1,180 @@
+package com.secretary.planner
+
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.*
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.semantics.*
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import java.time.LocalDate
+import java.time.YearMonth
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+import kotlin.math.roundToInt
+
+internal fun agendaDate(day: LocalDate): String =
+    day.format(DateTimeFormatter.ofPattern(tr("EEEE, MMMM d","M月d日 EEEE"), Locale.forLanguageTag(appLanguage)))
+
+private fun durationText(minutes: Int): String {
+    if (minutes < 60) return minutesLabel(minutes)
+    val hours = minutes / 60
+    val rest = minutes % 60
+    return tr("${hours}h","${hours}時間") + if (rest == 0) "" else tr(" ${rest}m","${rest}分")
+}
+
+@Composable
+internal fun DaySummary(
+    day: LocalDate, tasks: List<Task>, weekly: Boolean, checkedIn: Boolean,
+    plan: () -> Unit, checkIn: () -> Unit
+) {
+    val remaining = tasks.filterNot { it.isDone(day) }
+    val done = tasks.size - remaining.size
+    val fraction = done.toFloat() / tasks.size.coerceAtLeast(1)
+    val progress by animateFloatAsState(fraction, secretarySpring(), label="Daily progress")
+    val work = remaining.filter { !it.reminder && it.area != Area.REST }.sumOf { it.minutes }
+    val rest = remaining.filter { !it.reminder && it.area == Area.REST }.sumOf { it.minutes }
+    val detail = listOfNotNull(
+        if (work > 0) durationText(work) + tr(" work"," 作業") else null,
+        if (rest > 0) durationText(rest) + tr(" rest"," 休憩") else null
+    ).joinToString("  ·  ")
+    val primary = MaterialTheme.colorScheme.primary
+    val base = if (primary.luminance() > .2f) lerp(primary, Color(0xFF10203D), .52f) else primary
+    val ink = Color.White
+    val gradient = Brush.linearGradient(listOf(lerp(base, Color(0xFF111843), .47f), base))
+    Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(gradient)) {
+        Canvas(Modifier.matchParentSize()) {
+            val origin = Offset(size.width * .94f, -size.height * .26f)
+            repeat(8) { i ->
+                drawCircle(ink.copy(alpha=.085f), size.height * (.7f + .094f*i), origin, style=Stroke(1.dp.toPx()))
+            }
+        }
+        Column(Modifier.padding(horizontal=18.dp, vertical=14.dp), verticalArrangement=Arrangement.spacedBy(12.dp)) {
+            Row(verticalAlignment=Alignment.CenterVertically, horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                Column(Modifier.weight(1f), verticalArrangement=Arrangement.spacedBy(4.dp)) {
+                    val count = remaining.size
+                    Text(when {
+                        tasks.isEmpty() -> tr("Open day","予定なし")
+                        count == 0 -> tr("All done","すべて完了")
+                        count == 1 -> tr("1 task left","残り1件")
+                        else -> tr("$count tasks left","残り${count}件")
+                    }, style=MaterialTheme.typography.headlineSmall, fontWeight=FontWeight.Bold, color=ink)
+                    Text(detail.ifBlank {
+                        if (tasks.isEmpty()) tr("Tap + to add a task","＋でタスクを追加")
+                        else tr("$done of ${tasks.size} completed","${tasks.size}件中${done}件完了")
+                    }, style=MaterialTheme.typography.bodyMedium, color=ink.copy(alpha=.92f))
+                }
+                Box(Modifier.size(68.dp),contentAlignment=Alignment.Center) {
+                    Canvas(Modifier.fillMaxSize().padding(4.dp)) {
+                        val stroke = Stroke(width=6.dp.toPx(), cap=StrokeCap.Round)
+                        drawCircle(ink.copy(alpha=.23f),style=stroke)
+                        if (progress > 0f) drawArc(ink,-90f,360f*progress,false,style=stroke)
+                    }
+                    Text("${(fraction*100).roundToInt()}%",style=MaterialTheme.typography.titleSmall,color=ink,
+                        modifier=Modifier.clearAndSetSemantics { contentDescription=tr("$done of ${tasks.size} completed","${tasks.size}件中${done}件完了") })
+                }
+            }
+            Row(horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+                Button(onClick=plan, modifier=Modifier.weight(1f), contentPadding=PaddingValues(horizontal=6.dp, vertical=8.dp),
+                    colors=ButtonDefaults.buttonColors(containerColor=ink,contentColor=lerp(base,Color.Black,.22f))) {
+                    Icon(Icons.Outlined.AutoAwesome,null,Modifier.size(17.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(if (weekly) tr("Plan week","週間計画") else tr("Plan day","一日の計画"))
+                }
+                Button(onClick=checkIn, modifier=Modifier.weight(1f), contentPadding=PaddingValues(horizontal=6.dp, vertical=8.dp),
+                    colors=ButtonDefaults.buttonColors(containerColor=ink.copy(alpha=.13f),contentColor=ink)) {
+                    Icon(if (checkedIn) Icons.Outlined.CheckCircle else Icons.Outlined.Bolt,null,Modifier.size(18.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text(if (checkedIn) tr("Edit check-in","振り返りを編集") else tr("Check-in","振り返り"))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun ActiveSession(timer: FocusTimer, session: OpenFocus, tasks: List<Task>, open: () -> Unit) {
+    val running = if (session.active) session.running else timer.running
+    val seconds = if (session.active) session.elapsed else timer.remaining
+    val id = if (session.active) session.taskId else timer.taskId
+    val label = if (!session.active && timer.phase != Phase.FOCUS) tr("Break","休憩")
+        else tasks.find { it.id == id }?.displayTitle() ?: tr("Focus session","集中セッション")
+    Surface(onClick=open, shape=RoundedCornerShape(18.dp), color=MaterialTheme.colorScheme.primaryContainer) {
+        Row(Modifier.fillMaxWidth().padding(start=14.dp,end=4.dp,top=4.dp,bottom=4.dp),
+            verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+            Icon(Icons.Outlined.Timer,tr("Open timer","タイマーを開く"))
+            Text(label,Modifier.weight(1f),maxLines=1,overflow=TextOverflow.Ellipsis)
+            Text(String.format(Locale.ROOT,"%02d:%02d",seconds/60,seconds%60),fontWeight=FontWeight.Bold)
+            IconButton(onClick={ if (session.active) session.toggle() else timer.startPause() }) {
+                Icon(if (running) Icons.Outlined.Pause else Icons.Outlined.PlayArrow,
+                    if (running) tr("Pause","一時停止") else tr("Resume","再開"))
+            }
+        }
+    }
+}
+
+@Composable
+internal fun MonthCalendar(day: LocalDate, today: LocalDate, tasks: List<Task>, select: (LocalDate) -> Unit) {
+    val month = YearMonth.from(day)
+    val locale = Locale.forLanguageTag(appLanguage)
+    val start = month.atDay(1).dayOfWeek.value - 1
+    val dates = remember(month) { (1..month.lengthOfMonth()).map { month.atDay(it) } }
+    val pending = remember(month,tasks) {
+        dates.filter { date -> tasks.any { it.occurs(date) && !it.isDone(date) } }.toSet()
+    }
+    val colors = MaterialTheme.colorScheme
+    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
+        Text(day.format(DateTimeFormatter.ofPattern(tr("MMMM yyyy","yyyy年M月"),locale)),
+            Modifier.weight(1f),style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold)
+        TextButton(onClick={select(today)},contentPadding=PaddingValues(6.dp)) { Text(tr("Today","今日")) }
+        IconButton(onClick={select(day.minusMonths(1))}) { Icon(Icons.Outlined.ChevronLeft,tr("Previous month","前月")) }
+        IconButton(onClick={select(day.plusMonths(1))}) { Icon(Icons.Outlined.ChevronRight,tr("Next month","翌月")) }
+    }
+    Column(Modifier.fillMaxWidth().secretaryGlass(RoundedCornerShape(22.dp)).padding(6.dp)) {
+        Row {
+            val names = if (appLanguage=="ja") listOf("月","火","水","木","金","土","日") else listOf("Mo","Tu","We","Th","Fr","Sa","Su")
+            names.forEach { name ->
+                Box(Modifier.weight(1f).height(28.dp),contentAlignment=Alignment.Center) {
+                    Text(name,style=MaterialTheme.typography.labelSmall,color=colors.onSurfaceVariant)
+                }
+            }
+        }
+        repeat((start+dates.size+6)/7) { week ->
+            Row {
+                repeat(7) { weekday ->
+                    val date = dates.getOrNull(week*7+weekday-start)
+                    if (date == null) Spacer(Modifier.weight(1f)) else {
+                        val selected = date==day
+                        val ink = if (selected) colors.onPrimary else if (date==today) colors.primary else colors.onSurface
+                        val description = agendaDate(date) + if (date in pending) tr(", pending tasks","、未完了あり") else ""
+                        Box(Modifier.weight(1f).height(44.dp).clip(CircleShape)
+                            .selectable(selected,role=Role.Button,onClick={select(date)})
+                            .semantics { contentDescription=description },contentAlignment=Alignment.Center) {
+                            Box(Modifier.size(38.dp).clip(CircleShape)
+                                .background(if (selected) colors.primary else Color.Transparent)
+                                .then(if (!selected && date==today) Modifier.border(1.dp,colors.primary,CircleShape) else Modifier),
+                                contentAlignment=Alignment.Center) {
+                                Text(date.dayOfMonth.toString(),style=MaterialTheme.typography.bodyMedium,color=ink)
+                                if (date in pending) Box(Modifier.align(Alignment.BottomCenter).padding(bottom=3.dp)
+                                    .size(4.dp).background(if (selected) ink else colors.primary,CircleShape))
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
