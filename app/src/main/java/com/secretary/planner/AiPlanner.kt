@@ -110,7 +110,7 @@ internal object AiPlanner{
                 require(title.isNotBlank())
                 val english=if(o.has("english"))string(o,"english",240).trim()else base.english
                 val scheduled=if(o.has("date"))!o.isNull("date")else !base.unscheduled
-                val target=if(o.has("date")&&!o.isNull("date"))date(string(o,"date",10))else base.date
+                val target=if(!scheduled)LocalDate.of(1970,1,1) else if(o.has("date"))date(string(o,"date",10)) else base.date
                 require(!scheduled||!o.has("date")||target>=day||target==before?.date)
                 val time=if(o.has("time")){if(o.isNull("time"))null else LocalTime.parse(string(o,"time",5))}else if(scheduled)base.time else null
                 require(scheduled||time==null)

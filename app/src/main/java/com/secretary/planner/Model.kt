@@ -59,7 +59,8 @@ fun reschedule(task: Task, occurrence: LocalDate, target: LocalDate): List<Task>
     if(task.unscheduled) return listOf(task.copy(date=target,unscheduled=false))
     if (target == occurrence) return listOf(task)
     return if (task.repeat == Repeat.NONE) listOf(task.copy(date = target)) else {
-        val moved = task.copy(id = UUID.randomUUID().toString(), date = target, repeat = Repeat.NONE, completed = emptySet(), skipped = emptySet(), interval=1, weekdays=emptySet(), until=null, maxOccurrences=null, monthDay=null, monthWeek=null, monthWeekday=null, source=emptyMap())
+        val list = task.source.filterKeys { it == "Список" || it == "ID списка (источник)" }
+        val moved = task.copy(id = UUID.randomUUID().toString(), date = target, repeat = Repeat.NONE, completed = emptySet(), skipped = emptySet(), interval=1, weekdays=emptySet(), until=null, maxOccurrences=null, monthDay=null, monthWeek=null, monthWeekday=null, source=list)
         listOf(task.copy(skipped = task.skipped + occurrence), moved)
     }
 }

@@ -65,7 +65,10 @@ object SheetImport {
                 val rule=runCatching{JSONObject(v("Правило JSON"))}.getOrNull()
                 val history=rule?.optJSONObject("secretaryHistory")
                 fun historyDates(key:String):Set<LocalDate> = history?.optJSONArray(key)?.let{a->(0 until a.length()).mapNotNull{runCatching{LocalDate.parse(a.getString(it))}.getOrNull()}.toSet()}?:emptySet()
-                val t=Task(id="sheet:"+id,title=title,english=v("English / заметки"),date=anchor,time=time,minutes=mins,area=area,repeat=repeat,priority=priority,completed=(historyDates("completed")-anchor)+(if(status=="выполнено"||status=="completed")setOf(anchor) else emptySet()),skipped=historyDates("skipped"),unscheduled=date==null,interval=interval,weekdays=days,until=end,maxOccurrences=limit,monthDay=md,monthWeek=mw,monthWeekday=wd,source=m,reminder=rule?.optBoolean("secretaryReminder",title=="水分補給")?: (title=="水分補給"))
+                val historyCompleted = historyDates("completed")
+                val completed = (if (repeat == Repeat.NONE) historyCompleted - anchor else historyCompleted) +
+                    (if (status in setOf("выполнено", "completed")) setOf(anchor) else emptySet())
+                val t=Task(id="sheet:"+id,title=title,english=v("English / заметки"),date=anchor,time=time,minutes=mins,area=area,repeat=repeat,priority=priority,completed=completed,skipped=historyDates("skipped"),unscheduled=date==null,interval=interval,weekdays=days,until=end,maxOccurrences=limit,monthDay=md,monthWeek=mw,monthWeekday=wd,source=m,reminder=rule?.optBoolean("secretaryReminder",title=="水分補給")?: (title=="水分補給"))
                 seen.add(id);tasks.add(t)
             }.onFailure { errors.add("Строка ${i+2}: ${it.message ?: "Ошибка данных"}") }
         }

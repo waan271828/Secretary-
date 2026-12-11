@@ -21,9 +21,14 @@ class Store(context: Context) {
     }
     // Compare and save on the same executor used for UI writes. The activity sets its
     // foreground flag before loading, so workers cannot overwrite an open UI snapshot.
-    fun updateInactive(expected:State,next:State):Boolean=io.submit<Boolean>{
+    fun updateInactive(expected: State, next: State): State? = io.submit<State?> {
         synchronized(AppPresence.lock){
-            if(AppPresence.active||loadFile()!=expected)false else {val audited=if(next.taskAudit==expected.taskAudit)next.copy(taskAudit=expected.taskAudit+TaskAudit.diff(expected.tasks,next.tasks,"Background"))else next;save(audited);true}
+            if (AppPresence.active || loadFile() != expected) return@synchronized null
+            val saved = if (next.taskAudit == expected.taskAudit) {
+                next.copy(taskAudit = expected.taskAudit + TaskAudit.diff(expected.tasks, next.tasks, "Background"))
+            } else next
+            save(saved)
+            saved
         }
     }.get()
     fun saveAsync(state:State,callback:(Result<Unit>)->Unit) {

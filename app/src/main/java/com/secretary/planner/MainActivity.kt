@@ -173,7 +173,8 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
     fun commit(next: State, recovery: Boolean = false, track: Boolean = false, origin:String="Manual"): Boolean {
         if (readBlocked && !recovery) { error = tr("Restore a backup before saving.","保存する前にバックアップを復元してください。"); return false }
         val version=++saveVersion
-        val audited=next.copy(taskAudit=(state.taskAudit+next.taskAudit+TaskAudit.diff(state.tasks,next.tasks,if(track)origin else "Sync / import")).distinct())
+        val audited = if (recovery) next else next.copy(taskAudit = next.taskAudit +
+            TaskAudit.diff(state.tasks, next.tasks, if (track) origin else "Sync / import"))
         val preserved=if(track)CollectionCatalog.preserveLastItem(state,audited)else audited
         val updated=if(track&&sheets.configured)TwoWaySync.track(state,preserved) else preserved
         state=updated
@@ -202,7 +203,7 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
                     if(merged.first!=state)commit(merged.first)
                     collectionConflicts=merged.second
                     if(sheets.twoWay){
-                        for(id in state.collectionPending.toList().take(30)){
+                        for(id in state.collectionPending.toList()){
                             if(collectionConflicts.any{it.id==id})continue
                             val sent=state.collections[id]?:continue
                             val expected=state.collectionBase[id]
@@ -219,7 +220,7 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
                 var pushed=0
                 if(sheets.twoWay && pulled.protocol!=2)throw SheetsFailure("Update Apps Script to v2")
                 if(sheets.twoWay){
-                    for(id in state.pendingSync.keys.toList().take(50)){
+                    for(id in state.pendingSync.keys.toList()){
                         val base=state.pendingSync[id]?:continue
                         val sent=state.tasks.find{it.id==id}
                         val remoteId="sheet:"+id.removePrefix("sheet:")
@@ -572,12 +573,27 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
         }
     }
     if(androidOpen) AndroidControls(context,{androidOpen=false},{DeviceFeatures.refresh(context,state);BackgroundSync.schedule(context)})
-    if(editOpen) TaskEditor(editor, day, { editOpen = false }, { t -> if(commit(state.copy(tasks = state.tasks.filterNot { it.id == t.id } + t),track=true))editOpen = false })
+    fun taskStillCurrent(original: Task): Boolean {
+        if (state.tasks.find { it.id == original.id } == original) return true
+        error = tr("This task changed. Open it again to see the latest version.","タスクが変更されました。開き直して最新版を確認してください。")
+        return false
+    }
+    if(editOpen) TaskEditor(editor, day, { editOpen = false }, { t ->
+        val original = editor
+        if (original != null && !taskStillCurrent(original)) editOpen = false
+        else if(commit(state.copy(tasks = state.tasks.filterNot { it.id == t.id } + t),track=true)) editOpen = false
+    })
     if(checkOpen) CheckEditor(day,state.checkins.find { it.date == day }, { checkOpen = false }, { c -> commit(state.copy(checkins = state.checkins.filterNot { it.date == c.date } + c)); checkOpen = false })
     if(goalOpen) GoalEditor(goalEdit,{ goalOpen = false }, { g -> if(commit(state.copy(goals = state.goals.filterNot { it.id == g.id } + g)))goalOpen = false })
     linkGoal?.let{id->state.goals.find{it.id==id}?.let{g->GoalTaskLinks(g,state.tasks,{linkGoal=null},{ids->if(commit(state.copy(goals=state.goals.map{if(it.id==id)it.copy(taskIds=ids)else it})))linkGoal=null})}}
     removeGoal?.let { g -> AlertDialog(onDismissRequest = { removeGoal = null }, title = { Text(tr("Delete goal?","目標を削除しますか？")) }, text = { Text(g.title+"\n"+tr("Linked tasks will not be deleted.","連携タスクは削除されません。")) }, confirmButton = { TextButton(onClick = { commit(state.copy(goals = state.goals.filterNot { it.id == g.id })); removeGoal = null }) { Text(tr("Delete","削除")) } }, dismissButton = { TextButton(onClick = { removeGoal = null }) { Text(tr("Cancel","キャンセル")) } }) }
-    move?.let { t -> val occurrence = if(t.occurs(day)) day else t.date; MoveDialog(occurrence, { move = null }, { target -> commit(state.copy(tasks = state.tasks.filterNot { it.id == t.id } + reschedule(t,occurrence,target)),track=true); move = null }) }
+    move?.let { t ->
+        val occurrence = if(t.occurs(day)) day else t.date
+        MoveDialog(maxOf(LocalDate.now(), occurrence), { move = null }, { target ->
+            if (taskStillCurrent(t)) commit(state.copy(tasks = state.tasks.filterNot { it.id == t.id } + reschedule(t,occurrence,target)),track=true)
+            move = null
+        })
+    }
     remove?.let { t -> AlertDialog(onDismissRequest = { remove = null }, title = { Text(if(t.isActionable())tr("Delete task?","タスクを削除しますか？")else tr("Delete list item?","項目を削除しますか？")) }, text = { Text(if(t.repeat == Repeat.NONE) t.displayTitle() else t.displayTitle()+"\n"+tr("The entire series and its history will be deleted.","シリーズと履歴がすべて削除されます。")) }, confirmButton = { TextButton(onClick = { commit(state.copy(tasks = state.tasks.filterNot { it.id == t.id },deletedSheetIds=if(t.id.startsWith("sheet:"))state.deletedSheetIds+t.id else state.deletedSheetIds),track=true); remove = null }) { Text(tr("Delete","削除")) } }, dismissButton = { TextButton(onClick = { remove = null }) { Text(tr("Cancel","キャンセル")) } }) }
     LaunchedEffect(timer,foreground) { while(foreground) { timer.tick();openFocus.tick();adaptiveMinute=LocalTime.now().withSecond(0).withNano(0); kotlinx.coroutines.delay(500L) } }
     if(settings&&!aiSettings){

@@ -232,12 +232,15 @@ class ReminderReceiver:BroadcastReceiver(){
                             if(nextTask!=null&&nextTask!=task){
                                 val next=state.copy(tasks=state.tasks.map{if(it.id==task.id)nextTask else it})
                                 val tracked=if(SheetsConnection(c).configured)TwoWaySync.track(state,next)else next
-                                if(store.updateInactive(state,tracked)){DeviceFeatures.refresh(c,tracked);BackgroundSync.schedule(c,immediate=true)}
+                                val saved = store.updateInactive(state,tracked)
+                                if(saved != null){DeviceFeatures.refresh(c,saved);BackgroundSync.schedule(c,immediate=true)}
                                 else android.os.Handler(android.os.Looper.getMainLooper()).post{android.widget.Toast.makeText(c,DeviceFeatures.language(c,"Task changed; refresh and try again","タスクが変更されました。更新して再試行してください"),android.widget.Toast.LENGTH_SHORT).show()}
                             }
                         }
                     }
                 }
+            }catch(e:Exception){
+                android.util.Log.w("Secretary", "Could not complete reminder or widget action", e)
             }finally{pending.finish()}
         }.start()
     }
