@@ -28,8 +28,7 @@ jobs:
           arch: x86_64
           disable-animations: true
           script: |
-            gradle :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.captureScreens=true
-            adb pull /data/local/tmp/secretary-screens app/build/reports/screens
+            bash .github/scripts/check-device.sh
       - uses: actions/upload-artifact@v4
         if: always()
         with:

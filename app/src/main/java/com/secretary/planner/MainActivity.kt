@@ -48,6 +48,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.activity.viewModels
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
@@ -66,11 +67,19 @@ private val panel: Color @Composable get() = MaterialTheme.colorScheme.surfaceCo
 private val lavender: Color @Composable get() = MaterialTheme.colorScheme.primary
 private val muted: Color @Composable get() = MaterialTheme.colorScheme.onSurfaceVariant
 private val secretaryColorScheme: ColorScheme @Composable get() = MaterialTheme.colorScheme
-@Composable private fun Area.tint(): Color = when(this) { Area.STUDY -> MaterialTheme.colorScheme.secondary; Area.JAPANESE -> MaterialTheme.colorScheme.primary; Area.PROJECT -> MaterialTheme.colorScheme.tertiary; Area.JAPAN -> MaterialTheme.colorScheme.secondary; Area.REST -> MaterialTheme.colorScheme.tertiary; Area.OTHER -> MaterialTheme.colorScheme.onSurfaceVariant }
+
 
 internal fun Repeat.label() = when(this) { Repeat.NONE -> tr("Does not repeat","繰り返さない"); Repeat.DAILY -> tr("Daily","毎日"); Repeat.WEEKLY -> tr("Weekly","毎週"); Repeat.MONTHLY -> tr("Monthly","毎月"); Repeat.YEARLY -> tr("Yearly","毎年") }
 
+// Retain the original snapshot across configuration changes so a synced edit
+// cannot silently become the new baseline of a draft that is already open.
+internal class TaskEditorSession : androidx.lifecycle.ViewModel() {
+    val original = mutableStateOf<Task?>(null)
+    val visible = mutableStateOf(false)
+}
+
 class MainActivity: ComponentActivity() {
+    internal val taskEditor by viewModels<TaskEditorSession>()
     internal var widgetRoute by mutableStateOf<String?>(null);private set
     private fun acceptRoute(i:android.content.Intent?){widgetRoute=i?.getStringExtra("secretary_screen")?.takeIf{it in setOf("today","add","focus","ai","sync","checkin","progress")}}
     internal fun clearWidgetRoute(){widgetRoute=null;intent.removeExtra("secretary_screen")}
@@ -114,24 +123,25 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
     fun back() {
         if (history.size > 1) history = history.dropLast(1)
     }
-    var showDone by remember { mutableStateOf(false) }
-    var showBacklog by remember { mutableStateOf(false) }
-    var showOtherFocusTasks by remember { mutableStateOf(false) }
-    var showSuggestions by remember { mutableStateOf(false) }
+    var showDone by rememberSaveable { mutableStateOf(false) }
+    var showBacklog by rememberSaveable { mutableStateOf(false) }
+    var showOtherFocusTasks by rememberSaveable { mutableStateOf(false) }
+    var showSuggestions by rememberSaveable { mutableStateOf(false) }
     var proactivePriorityPicker by remember{mutableStateOf(false)}
     var currentDate by remember { mutableStateOf(LocalDate.now()) }
     var calendarDate by rememberSaveable { mutableStateOf<LocalDate?>(null) }
     val day = if (tab == 1) calendarDate ?: currentDate else currentDate
-    var editor by remember { mutableStateOf<Task?>(null) }
-    var editOpen by remember { mutableStateOf(false) }
-    var checkOpen by remember { mutableStateOf(false) }
+    val activity=LocalContext.current as MainActivity
+    var editor by activity.taskEditor.original
+    var editOpen by activity.taskEditor.visible
+    var checkOpen by rememberSaveable { mutableStateOf(false) }
     var goalOpen by remember { mutableStateOf(false) }
     var goalEdit by remember { mutableStateOf<Goal?>(null) }
     var move by remember { mutableStateOf<Task?>(null) }
     var remove by remember { mutableStateOf<Task?>(null) }
     var removeGoal by remember { mutableStateOf<Goal?>(null) }
     var linkGoal by remember{mutableStateOf<String?>(null)}
-    var showArchivedGoals by remember{mutableStateOf(false)}
+    var showArchivedGoals by rememberSaveable{mutableStateOf(false)}
     var settings by remember { mutableStateOf(false) }
     var settingsPage by remember { mutableStateOf("hub") }
     var aiSettingsFromChat by remember{mutableStateOf(false)}
@@ -166,8 +176,8 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
     var foreground by remember { mutableStateOf(true) }
     var refreshJob by remember { mutableStateOf<Job?>(null) }
     var planOpen by remember { mutableStateOf(false) }
+    var weekPlanOpen by remember { mutableStateOf(false) }
     var androidOpen by remember { mutableStateOf(false) }
-    val activity=context as MainActivity
     LaunchedEffect(foreground,sheets.endpoint){if(foreground)sharedAiSession.refreshActive(context)}
     DisposableEffect(activity){
         val observer=LifecycleEventObserver{_,event->
@@ -300,8 +310,11 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
             refreshSheets()
         }
     }
-    LaunchedEffect(activity.widgetRoute,foreground){
-        if(!foreground)return@LaunchedEffect
+    // Defer incoming shortcuts until the active form is closed. Switching day
+    // underneath a draft can save it to the wrong date.
+    val routeBlocked = editOpen || checkOpen || settings || planOpen || weekPlanOpen || move!=null || goalOpen || androidOpen
+    LaunchedEffect(activity.widgetRoute,foreground,routeBlocked){
+        if(!foreground || routeBlocked)return@LaunchedEffect
         val route=activity.widgetRoute?:return@LaunchedEffect
         activity.clearWidgetRoute()
         currentDate = LocalDate.now()
@@ -380,7 +393,6 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
     val aiSettings=settings&&settingsPage=="ai"
     BackHandler(enabled=aiSettings){closeAiSettings()}
     val destinations=flowDestinations()
-    var weekPlanOpen by remember{mutableStateOf(false)}
     var weekOpenedFromDay by remember{mutableStateOf(false)}
     var lastAiChanges by remember{mutableStateOf<List<AiChange>>(emptyList())}
     fun protectedFocusIds()=setOfNotNull(openFocus.taskId.takeIf{openFocus.active},timer.taskId.takeIf{timer.running||timer.remaining!=timer.duration}).filter{it.isNotBlank()}.toSet()
@@ -615,7 +627,16 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
                     }
                 }
                 3 -> { item { AnalyticsScreen(state,timer,dayFocus,{checkOpen=true}) } }
-                4 -> { item { if(openFocus.active||(dayFocus.enabled(LocalDate.now())&&!timer.running&&timer.remaining==timer.duration)){val selected=dayFocus.priorities(LocalDate.now()).mapNotNull{id->actionable.find{it.id==id&&!it.reminder&&!it.isDone(LocalDate.now())}}.firstOrNull();OpenFocusPanel(openFocus,timer,selected,LocalDate.now(),if(openFocus.active)actionable.find{it.id==openFocus.taskId}?.displayTitle() else null);TimerSettingsButton(timer);FocusSummary(timer)}else FocusScreen(timer,actionable.filter{!it.reminder}) } }
+                4 -> item {
+                    val useOpen = openFocus.active || (dayFocus.enabled(currentDate) && !focusBusy)
+                    if (useOpen) {
+                        val eligible = tasksOn(actionable,currentDate).filter { !it.reminder && !it.isDone(currentDate) }
+                        val ids = if (adaptive.enabled && preferredIds.isEmpty()) adaptivePlan.priorities else preferredIds
+                        PriorityFocus(openFocus,timer,currentDate,eligible,ids,
+                            actionable.find { it.id==openFocus.taskId }?.displayTitle(),
+                            choose={dayFocus.choose(currentDate,it)}, onStats={openChild(3)})
+                    } else FocusScreen(timer,actionable.filter{!it.reminder},onStats={openChild(3)})
+                }
                 8 -> { item { FlowMore(state.goals.size,CollectionCatalog.visibleRecords(state).values.count{!it.deleted}, {openChild(it)},{aiSettingsFromChat=false;settingsPage="hub";settings=true},{checkOpen=true},{androidOpen=true}); if(sheets.configured){ OutlinedButton(onClick={if(syncConflicts.isNotEmpty())conflictsOpen=true else refreshSheets()},enabled=!sheets.busy&&!readBlocked&&!saveFailed,modifier=Modifier.fillMaxWidth()){ if(sheets.busy)CircularProgressIndicator(Modifier.size(18.dp),strokeWidth=2.dp) else Icon(Icons.Outlined.Sync,null,Modifier.size(18.dp));Spacer(Modifier.width(8.dp));Text(tr("Sync tasks","タスクを同期")) };Text(sheets.status(),style=MaterialTheme.typography.bodySmall,color=muted) } else TextButton(onClick={connectionOpen=true}){Text(tr("Google Sheets connection","Google Sheets接続"))} } }
                 else -> {}
             }
@@ -631,10 +652,30 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
         error = tr("This task changed. Open it again to see the latest version.","タスクが変更されました。開き直して最新版を確認してください。")
         return false
     }
+    fun showSavedDate(task: Task) {
+        if (!task.unscheduled && task.date==day) return
+        val message = if (task.unscheduled) tr("Saved without a date","日付なしで保存しました")
+            else tr("Scheduled for ","予定日：")+task.date.format(DateTimeFormatter.ofPattern(tr("MMM d, yyyy","yyyy年M月d日"),Locale.forLanguageTag(appLanguage)))
+        snackbar.currentSnackbarData?.dismiss()
+        scope.launch {
+            val result = snackbar.showSnackbar(message,actionLabel=tr("View","表示"),duration=SnackbarDuration.Short)
+            if (result==SnackbarResult.ActionPerformed) {
+                if (task.unscheduled) {
+                    if (tab!=6) openChild(6)
+                } else {
+                    calendarDate=task.date
+                    if (tab!=1) openChild(1)
+                }
+            }
+        }
+    }
     if(editOpen) TaskEditor(editor, day, { editOpen = false }, { t ->
         val original = editor
         if (original != null && !taskStillCurrent(original)) editOpen = false
-        else if(commit(state.copy(tasks = state.tasks.filterNot { it.id == t.id } + t),track=true)) editOpen = false
+        else if(commit(state.copy(tasks = state.tasks.filterNot { it.id == t.id } + t),track=true)) {
+            editOpen = false
+            if (original==null || original.date!=t.date || original.unscheduled!=t.unscheduled) showSavedDate(t)
+        }
     })
     if(checkOpen) CheckEditor(day,state.checkins.find { it.date == day }, { checkOpen = false }, { c -> commit(state.copy(checkins = state.checkins.filterNot { it.date == c.date } + c)); checkOpen = false })
     if(goalOpen) GoalEditor(goalEdit,{ goalOpen = false }, { g -> if(commit(state.copy(goals = state.goals.filterNot { it.id == g.id } + g)))goalOpen = false })
@@ -643,7 +684,10 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
     move?.let { t ->
         val occurrence = if(t.occurs(day)) day else t.date
         MoveDialog(maxOf(LocalDate.now(), occurrence), { move = null }, { target ->
-            if (taskStillCurrent(t)) commit(state.copy(tasks = state.tasks.filterNot { it.id == t.id } + reschedule(t,occurrence,target)),track=true)
+            if (taskStillCurrent(t)) {
+                val changed = reschedule(t,occurrence,target)
+                if (commit(state.copy(tasks = state.tasks.filterNot { it.id == t.id } + changed),track=true)) showSavedDate(changed.last())
+            }
             move = null
         })
     }
@@ -740,9 +784,9 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
     error?.let { e -> AlertDialog(onDismissRequest = { error = null }, title = { Text(tr("Error","エラー")) }, text = { Text(e) }, confirmButton = { TextButton(onClick = { error = null; if(saveFailed)commit(state,true) }) { Text(if(saveFailed)tr("Retry saving","保存を再試行") else "OK") } }) }
 }
 
-@Composable private fun Heading(title: String, subtitle: String) { Column(verticalArrangement = Arrangement.spacedBy(4.dp)) { Text(title, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold); Text(subtitle,color=muted) } }
+
 @Composable private fun Section(content: @Composable ColumnScope.() -> Unit) { Surface(color = panel, shape = RoundedCornerShape(28.dp), modifier = Modifier.fillMaxWidth()) { Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp), content = content) } }
-@Composable private fun Metric(label: String, value: String, modifier: Modifier) { Surface(modifier, shape = RoundedCornerShape(20.dp), color = panel) { Column(Modifier.padding(12.dp)) { Text(label,color=muted,style=MaterialTheme.typography.labelSmall); Text(value,color=lavender,style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold) } } }
+
 @Composable private fun TaskCard(t:Task,day:LocalDate,toggle:()->Unit,edit:()->Unit,move:()->Unit,remove:()->Unit,modifier:Modifier=Modifier,highlight:Boolean=false,start:(()->Unit)?=null) {
     val done=t.isDone(day)
     val colorScheme=MaterialTheme.colorScheme
@@ -795,7 +839,12 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
 @Composable private fun <T> Choice(label: String, options: List<T>, current: T, show: (T)->String, change: (T)->Unit) { var open by remember { mutableStateOf(false) }; Box { OutlinedButton(onClick={open=true},modifier=Modifier.fillMaxWidth()) { Text("$label: ${show(current)}") }; DropdownMenu(expanded=open,onDismissRequest={open=false}) { options.forEach { value -> DropdownMenuItem(text={Text(show(value))},onClick={change(value);open=false}) } } } }
 @Composable private fun MoveDialog(day: LocalDate, dismiss: ()->Unit, save: (LocalDate)->Unit) {
     val today = LocalDate.now()
-    var target by remember(day) { mutableStateOf(day.plusDays(1).toString()) }
+    var target by rememberSaveable(day) { mutableStateOf(day.plusDays(1).toString()) }
+    var picking by remember { mutableStateOf(false) }
+    if (picking) ScheduleDatePicker(runCatching { LocalDate.parse(target) }.getOrDefault(today),{picking=false}) {
+        target=it.toString()
+        picking=false
+    }
     val parsed = runCatching { LocalDate.parse(target.trim()) }.getOrNull()
     AlertDialog(
         onDismissRequest = dismiss,
@@ -807,7 +856,11 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
                     FilterChip(parsed == today, { target = today.toString() }, label = { Text(tr("Today","今日")) })
                     FilterChip(parsed == today.plusDays(1), { target = today.plusDays(1).toString() }, label = { Text(tr("Tomorrow","明日")) })
                 }
-                Field(target, { target = it }, tr("Date YYYY-MM-DD","日付 YYYY-MM-DD"))
+                OutlinedButton(onClick={picking=true},modifier=Modifier.fillMaxWidth()) {
+                    Icon(Icons.Outlined.DateRange,null)
+                    Spacer(Modifier.width(8.dp))
+                    Text(parsed?.format(DateTimeFormatter.ofLocalizedDate(java.time.format.FormatStyle.MEDIUM).withLocale(Locale.forLanguageTag(appLanguage))) ?: target)
+                }
                 if (parsed == null) Text(tr("Invalid date","無効な日付"), color=secretaryColorScheme.error)
             }
         },
@@ -849,12 +902,12 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
     }.onSuccess(save).onFailure{err=tr("Check the title, dates and target time.","名前、日付、目標時間を確認してください。")}}){Text(tr("Save","保存"))}})
 }
 @Composable private fun CheckEditor(day: LocalDate, check: Checkin?, dismiss: ()->Unit, save: (Checkin)->Unit) {
-    var energy by remember(day){mutableFloatStateOf((check?.energy?:5).toFloat())}
-    var motivation by remember(day){mutableFloatStateOf((check?.motivation?:5).toFloat())}
-    var concentration by remember(day){mutableFloatStateOf((check?.concentration?:5).toFloat())}
-    var rateConcentration by remember(day){mutableStateOf(check?.concentration!=null)}
-    var sleep by remember(day){mutableStateOf(check?.sleep?.toString().orEmpty())}
-    var notes by remember(day){mutableStateOf(check?.notes.orEmpty())}
+    var energy by rememberSaveable(day){mutableFloatStateOf((check?.energy?:5).toFloat())}
+    var motivation by rememberSaveable(day){mutableFloatStateOf((check?.motivation?:5).toFloat())}
+    var concentration by rememberSaveable(day){mutableFloatStateOf((check?.concentration?:5).toFloat())}
+    var rateConcentration by rememberSaveable(day){mutableStateOf(check?.concentration!=null)}
+    var sleep by rememberSaveable(day){mutableStateOf(check?.sleep?.toString().orEmpty())}
+    var notes by rememberSaveable(day){mutableStateOf(check?.notes.orEmpty())}
     val hours=sleep.replace(',','.').toDoubleOrNull()
     val valid=hours!=null&&hours in 0.0..24.0
     SecretaryPanel(onDismissRequest=dismiss,title={Column{Text(tr("Daily check-in","今日の振り返り"));Text(day.toString(),style=MaterialTheme.typography.bodySmall)}},actionsAtTop=true,

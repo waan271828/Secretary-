@@ -44,28 +44,65 @@ class ScreenReviewTest {
         fun tab(label: String) {
             requireNotNull(device.wait(Until.findObject(By.text(label)), 10_000)) { "Missing $label" }.click()
         }
+        fun icon(label: String) {
+            requireNotNull(device.wait(Until.findObject(By.desc(label)), 10_000)) { "Missing $label" }.click()
+        }
+        fun expect(label: String) {
+            assertTrue("Missing $label", device.wait(Until.hasObject(By.text(label)), 12_000))
+        }
         try {
             val launch = Intent(context,MainActivity::class.java).setFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            ActivityScenario.launch<MainActivity>(launch).use {
+            ActivityScenario.launch<MainActivity>(launch).use { scenario ->
                 assertTrue(device.wait(Until.hasObject(By.text("More")), 15_000))
                 picture("today")
-                requireNotNull(device.findObject(By.desc("Statistics"))).click()
+                icon("Statistics")
                 assertTrue(device.wait(Until.hasObject(By.text("7 days")), 10_000))
                 device.pressBack()
                 assertTrue(device.wait(Until.hasObject(By.text("Agenda")), 10_000))
                 tab("Calendar")
                 picture("calendar")
+                icon("Next month")
+                expect(agendaDate(today.plusMonths(1)))
+                device.pressBack()
+                expect("Review calculus notes")
                 tab("Focus")
                 picture("focus")
                 tab("More")
                 picture("more")
                 tab("Task library")
                 picture("library")
-                requireNotNull(device.findObject(By.desc("Task actions"))).click()
+                tab("All")
+                icon("Task actions")
                 tab("View in calendar")
                 assertTrue(device.wait(Until.hasObject(By.desc("Next month")), 10_000))
                 device.pressBack()
-                assertTrue(device.wait(Until.hasObject(By.text("Active")), 10_000))
+                expect("Active")
+                icon("Back")
+                expect("Workspace")
+                device.pressBack()
+                expect("Agenda")
+                icon("Add task")
+                val draft = "A draft in progress"
+                requireNotNull(device.wait(Until.findObject(By.clazz("android.widget.EditText")),10_000)).text=draft
+                expect(draft)
+                scenario.recreate()
+                expect(draft)
+                picture("editor")
+                scenario.onActivity { activity ->
+                    activity.startActivity(Intent(activity,MainActivity::class.java)
+                        .putExtra("secretary_screen","progress"))
+                }
+                icon("Close")
+                tab("Keep editing")
+                expect(draft)
+                icon("Close")
+                tab("Discard")
+                expect("7 days")
+                device.pressBack()
+                expect("Agenda")
+                scenario.onActivity { appTheme="dark" }
+                picture("today-dark")
+                scenario.onActivity { appTheme="system" }
             }
         } finally {
             assertNotNull(store.updateInactive(seeded,original))
