@@ -134,12 +134,19 @@ internal object AiPlanner{
         val created=changes.filter{it.before==null}.map{it.after}
         return state.copy(tasks=state.tasks.map{replacements[it.id]?:it}+created)
     }
-    /** Undo only the explicitly approved batch. Refuse if any affected task changed,
-     * including changes from sync, completion or an active focus session. */
+    /** Sheets acknowledgement adds raw row metadata and normalizes the internal
+     * anchor of undated tasks. Neither is a user edit. Compare meaningful fields
+     * (including collection and deadline), while preserving the latest sync baseline. */
+    private fun undoEquivalent(current:Task,expected:Task):Boolean{
+        if(current.listName()!=expected.listName()||DailyPlanner.deadline(current)!=DailyPlanner.deadline(expected))return false
+        val anchor=if(current.unscheduled&&expected.unscheduled)expected.date else current.date
+        return current.copy(source=emptyMap(),date=anchor)==expected.copy(source=emptyMap())
+    }
+    /** Undo only the approved batch; protect real edits, completion and active focus. */
     fun undo(state:State,changes:List<AiChange>,protectedIds:Set<String> = emptySet()):State?{
-        if(changes.isEmpty()||changes.any{c->c.after.id in protectedIds||state.tasks.find{it.id==c.after.id}!=c.after})return null
+        if(changes.isEmpty()||changes.any{c->c.after.id in protectedIds||state.tasks.find{it.id==c.after.id}?.let{undoEquivalent(it,c.after)}!=true})return null
         val byId=changes.associateBy{it.after.id}
-        val tasks=state.tasks.mapNotNull{task->if(task.id in byId)byId.getValue(task.id).before else task}
+        val tasks=state.tasks.mapNotNull{task->if(task.id in byId)byId.getValue(task.id).before?.copy(source=task.source) else task}
         return state.copy(tasks=tasks)
     }
 }

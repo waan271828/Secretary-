@@ -164,7 +164,7 @@ private fun AiScope.label()=when(this){
             items(history){turn->
                 Column(verticalArrangement=Arrangement.spacedBy(12.dp)){
                     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.End){Surface(Modifier.widthIn(max=320.dp),shape=RoundedCornerShape(22.dp),color=MaterialTheme.colorScheme.primaryContainer){Text(turn.question,Modifier.padding(13.dp),style=MaterialTheme.typography.bodyLarge)}}
-                    SelectionContainer{Text(turn.answer,style=MaterialTheme.typography.bodyLarge)}
+                    SelectionContainer{AiMarkdown(turn.answer)}
                 }
             }
             if(asking)item{Column(verticalArrangement=Arrangement.spacedBy(10.dp)){pendingQuestion?.let{q->Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.End){Surface(shape=RoundedCornerShape(22.dp),color=MaterialTheme.colorScheme.primaryContainer){Text(q,Modifier.padding(12.dp))}}};Row(verticalAlignment=Alignment.CenterVertically){CircularProgressIndicator(Modifier.size(18.dp),strokeWidth=2.dp);Spacer(Modifier.width(8.dp));Text(tr("Thinking…","考え中…"),style=MaterialTheme.typography.bodySmall)}}}
@@ -207,7 +207,7 @@ private fun AiScope.label()=when(this){
             FilledTonalButton(onClick={profileOpen=true},enabled=!disabled,modifier=Modifier.fillMaxWidth()){Text(tr("Personal memory","個人の記憶"))}
             FilledTonalButton(onClick={loadShared()},enabled=!disabled,modifier=Modifier.fillMaxWidth()){Text(tr("Load shared Sheets memory","Sheets共有メモリを取得"))}
             sharedMemory?.let{rows->TextButton(onClick={sharedOpen=true}){Text(tr("Review memory","記憶を確認")+" (${rows.size})")}}
-            if(status.isNotBlank())Text(status,style=MaterialTheme.typography.bodySmall)
+            if(status.isNotBlank())Text(status,color=if(error)MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,style=MaterialTheme.typography.bodySmall)
             HorizontalDivider()
             Text(tr("History","履歴"),style=MaterialTheme.typography.titleLarge)
             Text(tr("Chats expire after 10 inactive days; only the 10 most recently used chats are kept. Task changes are retained separately.","10日間未使用の会話は削除され、最近使用した10件のみ保持します。タスク変更履歴は別に保存されます。"),style=MaterialTheme.typography.bodySmall)
@@ -232,8 +232,14 @@ private fun AiScope.label()=when(this){
     if(sharingOpen)AlertDialog(onDismissRequest={sharingOpen=false},title={Text(tr("Choose data to share","送信するデータを選択"))},text={
         Column(Modifier.heightIn(max=440.dp).verticalScroll(rememberScrollState())){
             AiScope.entries.forEach{item->Row(verticalAlignment=Alignment.CenterVertically){
-                Checkbox(item in scopes,{on->scopes=if(on)scopes+item else scopes-item},enabled=item!=AiScope.SHARED_MEMORY||sharedMemory!=null)
-                Text(item.label())
+                Checkbox(item in scopes,{on->
+                    if(item==AiScope.SHARED_MEMORY&&on){sharingOpen=false;loadShared()}
+                    else scopes=if(on)scopes+item else scopes-item
+                },enabled=!disabled)
+                Column(Modifier.weight(1f)){
+                    Text(item.label())
+                    if(item==AiScope.SHARED_MEMORY)Text(tr("Tap to load and review before sharing","タップして取得・確認後に共有"),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                }
             }}
             Text(tr("Large collections are limited to a bounded selection. Counts indicate when data is incomplete.","大きなリストは一部のみ送信されます。件数で省略を表示します。"),style=MaterialTheme.typography.bodySmall)
         }
@@ -269,7 +275,7 @@ private fun AiScope.label()=when(this){
     }
     if(historyOpen)AlertDialog(onDismissRequest={historyOpen=false},title={Text(memory.active?.title.orEmpty())},text={
         LazyColumn(Modifier.heightIn(max=480.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
-            items(history){turn->Text(tr("You","あなた"),style=MaterialTheme.typography.labelMedium);SelectionContainer{Text(turn.question)};Text("Secretary AI",style=MaterialTheme.typography.labelMedium);SelectionContainer{Text(turn.answer)};HorizontalDivider()}
+            items(history){turn->Text(tr("You","あなた"),style=MaterialTheme.typography.labelMedium);SelectionContainer{Text(turn.question)};Text("Secretary AI",style=MaterialTheme.typography.labelMedium);SelectionContainer{AiMarkdown(turn.answer)};HorizontalDivider()}
         }
     },confirmButton={TextButton(onClick={historyOpen=false}){Text(tr("Close","閉じる"))}})
     if(memoryReview){
@@ -310,7 +316,7 @@ private fun AiScope.label()=when(this){
         val applied=latestApply(result,approved)
         review=false;error=!applied
         status=if(applied)tr("Applied changes: ","適用した変更：")+count else tr("Data changed. Generate a new proposal.","データが変更されました。再提案してください。")
-        if(applied)proposal=null
+        if(applied)proposal=result.copy(changes=emptyList()).takeIf{it.memorySuggestion!=null}
         approved=emptySet()
     }){Text(tr("Apply selected","選択した変更を適用"))}},dismissButton={TextButton(onClick={review=false}){Text(tr("Cancel","キャンセル"))}})
 }

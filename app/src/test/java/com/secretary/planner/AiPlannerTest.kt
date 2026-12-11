@@ -44,6 +44,27 @@ class AiPlannerTest{
         val result=AiPlanner.parse("""{"answer":"Review this memory","actions":[],"memory_suggestion":"Prefer one priority per day"}""",context,day)
         assertEquals("Prefer one priority per day",result.memorySuggestion)
     }
+    @Test fun undoAfterSheetsAcknowledgement(){
+        val context=AiPlanner.context(State(),setOf(AiScope.TODAY),day)
+        val create=AiPlanner.parse("""{"answer":"Test","actions":[{"type":"create","title":"Test task","date":null,"minutes":30}]}""",context,day)
+        val after=AiPlanner.apply(State(),create,setOf(0))!!
+        val task=after.tasks.single()
+        val synced=task.copy(date=LocalDate.of(1970,1,1),source=mapOf("ID" to task.id))
+        val syncedState=after.copy(tasks=listOf(synced))
+        assertTrue(AiPlanner.undo(syncedState,create.changes)!!.tasks.isEmpty())
+        assertNull(AiPlanner.undo(syncedState.copy(tasks=listOf(synced.copy(title="Edited"))),create.changes))
+        val move=AiPlanner.parse("""{"answer":"Move","actions":[{"type":"update","id":"${task.id}","date":"2026-12-10"}]}""",AiPlanner.context(syncedState,setOf(AiScope.BACKLOG),day),day)
+        val moved=AiPlanner.apply(syncedState,move,setOf(0))!!
+        val acknowledged=moved.tasks.single().copy(source=mapOf("ID" to task.id,"Плановая дата" to day.toString()))
+        val restored=AiPlanner.undo(moved.copy(tasks=listOf(acknowledged)),move.changes)!!.tasks.single()
+        assertTrue(restored.unscheduled)
+        assertEquals(acknowledged.source,restored.source)
+    }
+    @Test fun markdownDisplaysFormattingWithoutMarkers(){
+        val rendered=formatAiMarkdown("**Work:** 30 min\n- *Rest*")
+        assertEquals("Work: 30 min\n• Rest",rendered.text)
+        assertTrue(rendered.spanStyles.isNotEmpty())
+    }
     @Test fun widgetPostponeDoesNotMoveRecurringSeries(){
         val now=day.atTime(10,0)
         assertNull(widgetPostpone(task.copy(repeat=Repeat.DAILY),day,now))

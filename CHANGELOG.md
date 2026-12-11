@@ -2,6 +2,9 @@
 
 Historical release notes below describe each release at its time, not current limitations.
 
+## v0.22.1 — AI usability and undo fixes
+Ignore sync-only row metadata and undated anchor normalization in guarded AI undo, retain current sync baseline on restored tasks, and add regression tests for synced create/update undo. Hide navigation while the AI keyboard is visible and consume Scaffold padding before IME padding. Render common Markdown formatting in current and saved chat responses. Shared Sheets memory checkbox now opens the explicit fetch/review flow, rather than remaining disabled. Device verification pending.
+
 ## v0.22.0 — Intelligent AI
 Opt-in AI context now includes the next seven days and 14-day tracked work/recovery observations separately from estimates. Add weekly plan and insights quick actions, reviewed memory suggestions saved to the encrypted personal profile, and guarded undo of the last approved AI task batch during the current app session. Active focus tasks are excluded from modifications; stale undo is refused. Existing profiles and chats remain compatible. Tests cover context, memory and undo. Device and live AI verification pending.
 
