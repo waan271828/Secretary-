@@ -136,6 +136,9 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("secretary-settings",Context.MODE_PRIVATE) }
     val proactive=remember{ProactivePreferences(prefs)}
+    val adaptive=remember{AdaptivePreferences(context)}
+    var adaptiveMinute by remember{mutableStateOf(LocalTime.now().withSecond(0).withNano(0))}
+    var adaptivePreview by remember{mutableStateOf<AdaptivePlan?>(null)}
     val timer = remember { FocusTimer(context) }
     val dayFocus=remember{DayFocus(context)}
     val openFocus=remember{OpenFocus(context)}
@@ -334,6 +337,33 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
     var weekOpenedFromDay by remember{mutableStateOf(false)}
     var lastAiChanges by remember{mutableStateOf<List<AiChange>>(emptyList())}
     fun protectedFocusIds()=setOfNotNull(openFocus.taskId.takeIf{openFocus.active},timer.taskId.takeIf{timer.running||timer.remaining!=timer.duration}).filter{it.isNotBlank()}.toSet()
+    val adaptiveDay=LocalDate.now()
+    val activeIds=protectedFocusIds()
+    val activeMinutes=if(openFocus.active)(openFocus.elapsed/60).toInt() else if(timer.phase==Phase.FOCUS&&(timer.running||timer.remaining!=timer.duration))((timer.duration-timer.remaining)/60).toInt().coerceAtLeast(0) else 0
+    val adaptiveRecords=remember(timer.revision){timer.records()}
+    val adaptiveLoad=remember(state.checkins,adaptiveRecords,adaptiveDay,activeMinutes,timer.revision){AdaptiveEngine.estimate(state,adaptiveDay,adaptiveRecords,timer.minutes(adaptiveDay),activeMinutes)}
+    val preferredIds=dayFocus.priorities(adaptiveDay)
+    val adaptivePlan=remember(state,adaptiveDay,adaptiveMinute,adaptiveLoad,preferredIds,activeIds,adaptiveRecords){
+        val tracked=adaptiveRecords.filter{it.day==adaptiveDay&&it.kind.focus}.groupBy{it.taskId}.mapValues{(_,v)->v.sumOf{it.minutes}}
+        AdaptiveEngine.plan(state,adaptiveDay,adaptiveMinute,adaptiveLoad,preferredIds,activeIds,tracked)
+    }
+    val focusBusy=openFocus.active||timer.running||timer.remaining!=timer.duration
+    LaunchedEffect(foreground,adaptive.enabled,adaptive.autoMove,adaptivePlan,focusBusy,readBlocked,saveFailed,sheets.busy,editOpen,checkOpen,settings,planOpen,weekPlanOpen,adaptivePreview){
+        if(!foreground||!adaptive.enabled||focusBusy||readBlocked||saveFailed||sheets.busy||editOpen||checkOpen||settings||planOpen||weekPlanOpen||adaptivePreview!=null)return@LaunchedEffect
+        if(adaptive.autoMove&&adaptivePlan.moves.isNotEmpty()&&!adaptive.lastMoved(adaptiveDay)){
+            val nextState=AdaptiveEngine.apply(state,adaptivePlan,adaptiveDay,protectedFocusIds())
+            if(nextState!=null&&commit(nextState,track=true,origin="Adaptive day")){
+                adaptive.markMoved(adaptiveDay)
+                scope.launch{snackbar.showSnackbar(tr("Flexible tasks adjusted · ","柔軟なタスクを調整・")+adaptivePlan.moves.size)}
+            }
+        }
+    }
+    adaptivePreview?.let{preview->AdaptiveMoveDialog(state,preview,{adaptivePreview=null},{
+        val nextState=if(focusBusy||readBlocked||saveFailed)null else AdaptiveEngine.apply(state,preview,LocalDate.now(),protectedFocusIds())
+        adaptivePreview=null
+        if(nextState!=null)commit(nextState,track=true,origin="Adaptive day")
+        else error=tr("The plan changed. Review the latest adjustments.","計画が変更されました。最新の調整を確認してください。")
+    })}
     if(planOpen) DailyPlanDialog(state,day,{planOpen=false},{plan->
         val next=if(plan.slots.any{it.task?.id in protectedFocusIds()})null else DailyPlanner.apply(state,plan)
         if(next!=null&&commit(next,track=true,origin="Daily plan")){
@@ -418,9 +448,9 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
                     val completed=onDay.filter{it.isDone(displayDay)&&it.id !in recentIds}
                     val focusRequested=screen==0&&displayDay==LocalDate.now()&&dayFocus.enabled(displayDay)
                     val focused=focusRequested&&!timer.running&&timer.remaining==timer.duration
-                    val priorityIds=dayFocus.priorities(displayDay)
+                    val priorityIds=if(adaptive.enabled&&displayDay==adaptiveDay&&!focusBusy)adaptivePlan.priorities else dayFocus.priorities(displayDay)
                     val priorities=priorityIds.mapNotNull{id->unfinished.find{it.id==id&&!it.reminder&&!it.isDone(displayDay)}}
-                    val next=unfinished.firstOrNull{!it.reminder&&!it.isDone(displayDay)}
+                    val next=(if(adaptive.enabled&&displayDay==adaptiveDay)unfinished.find{it.id==adaptivePlan.priorities.firstOrNull()&&!it.isDone(displayDay)}else null)?:unfinished.firstOrNull{!it.reminder&&!it.isDone(displayDay)}
                     if(screen==0&&displayDay==LocalDate.now())item{
                         var priorityPicker by remember{mutableStateOf(false)}
                         Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(10.dp)){
@@ -457,6 +487,9 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
                             GlassTonalButton(onClick={if(focusRequested){weekOpenedFromDay=false;weekPlanOpen=true}else planOpen=true},modifier=Modifier.weight(1f)){Icon(Icons.Outlined.AutoAwesome,null,Modifier.size(18.dp));Spacer(Modifier.width(6.dp));Text(if(focusRequested)tr("Plan week","週間計画")else tr("Plan day","計画"))}
                         }
                         }
+                    }
+                    if(screen==0&&displayDay==adaptiveDay&&adaptive.enabled)item{
+                        AdaptiveCard(adaptiveLoad,adaptivePlan,focusBusy,{adaptivePreview=adaptivePlan},{checkOpen=true},{dayFocus.choose(displayDay,adaptivePlan.priorities);dayFocus.setEnabled(displayDay,true)})
                     }
                     if(screen==0&&displayDay==LocalDate.now()&&proactive.enabled)item{
                         val tracked=Analytics.build(state,displayDay,1,timer.records(),timer::minutes,dayFocus::enabled).days.single()
@@ -546,13 +579,16 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
     removeGoal?.let { g -> AlertDialog(onDismissRequest = { removeGoal = null }, title = { Text(tr("Delete goal?","目標を削除しますか？")) }, text = { Text(g.title+"\n"+tr("Linked tasks will not be deleted.","連携タスクは削除されません。")) }, confirmButton = { TextButton(onClick = { commit(state.copy(goals = state.goals.filterNot { it.id == g.id })); removeGoal = null }) { Text(tr("Delete","削除")) } }, dismissButton = { TextButton(onClick = { removeGoal = null }) { Text(tr("Cancel","キャンセル")) } }) }
     move?.let { t -> val occurrence = if(t.occurs(day)) day else t.date; MoveDialog(occurrence, { move = null }, { target -> commit(state.copy(tasks = state.tasks.filterNot { it.id == t.id } + reschedule(t,occurrence,target)),track=true); move = null }) }
     remove?.let { t -> AlertDialog(onDismissRequest = { remove = null }, title = { Text(if(t.isActionable())tr("Delete task?","タスクを削除しますか？")else tr("Delete list item?","項目を削除しますか？")) }, text = { Text(if(t.repeat == Repeat.NONE) t.displayTitle() else t.displayTitle()+"\n"+tr("The entire series and its history will be deleted.","シリーズと履歴がすべて削除されます。")) }, confirmButton = { TextButton(onClick = { commit(state.copy(tasks = state.tasks.filterNot { it.id == t.id },deletedSheetIds=if(t.id.startsWith("sheet:"))state.deletedSheetIds+t.id else state.deletedSheetIds),track=true); remove = null }) { Text(tr("Delete","削除")) } }, dismissButton = { TextButton(onClick = { remove = null }) { Text(tr("Cancel","キャンセル")) } }) }
-    LaunchedEffect(timer,foreground) { while(foreground) { timer.tick();openFocus.tick(); kotlinx.coroutines.delay(500L) } }
+    LaunchedEffect(timer,foreground) { while(foreground) { timer.tick();openFocus.tick();adaptiveMinute=LocalTime.now().withSecond(0).withNano(0); kotlinx.coroutines.delay(500L) } }
     if(settings&&!aiSettings){
         val closeSettings={if(settingsPage=="hub")settings=false else settingsPage="hub"}
         when(settingsPage){
             "notifications"->AndroidControls(context,{settingsPage="hub"},{DeviceFeatures.refresh(context,state);BackgroundSync.schedule(context)})
             "appearance"->SecretaryPanel(onDismissRequest=closeSettings,title={Text(tr("Appearance & language","外観・言語"))},confirmButton={TextButton(onClick=closeSettings){Text(tr("Done","完了"))}},text={Column(verticalArrangement=Arrangement.spacedBy(10.dp)){PreferenceControls(prefs)}})
             "planning"->SecretaryPanel(onDismissRequest=closeSettings,title={Text(tr("Planning & focus","計画・集中"))},confirmButton={TextButton(onClick=closeSettings){Text(tr("Done","完了"))}},text={Column(verticalArrangement=Arrangement.spacedBy(12.dp)){
+                SettingToggle(tr("Adaptive day","適応型の一日"),tr("Recalculate priorities and workload as activity changes.","活動に応じて優先事項と負荷の目安を更新します。"),adaptive.enabled,{adaptive.enable(it);AdaptiveAlerts.schedule(context)})
+                SettingToggle(tr("Automatically move flexible tasks","柔軟なタスクを自動移動"),tr("Optional overload adjustments, at most once per day. Off by default.","任意：過負荷の調整を一日一回まで自動適用します。"),adaptive.autoMove,{adaptive.move(it)})
+                SettingToggle(tr("Proactive alerts","先回り通知"),tr("Optional local alerts outside the app. Quiet during focus.","任意：アプリ外で通知します。集中中は通知しません。"),adaptive.alerts,{adaptive.notify(it);AdaptiveAlerts.schedule(context)})
                 SettingToggle(tr("Proactive suggestions","先回りの提案"),tr("Show local deadline, workload and recovery suggestions on Today.","今日の画面に期限・作業量・休憩の提案を表示します。"),proactive.enabled,{proactive.updateEnabled(it)})
                 SettingToggle(tr("Daily briefing","毎日の概要通知"),tr("An optional morning notification using only your local tasks.","端末内のタスクだけを使う朝の通知です。"),proactive.briefing,{proactive.updateBriefing(it);DeviceFeatures.scheduleBriefing(context)})
                 if(proactive.briefing){Text(tr("Briefing hour","通知時刻")+": "+String.format(java.util.Locale.ROOT,"%02d:00",proactive.hour));Slider(proactive.hour.toFloat(),{proactive.updateHour(it.toInt())},valueRange=6f..12f,steps=5,onValueChangeFinished={DeviceFeatures.scheduleBriefing(context)})}

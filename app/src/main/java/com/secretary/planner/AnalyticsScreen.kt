@@ -89,6 +89,14 @@ import java.util.Locale
             Text(tr("Average tracked work on days with records. Focus settings are local and may have changed; this comparison does not establish causation.","記録のある日の平均作業時間。集中設定は変更されることがあり、因果関係は示しません。"),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
             if(report.legacyFocus>0)Text(tr("Older focus totals without session detail: ","詳細のない以前の集中時間：")+minutesLabel(report.legacyFocus),style=MaterialTheme.typography.bodySmall)
         }
+        AnalyticsCard(tr("Extended focus / hyperfocus patterns","長時間集中の傾向")){
+            val pattern=AdaptiveEngine.patterns(state,records,today,length)
+            Row{Stat(tr("90+ min sessions","90分以上の自由集中"),pattern.extended.toString(),Modifier.weight(1f));Stat(tr("Days with long focus","長時間集中の日"),pattern.days.toString(),Modifier.weight(1f))}
+            Text(tr("Longest open session: ","最長自由集中：")+minutesLabel(pattern.longest)+" · n="+pattern.sessions)
+            pattern.area?.let{Text(tr("Most frequent recorded area: ","最多記録分野：")+it.display())}
+            if(pattern.concentration!=null)Text(tr("Mean concentration on those days: ","該当日の平均集中力：")+number(pattern.concentration)+"/10 · n="+pattern.checkCount)
+            Text(tr("Long timer sessions are possible sustained-focus signals, not proof of hyperfocus or uninterrupted work.","長いタイマー記録は持続的集中の目安であり、過集中や中断のない作業を証明しません。"),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+        }
         AnalyticsCard(tr("Goal areas","目標分野")){
             val grouped=report.records.filter{it.kind.work}.groupBy{entry->entry.area?:tasks[entry.taskId]?.area}
             val unknown=(grouped[null].orEmpty().sumOf{it.minutes}+report.legacyFocus)

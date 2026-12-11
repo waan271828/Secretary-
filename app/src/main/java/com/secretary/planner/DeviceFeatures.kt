@@ -31,6 +31,7 @@ internal object DeviceFeatures{
     private const val REMINDERS="secretary.reminders"
     private const val FOCUS="secretary.focus.alarm.v2"
     private const val BRIEFING="secretary.briefing"
+    private const val ADAPTIVE="secretary.adaptive"
     fun prefs(c:Context)=c.getSharedPreferences("secretary-settings",Context.MODE_PRIVATE)
     internal fun language(c:Context,en:String,ja:String)=if(prefs(c).getString("language","en")=="ja")ja else en
     internal fun title(c:Context,t:Task)=if(prefs(c).getString("language","en")=="en"&&t.english.isNotBlank())t.english else t.title
@@ -39,6 +40,7 @@ internal object DeviceFeatures{
     fun exact(c:Context)=Build.VERSION.SDK_INT<31||c.getSystemService(AlarmManager::class.java).canScheduleExactAlarms()
     private fun open(c:Context)=PendingIntent.getActivity(c,0,Intent(c,MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
     private fun channels(c:Context){
+        manager(c).createNotificationChannel(NotificationChannel(ADAPTIVE,language(c,"Adaptive suggestions","適応型の提案"),NotificationManager.IMPORTANCE_LOW))
         manager(c).createNotificationChannel(NotificationChannel(BRIEFING,language(c,"Daily briefing","毎日の概要"),NotificationManager.IMPORTANCE_DEFAULT))
         manager(c).createNotificationChannel(NotificationChannel(TASKS,language(c,"Scheduled tasks","予定タスク"),NotificationManager.IMPORTANCE_DEFAULT))
         manager(c).createNotificationChannel(NotificationChannel(REMINDERS,language(c,"Reminders","リマインダー"),NotificationManager.IMPORTANCE_DEFAULT))
@@ -55,7 +57,15 @@ internal object DeviceFeatures{
         channels(c)
         manager(c).notify(id,Notification.Builder(c,channel).setSmallIcon(R.drawable.ic_notification_task).setLargeIcon(android.graphics.BitmapFactory.decodeResource(c.resources,R.drawable.secretary_icon_1))
             .setCategory(if(channel==FOCUS)Notification.CATEGORY_ALARM else Notification.CATEGORY_REMINDER)
-            .setContentTitle(heading).setContentText(body).setAutoCancel(true).setContentIntent(if(channel==BRIEFING)screen(c,"today")else open(c)).build())
+            .setContentTitle(heading).setContentText(body).setAutoCancel(true).setContentIntent(if(channel==BRIEFING||channel==ADAPTIVE)screen(c,"today")else open(c)).build())
+    }
+    fun adaptiveAlert(c:Context,reason:String,count:Int){
+        val body=when(reason){
+            "deadline"->language(c,"$count unfinished tasks due by tomorrow. Review your plan.","明日までの未完了タスク $count 件。計画を確認しましょう。")
+            "recovery"->language(c,"Recorded workload is high. Consider a recovery break.","記録負荷が高くなっています。休憩を検討しましょう。")
+            else->language(c,"Update today's check-in to refine your plan.","今日の振り返りを更新しましょう。")
+        }
+        notify(c,108,ADAPTIVE,language(c,"Secretary suggestion","Secretaryの提案"),body)
     }
     fun testAlarm(c:Context){notify(c,104,FOCUS,language(c,"Test alarm","アラームテスト"),language(c,"Focus timer sound","集中タイマーの音"))}
     fun alarmSettings(c:Context){
@@ -81,6 +91,7 @@ internal object DeviceFeatures{
     fun refresh(c:Context,state:State){
         refreshWidget(c,state)
         scheduleBriefing(c)
+        AdaptiveAlerts.schedule(c)
         val pending=alarm(c,"task",101)
         if(!prefs(c).getBoolean("taskReminders",false)||!allowed(c)){schedule(c,0,pending);return}
         val now=System.currentTimeMillis()
