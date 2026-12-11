@@ -36,6 +36,7 @@ import kotlin.math.ceil
 enum class Phase { FOCUS, SHORT, LONG }
 internal class FocusTimer(private val context:Context) {
  private val p=context.getSharedPreferences("secretary-focus",Context.MODE_PRIVATE)
+ private val activityLog=ActivityLog(context)
  var focus by mutableIntStateOf(p.getInt("focus",25)); private set
  var short by mutableIntStateOf(p.getInt("short",5)); private set
  var long by mutableIntStateOf(p.getInt("long",15)); private set
@@ -55,13 +56,11 @@ internal class FocusTimer(private val context:Context) {
  private fun finish(){
   DeviceFeatures.focusFinished(context,end,phase.name)
   val completedAt=java.time.Instant.ofEpochMilli(end).atZone(java.time.ZoneId.systemDefault()).toLocalDate()
+  val kind=if(phase==Phase.FOCUS)ActivityKind.POMODORO else ActivityKind.BREAK
+  activityLog.add(ActivityEntry("timer:"+end+":"+phase.name,completedAt,kind,(duration/60).toInt(),if(phase==Phase.FOCUS)taskId else "",end))
+  revision++
   if(phase==Phase.FOCUS){
    count++
-   val key="minutes:"+completedAt
-   val taskKey="taskMinutes:"+completedAt+":"+taskId
-   val e=p.edit().putInt(key,p.getInt(key,0)+focus)
-   if(taskId.isNotEmpty())e.putInt(taskKey,p.getInt(taskKey,0)+focus)
-   e.apply();revision++
    phase=if(count%cycle==0)Phase.LONG else Phase.SHORT
   }else phase=Phase.FOCUS
   end=0;remaining=duration;save()
@@ -72,7 +71,13 @@ internal class FocusTimer(private val context:Context) {
  fun select(value:Phase){if(!running){phase=value;remaining=duration;save()}}
  fun attach(id:String){if(!running&&remaining==duration){taskId=id;save()}}
  fun configure(f:Int,b:Int,l:Int,c:Int){if(!running){focus=f.coerceIn(1,180);short=b.coerceIn(1,60);long=l.coerceIn(1,120);cycle=c.coerceIn(1,12);remaining=duration;save()}}
- fun recordOpenFocus(day:LocalDate,id:String,minutes:Int){if(minutes<=0)return;val key="minutes:"+day;val taskKey="taskMinutes:"+day+":"+id;p.edit().putInt(key,p.getInt(key,0)+minutes).putInt(taskKey,p.getInt(taskKey,0)+minutes).apply();revision++}
+ fun recordOpenFocus(day:LocalDate,id:String,minutes:Int,sessionId:String){if(minutes<=0)return;activityLog.add(ActivityEntry("open:"+sessionId,day,ActivityKind.OPEN_FOCUS,minutes,id,System.currentTimeMillis()));revision++}
+ fun records():List<ActivityEntry>{val observed=revision;return activityLog.entries()}
+ fun recordManual(day:LocalDate,kind:ActivityKind,minutes:Int,area:Area){
+  require(kind==ActivityKind.MANUAL_WORK||kind==ActivityKind.MANUAL_REST)
+  activityLog.add(ActivityEntry(java.util.UUID.randomUUID().toString(),day,kind,minutes,"",System.currentTimeMillis(),area));revision++
+ }
+ fun removeManual(id:String){activityLog.removeManual(id);revision++}
  fun minutes(day:LocalDate):Int { val observed=revision;return p.getInt("minutes:"+day,0) }
  fun taskMinutes(day:LocalDate,id:String):Int { val observed=revision;return p.getInt("taskMinutes:"+day+":"+id,0) }
 }

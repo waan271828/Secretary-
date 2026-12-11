@@ -45,7 +45,7 @@ internal object AiPlanner{
             JSONObject().put("date",d.toString()).put("completed",tasks.count{it.isDone(d)}).put("scheduled",tasks.size)
                 .put("work_minutes",completedMinutes(actionable.filter{it.area!=Area.REST},d,d)).put("rest_minutes",completedMinutes(actionable,d,d,Area.REST))
         }))
-        if(AiScope.CHECKINS in scopes)data.put("checkins",JSONArray(state.checkins.sortedByDescending{it.date}.take(14).map{c->JSONObject().put("date",c.date.toString()).put("energy",c.energy).put("motivation",c.motivation).put("sleep_hours",c.sleep)}))
+        if(AiScope.CHECKINS in scopes)data.put("checkins",JSONArray(state.checkins.sortedByDescending{it.date}.take(14).map{c->JSONObject().put("date",c.date.toString()).put("energy",c.energy).put("motivation",c.motivation).put("sleep_hours",c.sleep).put("concentration",c.concentration?:JSONObject.NULL)}))
         if(AiScope.LISTS in scopes){
             val catalog=CollectionCatalog.visibleRecords(state).values.filterNot{it.deleted}
             val entries=state.tasks.filterNot{it.isActionable()}.groupBy{it.collectionKey()}

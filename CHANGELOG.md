@@ -2,6 +2,9 @@
 
 Historical release notes below describe each release at its time, not current limitations.
 
+## v0.21.0 — Advanced Personal Analytics
+Seven- and thirty-day reports distinguish actual timer/manual work and recovery from current task estimates. Completed Pomodoro and break phases and open-ended sessions receive separate records; existing focus totals remain intact. Manual work/recovery logs support deletion, concentration is optional in check-ins, and correlation estimates require seven paired observed days and varying values. Goal-area attribution and Day Focus comparison use current local task/settings metadata. Untracked time is unknown; no retrospective session reconstruction. Session log remains local with timer preferences; check-ins remain in planner backups. AI check-in context includes concentration only when selected; tracked session context is not yet shared. Added analytics regression tests. Device verification pending.
+
 ## v0.20.3 — Accessible planner actions
 Move Preview, Apply and Adjust into the fixed top app bar in daily and weekly planners, eliminating reliance on the clipped bottom action bar. Keep adjustment and empty-plan exit actions within the preview. System Back returns to planner settings before closing. Remove duplicate bottom save action in the task editor and use a prominent header Save button. Device verification pending.
 

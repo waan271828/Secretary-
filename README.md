@@ -5,7 +5,7 @@
 <p align="center">A personal planner for Android — organize your day, focus, and move toward your goals.</p>
 <p align="center"><a href="README.md">English</a> · <a href="README.zh-CN.md">简体中文</a> · <a href="README.ja.md">日本語</a> · <a href="README.ru.md">Русский</a></p>
 
-> Secretary is under active development. Adaptive Planning 2.0 (v0.20.3) introduces optional seven-day planning; verify the current APK through GitHub Actions.
+> Secretary is under active development. Advanced Personal Analytics (v0.21.0) introduces optional seven-day planning; verify the current APK through GitHub Actions.
 
 ## What it does
 
@@ -14,7 +14,7 @@
 | Tasks & calendar | Schedule, repeat, search, edit and complete tasks offline. |
 | Focus | Configurable Pomodoro sessions, task association, session history and alerts. |
 | Adaptive planning | Daily timed planning or seven-day date-only priority planning, with energy-aware capacity, recovery reserves, goal-aware ranking and review before applying. |
-| Goals & insights | Track progress, activity, rest and daily check-ins. |
+| Goals & insights | Compare tracked work and recovery with task estimates, review sessions, log untracked activity, analyze wellbeing and goal-area time over 7 or 30 days. |
 | AI workspace | Optional experimental ChatGPT sign-in, conversations, personal profile and reviewable task proposals. |
 | Google Sheets | Optional authenticated two-way synchronization, conflict review and CSV import. |
 | Widgets | Scrollable Today widget with shortcuts, completion and focus actions. |

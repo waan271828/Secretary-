@@ -34,6 +34,7 @@ internal class DayFocus(context:Context){
 internal class OpenFocus(context:Context){
     private val prefs=context.getSharedPreferences("secretary-open-focus",Context.MODE_PRIVATE)
     var taskId by mutableStateOf(prefs.getString("task","").orEmpty());private set
+    private var sessionId=prefs.getString("sessionId","").orEmpty()
     var day by mutableStateOf(prefs.getString("day","").orEmpty());private set
     var started by mutableLongStateOf(prefs.getLong("started",0));private set
     var accumulated by mutableLongStateOf(prefs.getLong("accumulated",0));private set
@@ -42,10 +43,10 @@ internal class OpenFocus(context:Context){
     val active get()=taskId.isNotBlank()
     init{tick()}
     fun tick(){elapsed=accumulated+if(running)(System.currentTimeMillis()-started).coerceAtLeast(0)/1000 else 0}
-    private fun save(){prefs.edit().putString("task",taskId).putString("day",day).putLong("started",started).putLong("accumulated",accumulated).apply()}
+    private fun save(){prefs.edit().putString("task",taskId).putString("sessionId",sessionId).putString("day",day).putLong("started",started).putLong("accumulated",accumulated).apply()}
     fun start(id:String,date:LocalDate){
         if(active||id.isBlank())return
-        taskId=id;day=date.toString();accumulated=0;started=System.currentTimeMillis();tick();save()
+        taskId=id;sessionId=java.util.UUID.randomUUID().toString();day=date.toString();accumulated=0;started=System.currentTimeMillis();tick();save()
     }
     fun toggle(){if(!active)return;if(running){tick();accumulated=elapsed;started=0}else started=System.currentTimeMillis();tick();save()}
     fun finish(timer:FocusTimer){
@@ -54,8 +55,9 @@ internal class OpenFocus(context:Context){
         val minutes=(elapsed/60).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
         val date=runCatching{LocalDate.parse(day)}.getOrDefault(LocalDate.now())
         val id=taskId
-        taskId="";day="";started=0;accumulated=0;elapsed=0;save()
-        timer.recordOpenFocus(date,id,minutes)
+        if(sessionId.isBlank()){sessionId=java.util.UUID.randomUUID().toString();save()}
+        timer.recordOpenFocus(date,id,minutes,sessionId)
+        taskId="";sessionId="";day="";started=0;accumulated=0;elapsed=0;save()
     }
 }
 

@@ -45,7 +45,7 @@ data class Task(val id: String = UUID.randomUUID().toString(), val title: String
     fun toggle(day: LocalDate): Task = if (!occurs(day) && !(unscheduled && day == date)) this else copy(completed = if (isDone(day)) completed - day else completed + day)
 }
 data class Goal(val id: String = UUID.randomUUID().toString(), val title: String, val target: Int, val area: Area, val start: LocalDate = LocalDate.now())
-data class Checkin(val date: LocalDate, val energy: Int, val motivation: Int, val sleep: Double, val notes: String)
+data class Checkin(val date: LocalDate, val energy: Int, val motivation: Int, val sleep: Double, val notes: String, val concentration:Int?=null)
 data class State(val tasks: List<Task> = emptyList(), val goals: List<Goal> = emptyList(), val checkins: List<Checkin> = emptyList(), val deletedSheetIds: Set<String> = emptySet(), val pendingSync: Map<String, Map<String,String>> = emptyMap(), val collections:Map<String,CollectionRecord> = emptyMap(), val collectionBase:Map<String,CollectionRecord> = emptyMap(), val collectionPending:Set<String> = emptySet(), val listOrder:List<String> = emptyList(), val taskAudit:List<TaskAudit> = emptyList())
 // Imported list names are preserved; only tasks and homework participate in planning.
 fun Task.listName():String = source["Список"]?.takeIf{it.isNotBlank()} ?: "タスク"
