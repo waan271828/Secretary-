@@ -38,7 +38,6 @@ internal object DeviceFeatures{
     private fun manager(c:Context)=c.getSystemService(NotificationManager::class.java)
     fun allowed(c:Context)=Build.VERSION.SDK_INT<33||c.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)==PackageManager.PERMISSION_GRANTED
     fun exact(c:Context)=Build.VERSION.SDK_INT<31||c.getSystemService(AlarmManager::class.java).canScheduleExactAlarms()
-    private fun open(c:Context)=PendingIntent.getActivity(c,0,Intent(c,MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
     private fun channels(c:Context){
         manager(c).createNotificationChannel(NotificationChannel(ADAPTIVE,language(c,"Adaptive suggestions","適応型の提案"),NotificationManager.IMPORTANCE_LOW))
         manager(c).createNotificationChannel(NotificationChannel(BRIEFING,language(c,"Daily briefing","毎日の概要"),NotificationManager.IMPORTANCE_DEFAULT))
@@ -57,7 +56,7 @@ internal object DeviceFeatures{
         channels(c)
         manager(c).notify(id,Notification.Builder(c,channel).setSmallIcon(R.drawable.ic_notification_task).setLargeIcon(android.graphics.BitmapFactory.decodeResource(c.resources,R.drawable.secretary_icon_1))
             .setCategory(if(channel==FOCUS)Notification.CATEGORY_ALARM else Notification.CATEGORY_REMINDER)
-            .setContentTitle(heading).setContentText(body).setAutoCancel(true).setContentIntent(if(channel==BRIEFING||channel==ADAPTIVE)screen(c,"today")else open(c)).build())
+            .setContentTitle(heading).setContentText(body).setAutoCancel(true).setContentIntent(screen(c,if(channel==FOCUS)"focus" else "today")).build())
     }
     fun adaptiveAlert(c:Context,reason:String,count:Int){
         val body=when(reason){

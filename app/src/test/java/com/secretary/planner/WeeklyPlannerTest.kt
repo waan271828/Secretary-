@@ -6,6 +6,13 @@ import org.junit.Test
 
 class WeeklyPlannerTest {
     private val day=LocalDate.of(2026,12,11)
+    @Test fun scheduledRecoveryUsesTheSameDailyBudgetAsWork() {
+        val rest = Task(id="rest", title="Lunch", date=day, area=Area.REST, minutes=60)
+        val work = Task(id="work", title="Study", date=day, minutes=90, unscheduled=true)
+        val plan = WeeklyPlanner.create(State(tasks=listOf(rest, work)), day, 120, 8, recovery=30)
+        assertEquals(60, plan.days.first().recoveryMinutes)
+        assertEquals(day.plusDays(1), plan.assignments[work.id])
+    }
     @Test fun protectsFixedTasksAndLimitsPriorities(){
         val fixed=Task(id="fixed",title="Appointment",date=day,time=LocalTime.of(9,0),minutes=120)
         val reminder=Task(id="r",title="Water",date=day,reminder=true)

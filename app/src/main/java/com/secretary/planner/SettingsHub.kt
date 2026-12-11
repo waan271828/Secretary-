@@ -104,7 +104,7 @@ internal class AiSharedSession{
         Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(14.dp)){
             Row(Modifier.fillMaxWidth().padding(vertical=8.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)){
                 Icon(painterResource(R.drawable.secretary_ribbon),null,Modifier.size(44.dp),tint=androidx.compose.ui.graphics.Color.Unspecified)
-                Column{Text("Secretary",style=MaterialTheme.typography.headlineSmall);Text("v0.24.1",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)}
+                Column{Text("Secretary",style=MaterialTheme.typography.headlineSmall);Text("v"+BuildConfig.VERSION_NAME,style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)}
             }
             Text(tr("Personalize","カスタマイズ"),style=MaterialTheme.typography.labelLarge,color=MaterialTheme.colorScheme.onSurfaceVariant)
             MenuGroup{

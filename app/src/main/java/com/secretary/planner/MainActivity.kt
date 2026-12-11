@@ -72,7 +72,7 @@ internal fun Repeat.label() = when(this) { Repeat.NONE -> tr("Does not repeat","
 class MainActivity: ComponentActivity() {
     internal var widgetRoute by mutableStateOf<String?>(null);private set
     private fun acceptRoute(i:android.content.Intent?){widgetRoute=i?.getStringExtra("secretary_screen")?.takeIf{it in setOf("today","add","focus","ai","sync","checkin","progress")}}
-    internal fun clearWidgetRoute(){widgetRoute=null}
+    internal fun clearWidgetRoute(){widgetRoute=null;intent.removeExtra("secretary_screen")}
     override fun onNewIntent(intent:android.content.Intent){super.onNewIntent(intent);setIntent(intent);acceptRoute(intent)}
     override fun onStart(){synchronized(AppPresence.lock){AppPresence.active=true};super.onStart()}
     override fun onStop(){super.onStop();synchronized(AppPresence.lock){AppPresence.active=false};BackgroundSync.schedule(this,immediate=true)}
@@ -107,7 +107,8 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
     var showOtherFocusTasks by remember { mutableStateOf(false) }
     var showSuggestions by remember { mutableStateOf(false) }
     var proactivePriorityPicker by remember{mutableStateOf(false)}
-    var day by remember { mutableStateOf(LocalDate.now()) }
+    var currentDate by remember { mutableStateOf(LocalDate.now()) }
+    var day by remember { mutableStateOf(currentDate) }
     var month by remember { mutableStateOf(YearMonth.from(day)) }
     var editor by remember { mutableStateOf<Task?>(null) }
     var editOpen by remember { mutableStateOf(false) }
@@ -163,7 +164,7 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
                 if(!saveFailed&&!readBlocked)runCatching{store.load()}.onSuccess{state=it}
                 foreground=true
                 timer.reload();timer.tick()
-                DeviceFeatures.refresh(context,state)
+                if (!readBlocked) DeviceFeatures.refresh(context,state)
                 BackgroundSync.schedule(context)
             }
         }
@@ -265,7 +266,7 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
     }
     LaunchedEffect(Unit){
         sheets.pendingCount=state.pendingSync.size+state.collectionPending.size
-        DeviceFeatures.refresh(context,state)
+        if (!readBlocked) DeviceFeatures.refresh(context,state)
         BackgroundSync.schedule(context)
         if(sheets.autoRefresh && sheets.configured && !readBlocked)refreshSheets()
     }
@@ -320,13 +321,38 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
         }
     }
     val export = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
-        if (uri != null) runCatching { context.contentResolver.openOutputStream(uri)?.use { it.write(Store.encode(state).toByteArray(Charsets.UTF_8)) } ?: throw IllegalStateException(tr("Could not open file","ファイルを開けませんでした")) }.onFailure { error = tr("Could not export backup.","バックアップを保存できませんでした。") }
+        if (uri != null) scope.launch {
+            val snapshot = state
+            try {
+                withContext(Dispatchers.IO) {
+                    requireNotNull(context.contentResolver.openOutputStream(uri, "wt")).use {
+                        it.write(Store.encode(snapshot).toByteArray(Charsets.UTF_8))
+                    }
+                }
+                snackbar.showSnackbar(tr("Backup saved","バックアップを保存しました"))
+            } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+            catch (e: Exception) { error = tr("Could not export backup.","バックアップを保存できませんでした。") }
+        }
     }
     val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) runCatching { context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { Store.decode(it.readText()) } ?: throw IllegalStateException(tr("Could not open file","ファイルを開けませんでした")) }.onSuccess { importCandidate = it }.onFailure { error = tr("Could not import backup.","バックアップを読み込めませんでした。") }
+        if (uri != null) scope.launch {
+            try {
+                importCandidate = withContext(Dispatchers.IO) {
+                    requireNotNull(context.contentResolver.openInputStream(uri)).bufferedReader().use { Store.decode(it.readText()) }
+                }
+            } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+            catch (e: Exception) { error = tr("Could not import backup.","バックアップを読み込めませんでした。") }
+        }
     }
     val sheetLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if(uri != null) runCatching { context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { SheetImport.decode(it.readText()) } ?: error(tr("Could not open CSV","CSVを開けませんでした")) }.onSuccess { sheetCandidate = it }.onFailure { error = tr("Could not import CSV. Check the format.","CSVの形式を確認してください。") }
+        if (uri != null) scope.launch {
+            try {
+                sheetCandidate = withContext(Dispatchers.IO) {
+                    requireNotNull(context.contentResolver.openInputStream(uri)).bufferedReader().use { SheetImport.decode(it.readText()) }
+                }
+            } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+            catch (e: Exception) { error = tr("Could not import CSV. Check the format.","CSVの形式を確認してください。") }
+        }
     }
     val actionable=remember(state.tasks){state.tasks.filter{it.isActionable()}}
     val referenceItems=remember(state.tasks){state.tasks.filterNot{it.isActionable()}}
@@ -493,7 +519,7 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
                         AdaptiveCard(adaptiveLoad,adaptivePlan,focusBusy,{adaptivePreview=adaptivePlan},{checkOpen=true},{dayFocus.choose(displayDay,adaptivePlan.priorities);dayFocus.setEnabled(displayDay,true)})
                     }
                     if(screen==0&&displayDay==LocalDate.now()&&proactive.enabled)item{
-                        val tracked=Analytics.build(state,displayDay,1,timer.records(),timer::minutes,dayFocus::enabled).days.single()
+                        val tracked=Analytics.build(state,displayDay,1,adaptiveRecords,timer::minutes,dayFocus::enabled).days.single()
                         val nudges=Proactive.review(state,displayDay,priorityIds,focusRequested,tracked.work,tracked.recordedRest).filterNot{proactive.hidden(displayDay,it.kind)}
                         ProactiveCard(nudges,{kind->when(kind){
                             NudgeKind.CHECK_IN->checkOpen=true
@@ -595,7 +621,22 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
         })
     }
     remove?.let { t -> AlertDialog(onDismissRequest = { remove = null }, title = { Text(if(t.isActionable())tr("Delete task?","タスクを削除しますか？")else tr("Delete list item?","項目を削除しますか？")) }, text = { Text(if(t.repeat == Repeat.NONE) t.displayTitle() else t.displayTitle()+"\n"+tr("The entire series and its history will be deleted.","シリーズと履歴がすべて削除されます。")) }, confirmButton = { TextButton(onClick = { commit(state.copy(tasks = state.tasks.filterNot { it.id == t.id },deletedSheetIds=if(t.id.startsWith("sheet:"))state.deletedSheetIds+t.id else state.deletedSheetIds),track=true); remove = null }) { Text(tr("Delete","削除")) } }, dismissButton = { TextButton(onClick = { remove = null }) { Text(tr("Cancel","キャンセル")) } }) }
-    LaunchedEffect(timer,foreground) { while(foreground) { timer.tick();openFocus.tick();adaptiveMinute=LocalTime.now().withSecond(0).withNano(0); kotlinx.coroutines.delay(500L) } }
+    LaunchedEffect(timer,foreground) {
+        while(foreground) {
+            timer.tick()
+            openFocus.tick()
+            val now = java.time.LocalDateTime.now()
+            adaptiveMinute = now.toLocalTime().withSecond(0).withNano(0)
+            if (currentDate != now.toLocalDate() && !editOpen && !checkOpen && move == null && !planOpen && !weekPlanOpen) {
+                if (tab == 0 && day == currentDate) {
+                    day = now.toLocalDate()
+                    month = YearMonth.from(day)
+                }
+                currentDate = now.toLocalDate()
+            }
+            delay(500L)
+        }
+    }
     if(settings&&!aiSettings){
         val closeSettings={if(settingsPage=="hub")settings=false else settingsPage="hub"}
         when(settingsPage){

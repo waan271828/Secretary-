@@ -8,7 +8,7 @@ import org.json.JSONObject
 data class SheetImportResult(val tasks: List<Task>,val rejected: List<String>,val deletedIds:Set<String> = emptySet())
 
 object SheetImport {
-    private val ruDate=DateTimeFormatter.ofPattern("d.M.uuuu")
+    private val ruDate=DateTimeFormatter.ofPattern("d.M.uuuu").withResolverStyle(java.time.format.ResolverStyle.STRICT)
     private fun date(s:String):LocalDate? = s.trim().takeIf { it.isNotEmpty() }?.let { runCatching { LocalDate.parse(it) }.getOrElse { LocalDate.parse(s.trim(),ruDate) } }
     // Supports quoted commas, doubled quotes and multiline cells in Google Sheets CSV.
     fun parse(input:String):List<List<String>> {

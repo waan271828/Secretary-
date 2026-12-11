@@ -83,10 +83,8 @@ internal object TwoWaySync {
         return state.copy(tasks=tasks,pendingSync=queue,deletedSheetIds=if(remoteDeleted)state.deletedSheetIds+("sheet:"+rawId) else state.deletedSheetIds-("sheet:"+rawId))
     }
     fun pull(state:State,incoming:SheetImportResult):RefreshPlan{
-        val aliases=state.tasks.associateBy{it.id.removePrefix("sheet:")}
-        val remote=incoming.tasks.map{t->aliases[t.id.removePrefix("sheet:")]?.let{t.copy(id=it.id)}?:t}
         val pendingIds=state.pendingSync.keys.map{it.removePrefix("sheet:")}.toSet()
-        val eligible=remote.filter{it.id.removePrefix("sheet:") !in pendingIds && "sheet:"+it.id.removePrefix("sheet:") !in state.deletedSheetIds}
+        val eligible=incoming.tasks.filter{it.id.removePrefix("sheet:") !in pendingIds}
         val plan=SheetRefresh.plan(state,eligible)
         // Explicit remote tombstones are honored only for unchanged, non-queued tasks.
         val removed=plan.tasks.filter{t->("sheet:"+t.id.removePrefix("sheet:")) in incoming.deletedIds && t.id !in state.pendingSync && baseline(t.source)?.let{semantic(it)==semantic(t)}==true}.map{it.id}.toSet()

@@ -6,6 +6,10 @@ import android.content.Intent
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.uiautomator.By
+import androidx.test.uiautomator.UiDevice
+import androidx.test.uiautomator.Until
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -37,14 +41,24 @@ class DailyUseDeviceTest {
         }
     }
 
-    @Test fun launchTodayAndRecreateActivity() {
+    @Test fun createTaskFromShortcutAndReadItAfterRelaunch() {
+        val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
+        val title = "Daily review " + UUID.randomUUID()
         val intent = Intent(context, MainActivity::class.java)
             .setFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            .putExtra("secretary_screen", "today")
+            .putExtra("secretary_screen", "add")
         ActivityScenario.launch<MainActivity>(intent).use { scenario ->
-            scenario.onActivity { assertFalse(it.isFinishing) }
+            val field = device.wait(Until.findObject(By.clazz("android.widget.EditText")), 20_000)
+            requireNotNull(field) { "Task editor did not open" }.text = title
+            requireNotNull(device.wait(Until.findObject(By.text("Save")), 10_000)).click()
+            assertTrue(device.wait(Until.gone(By.text("New item")), 10_000))
             scenario.recreate()
-            scenario.onActivity { assertFalse(it.isFinishing) }
+            assertTrue(device.wait(Until.hasObject(By.text("Day focus")), 20_000))
+        }
+        val launcher = context.packageManager.getLaunchIntentForPackage(context.packageName)!!
+        ActivityScenario.launch<MainActivity>(launcher).use {
+            assertTrue(device.wait(Until.hasObject(By.text("Day focus")), 20_000))
+            assertEquals(LocalDate.now(), Store(context).load().tasks.single { it.title == title }.date)
         }
     }
 }
