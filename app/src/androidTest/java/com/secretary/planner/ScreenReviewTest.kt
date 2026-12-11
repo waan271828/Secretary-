@@ -39,6 +39,9 @@ class ScreenReviewTest {
         val seeded = requireNotNull(store.updateInactive(original, State(tasks=tasks)))
         fun picture(name: String) {
             device.waitForIdle(2000)
+            // Screen readers can see the destination before the theme and
+            // navigation animations finish drawing on a software renderer.
+            android.os.SystemClock.sleep(850)
             assertEquals("", device.executeShellCommand("screencap -p $folder/$name.png").trim())
         }
         fun tab(label: String) {
@@ -60,16 +63,20 @@ class ScreenReviewTest {
                 device.pressBack()
                 assertTrue(device.wait(Until.hasObject(By.text("Agenda")), 10_000))
                 tab("Calendar")
+                expect(agendaDate(today))
                 picture("calendar")
                 icon("Next month")
                 expect(agendaDate(today.plusMonths(1)))
                 device.pressBack()
                 expect("Review calculus notes")
                 tab("Focus")
+                expect("Focus timer")
                 picture("focus")
                 tab("More")
+                expect("Workspace")
                 picture("more")
                 tab("Task library")
+                expect("Active")
                 picture("library")
                 tab("All")
                 icon("Task actions")
@@ -77,6 +84,7 @@ class ScreenReviewTest {
                 assertTrue(device.wait(Until.hasObject(By.desc("Next month")), 10_000))
                 device.pressBack()
                 expect("Active")
+                expect("7 / 7")
                 icon("Back")
                 expect("Workspace")
                 device.pressBack()

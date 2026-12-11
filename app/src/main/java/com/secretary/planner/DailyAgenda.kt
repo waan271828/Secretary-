@@ -39,7 +39,7 @@ private fun durationText(minutes: Int): String {
 @Composable
 internal fun DaySummary(
     day: LocalDate, tasks: List<Task>, weekly: Boolean, checkedIn: Boolean,
-    plan: () -> Unit, checkIn: () -> Unit
+    plan: () -> Unit, checkIn: () -> Unit, statistics: () -> Unit
 ) {
     val remaining = tasks.filterNot { it.isDone(day) }
     val done = tasks.size - remaining.size
@@ -77,14 +77,18 @@ internal fun DaySummary(
                         else tr("$done of ${tasks.size} completed","${tasks.size}件中${done}件完了")
                     }, style=MaterialTheme.typography.bodyMedium, color=ink.copy(alpha=.92f))
                 }
-                Box(Modifier.size(68.dp),contentAlignment=Alignment.Center) {
+                Box(Modifier.size(68.dp).clip(CircleShape).clickable(role=Role.Button,onClick=statistics)
+                    .semantics {
+                        contentDescription=tr("Statistics","統計")
+                        stateDescription=tr("$done of ${tasks.size} completed","${tasks.size}件中${done}件完了")
+                    },contentAlignment=Alignment.Center) {
                     Canvas(Modifier.fillMaxSize().padding(4.dp)) {
                         val stroke = Stroke(width=6.dp.toPx(), cap=StrokeCap.Round)
                         drawCircle(ink.copy(alpha=.23f),style=stroke)
                         if (progress > 0f) drawArc(ink,-90f,360f*progress,false,style=stroke)
                     }
                     Text("${(fraction*100).roundToInt()}%",style=MaterialTheme.typography.titleSmall,color=ink,
-                        modifier=Modifier.clearAndSetSemantics { contentDescription=tr("$done of ${tasks.size} completed","${tasks.size}件中${done}件完了") })
+                        modifier=Modifier.clearAndSetSemantics { })
                 }
             }
             Row(horizontalArrangement=Arrangement.spacedBy(10.dp)) {
@@ -127,22 +131,32 @@ internal fun ActiveSession(timer: FocusTimer, session: OpenFocus, tasks: List<Ta
 }
 
 @Composable
+internal fun AddButton(description: String=tr("Add task","タスクを追加"), onClick: () -> Unit) {
+    FilledIconButton(onClick=onClick) { Icon(Icons.Outlined.Add,description,Modifier.size(26.dp)) }
+}
+
+@Composable
+internal fun MonthHeader(day: LocalDate, today: LocalDate, select: (LocalDate) -> Unit, add: () -> Unit) {
+    val locale = Locale.forLanguageTag(appLanguage)
+    Row(Modifier.fillMaxWidth().padding(start=18.dp,end=8.dp,top=6.dp,bottom=4.dp),verticalAlignment=Alignment.CenterVertically) {
+        Text(day.format(DateTimeFormatter.ofPattern(tr("MMM yyyy","yyyy年M月"),locale)),
+            Modifier.weight(1f),style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold)
+        TextButton(onClick={select(today)},contentPadding=PaddingValues(4.dp)) { Text(tr("Today","今日")) }
+        IconButton(onClick={select(day.minusMonths(1))}) { Icon(Icons.Outlined.ChevronLeft,tr("Previous month","前月")) }
+        IconButton(onClick={select(day.plusMonths(1))}) { Icon(Icons.Outlined.ChevronRight,tr("Next month","翌月")) }
+        AddButton(onClick=add)
+    }
+}
+
+@Composable
 internal fun MonthCalendar(day: LocalDate, today: LocalDate, tasks: List<Task>, select: (LocalDate) -> Unit) {
     val month = YearMonth.from(day)
-    val locale = Locale.forLanguageTag(appLanguage)
     val start = month.atDay(1).dayOfWeek.value - 1
     val dates = remember(month) { (1..month.lengthOfMonth()).map { month.atDay(it) } }
     val pending = remember(month,tasks) {
         dates.filter { date -> tasks.any { it.occurs(date) && !it.isDone(date) } }.toSet()
     }
     val colors = MaterialTheme.colorScheme
-    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
-        Text(day.format(DateTimeFormatter.ofPattern(tr("MMMM yyyy","yyyy年M月"),locale)),
-            Modifier.weight(1f),style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold)
-        TextButton(onClick={select(today)},contentPadding=PaddingValues(6.dp)) { Text(tr("Today","今日")) }
-        IconButton(onClick={select(day.minusMonths(1))}) { Icon(Icons.Outlined.ChevronLeft,tr("Previous month","前月")) }
-        IconButton(onClick={select(day.plusMonths(1))}) { Icon(Icons.Outlined.ChevronRight,tr("Next month","翌月")) }
-    }
     Column(Modifier.fillMaxWidth().secretaryGlass(RoundedCornerShape(22.dp)).padding(6.dp)) {
         Row {
             val names = if (appLanguage=="ja") listOf("月","火","水","木","金","土","日") else listOf("Mo","Tu","We","Th","Fr","Sa","Su")

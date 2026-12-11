@@ -9,7 +9,7 @@
 
 ## Daily shortcuts
 
-- On **Today**, tap **+** to capture a task, the circle to complete it, or the title to edit it. Use **Undo** to reverse a completion.
+- On **Today**, tap **+** to capture a task, the circle beside it to complete it, or the title to edit it. Use **Undo** to reverse a completion. Tap the progress ring to open **Statistics**.
 - Start a session with the play button or choose **Start focus** from a task menu. Pause or resume on Today and open **Focus** for the full timer.
 - Turn on **Day focus** to work on one or two priorities without a countdown.
 - Use the search icon to open the **Task library**. Choose **View in calendar** from a task menu, then use Back to return to the same search.

@@ -59,7 +59,7 @@ internal fun libraryResults(tasks:List<Task>,query:String,list:String?,filter:Li
             OutlinedTextField(query,{query=it},modifier=Modifier.fillMaxWidth(),singleLine=true,
                 keyboardOptions=androidx.compose.foundation.text.KeyboardOptions(imeAction=androidx.compose.ui.text.input.ImeAction.Search),
                 keyboardActions=androidx.compose.foundation.text.KeyboardActions(onSearch={focusManager.clearFocus()}),
-                shape=RoundedCornerShape(20.dp),placeholder={Text(tr("Search titles or translations","タイトル・翻訳を検索"))},leadingIcon={Icon(Icons.Default.Search,null)},trailingIcon={if(query.isNotBlank())IconButton(onClick={query=""}){Icon(Icons.Default.Close,tr("Clear search","検索を消去"))}})
+                shape=RoundedCornerShape(20.dp),placeholder={Text(tr("Search tasks","タスクを検索"))},leadingIcon={Icon(Icons.Default.Search,null)},trailingIcon={if(query.isNotBlank())IconButton(onClick={query=""}){Icon(Icons.Default.Close,tr("Clear search","検索を消去"))}})
             Row(horizontalArrangement=Arrangement.spacedBy(8.dp),verticalAlignment=Alignment.CenterVertically){
                 Box(Modifier.weight(1f)){
                     OutlinedButton(onClick={listsOpen=true},modifier=Modifier.fillMaxWidth()){
@@ -80,7 +80,7 @@ internal fun libraryResults(tasks:List<Task>,query:String,list:String?,filter:Li
                 FilterChip(filter==LibraryFilter.RECURRING,{filter=LibraryFilter.RECURRING},label={Text(tr("Repeat","繰り返し"))})
             }
         }
-        LazyColumn(Modifier.weight(1f).fillMaxWidth(),state=scroll,contentPadding=PaddingValues(start=18.dp,end=18.dp,bottom=100.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+        LazyColumn(Modifier.weight(1f).fillMaxWidth(),state=scroll,contentPadding=PaddingValues(start=18.dp,end=18.dp,bottom=24.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
             if(results.isEmpty())item{
                 Column(Modifier.fillMaxWidth().padding(16.dp),horizontalAlignment=Alignment.CenterHorizontally) {
                     Text(if(tasks.isEmpty())tr("Tap + to add your first task","＋で最初のタスクを追加")else tr("No matching tasks","一致するタスクはありません"),color=MaterialTheme.colorScheme.onSurfaceVariant)
@@ -94,7 +94,7 @@ internal fun libraryResults(tasks:List<Task>,query:String,list:String?,filter:Li
                         Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)){
                             Text(task.displayTitle(),fontWeight=FontWeight.Medium,textDecoration=if(libraryCompleted(task))TextDecoration.LineThrough else null)
                             val schedule=if(task.unscheduled)tr("Unscheduled","日付なし")else task.date.toString()+(task.time?.format(DateTimeFormatter.ofPattern(" HH:mm"))?:"")
-                            Text(listOf(libraryList(task),schedule,if(task.repeat!=Repeat.NONE)task.repeat.label()else "").filter{it.isNotBlank()}.joinToString(" · "),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(listOf(when(val name=libraryList(task)) { "タスク" -> tr("Tasks","タスク"); "宿題" -> tr("Homework","宿題"); else -> name },schedule,if(task.repeat!=Repeat.NONE)task.repeat.label()else "").filter{it.isNotBlank()}.joinToString(" · "),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
                             if(task.id in pending)Text(tr("Pending sync","同期待ち"),style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.primary)
                         }
                         var menu by remember{mutableStateOf(false)}

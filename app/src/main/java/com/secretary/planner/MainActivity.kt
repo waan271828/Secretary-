@@ -394,6 +394,7 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
     BackHandler(enabled=tab!=0 && tab!=7){back()}
     val aiSettings=settings&&settingsPage=="ai"
     BackHandler(enabled=aiSettings){closeAiSettings()}
+    fun addTask() { editor=null; editOpen=true }
     val destinations=flowDestinations()
     var weekOpenedFromDay by remember{mutableStateOf(false)}
     var lastAiChanges by remember{mutableStateOf<List<AiChange>>(emptyList())}
@@ -442,14 +443,17 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
     },protectedIds=setOfNotNull(openFocus.taskId.takeIf{openFocus.active},timer.taskId.takeIf{timer.running||timer.remaining!=timer.duration}).filter{it.isNotBlank()}.toSet())
     else Scaffold(containerColor = bg, snackbarHost={SnackbarHost(snackbar)}, modifier=Modifier.background(bg).statusBarsPadding(), topBar = {
         if(aiSettings) Row(Modifier.fillMaxWidth().padding(8.dp),verticalAlignment=Alignment.CenterVertically){IconButton(onClick={closeAiSettings()}){Icon(Icons.Outlined.ArrowBack,tr("Back","戻る"))};Text(tr("Secretary AI","Secretary AI"),style=MaterialTheme.typography.titleLarge)}
-        else if(tab==0) GlassHeader(currentDate, onSearch={openChild(6)},onStats={openChild(3)},onSettings={aiSettingsFromChat=false;settingsPage="hub";settings=true})
+        else if(tab==0) GlassHeader(currentDate, onSearch={openChild(6)},onAdd={addTask()},onSettings={aiSettingsFromChat=false;settingsPage="hub";settings=true})
+        else if(tab==1) MonthHeader(day,currentDate,select={calendarDate=it},add={addTask()})
         else if(tab in setOf(2,3,6)) Row(Modifier.fillMaxWidth().padding(horizontal=8.dp,vertical=4.dp),verticalAlignment=Alignment.CenterVertically){
             IconButton(onClick={back()}){Icon(Icons.Outlined.ArrowBack,tr("Back","戻る"))}
             Text(when(tab) {
                 2 -> tr("Goals & projects","目標・プロジェクト")
                 3 -> tr("Statistics","統計")
                 else -> tr("Task library","タスク一覧")
-            },style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold)
+            },modifier=Modifier.weight(1f),style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold)
+            if (tab==2) AddButton(tr("Add goal","目標を追加")) { goalEdit=null;goalOpen=true }
+            if (tab==6) AddButton { addTask() }
         }
     },bottomBar={
         if(!aiSettings&&WindowInsets.ime.getBottom(androidx.compose.ui.platform.LocalDensity.current)==0)Surface(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal=10.dp,vertical=5.dp).secretaryGlass(RoundedCornerShape(28.dp)),
@@ -486,7 +490,7 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
                 }
             }
         }
-    }, floatingActionButton = { AnimatedVisibility(visible=!aiSettings&&(tab in 0..2 || tab==6) && WindowInsets.ime.getBottom(androidx.compose.ui.platform.LocalDensity.current)==0,enter=scaleIn(secretarySpring(),initialScale=.72f)+fadeIn(secretaryTween(180)),exit=scaleOut(secretaryTween(170),targetScale=.78f)+fadeOut(secretaryTween(130))){ FloatingActionButton(onClick = { if(tab == 2) { goalEdit = null; goalOpen = true } else { editor = null; editOpen = true } }, containerColor = lavender, contentColor = secretaryColorScheme.onPrimary,shape=CircleShape) { Icon(Icons.Default.Add,contentDescription=if(tab==2)tr("Add goal","目標を追加")else tr("Add task","タスクを追加")) } } }) { padding ->
+    }) { padding ->
         if(tab==7&&!aiSettings) ReferenceLists(referenceItems,CollectionCatalog.visibleRecords(state),state.listOrder,state.pendingSync.keys,state.collectionPending,collectionConflicts,catalogSupported,Modifier.padding(padding).secretaryArrival(tab),onExit={back()},saveOrder={order->commit(state.copy(listOrder=order))},save={t->commit(state.copy(tasks=state.tasks.filterNot{it.id==t.id}+t),track=true)},remove={remove=it},changeCollection={record->commit(CollectionCatalog.change(state,record))},resolveCollection={conflict,keep->commit(CollectionCatalog.resolve(state,conflict,keep));collectionConflicts=collectionConflicts.filterNot{it.id==conflict.id}})
         else if(tab==5||aiSettings) Box(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).imePadding().padding(horizontal=16.dp)){ChatGptConnectionPanel(state,timer,dayFocus,protectedFocusIds(),lastAiChanges.isNotEmpty(),settingsOnly=aiSettings,onOpenSettings={aiSettingsFromChat=true;settingsPage="ai";settings=true},sharedSession=sharedAiSession,undo={val next=AiPlanner.undo(state,lastAiChanges,protectedFocusIds());if(next!=null&&commit(next,track=true,origin="AI undo")){lastAiChanges=emptyList();true}else false}){proposal,selected->val next=AiPlanner.apply(state,proposal,selected,protectedFocusIds());if(next!=null&&commit(next,track=true,origin="AI")){lastAiChanges=selected.sorted().map{proposal.changes[it]};true}else false}}
         else if(tab==6) screens.SaveableStateProvider(6) { TaskLibrary(
@@ -530,7 +534,7 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
                 scroll.animateScrollToItem(0)
             }
         }
-        LazyColumn(Modifier.fillMaxSize(), state=scroll, contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 8.dp, bottom = if(screen in 0..2)96.dp else 24.dp), verticalArrangement = Arrangement.spacedBy(if(compactTasks)6.dp else 12.dp)) {
+        LazyColumn(Modifier.fillMaxSize(), state=scroll, contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 8.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(if(compactTasks)6.dp else 12.dp)) {
             when(screen) {
                 0, 1 -> {
                     val unfinished = onDay.filter { !it.isDone(displayDay) || it.id in recentIds }
@@ -549,7 +553,7 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
                         item {
                             DaySummary(displayDay,onDay,focusRequested,state.checkins.any{it.date==displayDay},
                                 plan={if(focusRequested){weekOpenedFromDay=false;weekPlanOpen=true}else planOpen=true},
-                                checkIn={checkOpen=true})
+                                checkIn={checkOpen=true},statistics={openChild(3)})
                         }
                         if (focusBusy) item { ActiveSession(timer,openFocus,actionable) { homeTab(4) } }
                         item {
@@ -832,7 +836,7 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
                     if (late) day.format(DateTimeFormatter.ofPattern(tr("MMM d","M月d日"),Locale.forLanguageTag(appLanguage))) else null,
                     t.time?.format(DateTimeFormatter.ofPattern("HH:mm")),
                     if (t.minutes>0 && !t.reminder) minutesLabel(t.minutes) else null,
-                    if (t.repeat!=Repeat.NONE) t.repeat.label() + if(t.interval>1)" ×"+t.interval else "" else null,
+                    if (t.repeat!=Repeat.NONE) t.repeat.label() + if(t.interval>1)" · "+tr("Interval","間隔")+" "+t.interval else "" else null,
                     if (!compactTasks || t.area!=Area.OTHER) t.area.display() else null
                 ).joinToString("  ·  ")
                 if (details.isNotBlank()) Text(details,color=if(late)colorScheme.error else if(highlight&&!done)colorScheme.primary else colorScheme.onSurfaceVariant,style=MaterialTheme.typography.bodySmall)
