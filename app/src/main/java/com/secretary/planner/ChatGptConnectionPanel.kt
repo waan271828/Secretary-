@@ -105,6 +105,7 @@ import org.json.JSONObject
                 }
                 message=tr("Exchanging authorization code and verifying identity…","認証コードの交換と本人確認中…")
                 val account=withContext(Dispatchers.IO){ChatProtocol.exchange(pending,callback)}
+                sharedSession.clear()
                 profiles=withContext(Dispatchers.IO){vault.update(account)}
                 clearModels()
                 message=if(account.planAllowed)tr("Signed in. ChatGPT plan access granted. Loading models automatically.","ログイン済み。モデルを自動取得します。")else tr("Signed in, but ChatGPT plan access was not granted.","ログイン済みですが、ChatGPTプランの利用が許可されていません。")

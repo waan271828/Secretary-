@@ -2,6 +2,9 @@
 
 Historical release notes below describe each release at its time, not current limitations.
 
+## v0.23.1 — Settings continuity and launcher fixes
+Centralize account-scoped AI context in observable shared state and write ordinary context settings at each edit rather than on a cancellable effect. Build AI requests from the current selection and explicitly approved session-only Sheets rows; expose whether shared memory is enabled and report fetch failures. Use atomic launcher component switching on Android 13+, restore the stored selection on start, add a default reset button, and verify component state. Chat settings Back returns directly to chat. Both Today planning shortcuts respect Day focus, and turning off proactive suggestions hides legacy suggestions too. Device verification pending.
+
 ## v0.23.0 — Proactive Secretary
 Unified settings hub with dedicated AI, planning, appearance, notifications and storage pages; AI settings are accessible from More and the chat shortcut. In-process shared-memory approval survives navigation, without automatic sharing or cross-account reuse. Blue ribbon on white is the default launcher/package icon; all notification channels use a monochrome ribbon plus the full-color icon. Existing optional launcher variants remain. Local deadline, workload, recovery and priority suggestions provide actionable shortcuts and per-day dismissal. Optional 06:00–12:00 daily briefing uses local tasks, no automatic AI calls, and obeys notification permissions. Device verification pending.
 

@@ -4,21 +4,46 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
+import android.content.SharedPreferences
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.res.painterResource
 
-/** Shared memory approval stays in process, bound to a single signed-in identity. */
+/** Ordinary context preferences are persisted synchronously with each user edit.
+ * Shared Sheets rows are never persisted or restored from an old approval. */
+internal class AiContextSelection(initial:Set<AiScope>,history:Boolean,private val persist:(Set<AiScope>,Boolean)->Unit){
+    var ordinary by mutableStateOf(initial-AiScope.SHARED_MEMORY);private set
+    var includeHistory by mutableStateOf(history);private set
+    fun replace(values:Set<AiScope>){
+        val clean=values-AiScope.SHARED_MEMORY
+        persist(clean,includeHistory)
+        ordinary=clean
+    }
+    fun includeChatHistory(value:Boolean){
+        persist(ordinary,value)
+        includeHistory=value
+    }
+}
+/** Shared account-scoped context lives above both the settings and chat screens. */
 internal class AiSharedSession{
-    private var subject:String?=null
-    private var records:List<SharedMemoryRecord>?=null
+    private var subject by mutableStateOf<String?>(null)
+    private var records by mutableStateOf<List<SharedMemoryRecord>?>(null)
+    private val contexts=mutableMapOf<String,AiContextSelection>()
+    fun selection(id:String,prefs:SharedPreferences)=contexts.getOrPut(id){
+        val key="scopes:"+id
+        val values=prefs.getStringSet(key,setOf(AiScope.TODAY.name)).orEmpty().mapNotNull{runCatching{AiScope.valueOf(it)}.getOrNull()}.toSet()
+        AiContextSelection(values,prefs.getBoolean("history:"+id,true)){scopes,history->
+            prefs.edit().putStringSet(key,scopes.map{it.name}.toSet()).putBoolean("history:"+id,history).apply()
+        }
+    }
     fun approved(id:String)=id==subject&&records!=null
     fun rows(id:String)=if(approved(id))records else null
     fun approve(id:String,rows:List<SharedMemoryRecord>){subject=id;records=rows.toList()}
     fun clear(){subject=null;records=null}
+    fun effective(id:String,ordinary:Set<AiScope>)=(ordinary-AiScope.SHARED_MEMORY)+(if(approved(id))setOf(AiScope.SHARED_MEMORY)else emptySet())
 }
 @Composable internal fun SettingsLink(icon:ImageVector,title:String,subtitle:String,onClick:()->Unit){
     Surface(onClick=onClick,modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(20.dp),color=MaterialTheme.colorScheme.surfaceContainerLow){
@@ -43,7 +68,7 @@ internal class AiSharedSession{
         Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(10.dp)){
             Row(Modifier.fillMaxWidth().padding(vertical=8.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)){
                 Icon(painterResource(R.drawable.secretary_icon_1),null,Modifier.size(54.dp),tint=androidx.compose.ui.graphics.Color.Unspecified)
-                Column{Text("Secretary",style=MaterialTheme.typography.headlineSmall);Text("v0.23.0",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)}
+                Column{Text("Secretary",style=MaterialTheme.typography.headlineSmall);Text("v0.23.1",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)}
             }
             Text(tr("Preferences","設定"),style=MaterialTheme.typography.labelLarge,color=MaterialTheme.colorScheme.primary)
             SettingsLink(Icons.Outlined.Palette,tr("Appearance & language","外観・言語"),tr("Theme, colors, app icon, task layout","テーマ・配色・アイコン・表示"),{open("appearance")})

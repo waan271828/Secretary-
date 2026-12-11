@@ -21,6 +21,21 @@ class ProactiveTest{
         assertFalse(Proactive.review(state,day,emptyList(),false,130,30).any{it.kind==NudgeKind.RECOVERY})
         assertTrue(state.tasks.isEmpty())
     }
+    @Test fun contextEditsPersistImmediatelyAndNeverStoreSharedApproval(){
+        val saved=mutableListOf<Pair<Set<AiScope>,Boolean>>()
+        val selection=AiContextSelection(setOf(AiScope.TODAY,AiScope.SHARED_MEMORY),true){scopes,history->saved.add(scopes to history)}
+        assertEquals(setOf(AiScope.TODAY),selection.ordinary)
+        selection.replace(setOf(AiScope.WEEK,AiScope.PROFILE,AiScope.SHARED_MEMORY))
+        assertEquals(setOf(AiScope.WEEK,AiScope.PROFILE) to true,saved.last())
+        selection.includeChatHistory(false)
+        assertEquals(setOf(AiScope.WEEK,AiScope.PROFILE) to false,saved.last())
+        val session=AiSharedSession()
+        session.approve("account-a",emptyList())
+        assertTrue(AiScope.SHARED_MEMORY in session.effective("account-a",selection.ordinary))
+        assertFalse(AiScope.SHARED_MEMORY in session.effective("account-b",selection.ordinary))
+        session.clear()
+        assertFalse(AiScope.SHARED_MEMORY in session.effective("account-a",selection.ordinary))
+    }
     @Test fun sharedMemoryIsIdentityBound(){
         val session=AiSharedSession()
         session.approve("a",emptyList())

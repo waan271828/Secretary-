@@ -43,7 +43,7 @@ internal fun flowDestinations()=listOf(
 )
 internal fun flowSelected(tab:Int)=if(tab in setOf(0,1,4,5))tab else 8
 
-@Composable internal fun FlowOverview(day:LocalDate,tasks:List<Task>,onPlan:()->Unit,onCheckIn:()->Unit,check:Checkin?){
+@Composable internal fun FlowOverview(day:LocalDate,tasks:List<Task>,onPlan:()->Unit,onCheckIn:()->Unit,check:Checkin?,weekly:Boolean=false){
     val colors=MaterialTheme.colorScheme
     val done=tasks.count{it.isDone(day)}
     val fraction=if(tasks.isEmpty())0f else done.toFloat()/tasks.size
@@ -73,7 +73,7 @@ internal fun flowSelected(tab:Int)=if(tab in setOf(0,1,4,5))tab else 8
             }
             Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
                 Button(onClick=onPlan,modifier=Modifier.weight(1f),contentPadding=PaddingValues(horizontal=10.dp,vertical=10.dp)){
-                    Icon(Icons.Outlined.AutoAwesome,null,Modifier.size(18.dp));Spacer(Modifier.width(6.dp));Text(tr("Plan day","計画を作成"),maxLines=1)
+                    Icon(Icons.Outlined.AutoAwesome,null,Modifier.size(18.dp));Spacer(Modifier.width(6.dp));Text(if(weekly)tr("Plan week","週間計画")else tr("Plan day","計画を作成"),maxLines=1)
                 }
                 FilledTonalButton(onClick=onCheckIn,modifier=Modifier.weight(1f),contentPadding=PaddingValues(horizontal=10.dp,vertical=10.dp)){
                     Icon(Icons.Default.Bolt,null,Modifier.size(18.dp));Spacer(Modifier.width(6.dp));Text(check?.let{tr("Energy ","活力 ")+it.energy+"/10"}?:tr("Check-in","振り返り"),maxLines=1)
