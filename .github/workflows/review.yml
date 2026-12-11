@@ -27,7 +27,9 @@ jobs:
           api-level: 35
           arch: x86_64
           disable-animations: true
-          script: gradle :app:connectedDebugAndroidTest
+          script: |
+            gradle :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.captureScreens=true
+            adb pull /sdcard/Android/data/com.secretary.planner/files/screens app/build/reports/screens
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -36,3 +38,4 @@ jobs:
             app/build/reports/tests
             app/build/reports/androidTests
             app/build/reports/lint-results-debug.*
+            app/build/reports/screens
