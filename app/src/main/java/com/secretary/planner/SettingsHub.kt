@@ -6,6 +6,10 @@ import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import android.content.SharedPreferences
+import android.content.Context
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.CancellationException
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -32,6 +36,10 @@ internal class AiSharedSession{
     private var subject by mutableStateOf<String?>(null)
     private var records by mutableStateOf<List<SharedMemoryRecord>?>(null)
     private val contexts=mutableMapOf<String,AiContextSelection>()
+    private var generation=0
+    var loadingSubject by mutableStateOf<String?>(null);private set
+    var loadError by mutableStateOf<String?>(null);private set
+    private var failedSubject:String?=null
     fun selection(id:String,prefs:SharedPreferences)=contexts.getOrPut(id){
         val key="scopes:"+id
         val values=prefs.getStringSet(key,setOf(AiScope.TODAY.name)).orEmpty().mapNotNull{runCatching{AiScope.valueOf(it)}.getOrNull()}.toSet()
@@ -42,7 +50,35 @@ internal class AiSharedSession{
     fun approved(id:String)=id==subject&&records!=null
     fun rows(id:String)=if(approved(id))records else null
     fun approve(id:String,rows:List<SharedMemoryRecord>){subject=id;records=rows.toList()}
-    fun clear(){subject=null;records=null}
+    fun clear(){generation++;subject=null;records=null;loadingSubject=null;loadError=null;failedSubject=null}
+    private fun settings(c:Context)=c.getSharedPreferences("secretary-ai-context",Context.MODE_PRIVATE)
+    fun autoEnabled(c:Context,id:String):Boolean{
+        val connection=SheetsConnection(c)
+        return connection.configured&&settings(c).getString("memoryAuto:"+id,null)==connection.endpoint
+    }
+    fun setAuto(c:Context,id:String,enabled:Boolean){
+        val p=settings(c)
+        if(enabled){val connection=SheetsConnection(c);if(connection.configured)p.edit().putString("memoryAuto:"+id,connection.endpoint).apply()}
+        else{p.edit().remove("memoryAuto:"+id).apply();clear()}
+    }
+    fun failureFor(id:String)=loadError.takeIf{failedSubject==id}
+    suspend fun refreshActive(c:Context){
+        val account=try{withContext(Dispatchers.IO){ChatVault(c).load().active}}catch(e:CancellationException){throw e}catch(e:Exception){null}
+        if(account?.planAllowed==true)refresh(c,account.subject,true)
+    }
+    suspend fun refresh(c:Context,id:String,force:Boolean=false){
+        if(!autoEnabled(c,id)){if(force)clear();return}
+        if(loadingSubject==id||(!force&&approved(id)))return
+        val request=++generation
+        subject=null;records=null;loadingSubject=id;loadError=null;failedSubject=null
+        val endpoint=SheetsConnection(c).endpoint
+        try{
+            val result=withContext(Dispatchers.IO){SheetsConnection(c).fetchSharedMemory()}
+            if(generation==request&&autoEnabled(c,id)&&SheetsConnection(c).endpoint==endpoint)approve(id,result)
+        }catch(e:CancellationException){throw e}
+        catch(e:Exception){if(generation==request){failedSubject=id;loadError=if(e is SheetsFailure)e.message.orEmpty()else "Could not refresh shared Sheets memory."}}
+        finally{if(generation==request)loadingSubject=null}
+    }
     fun effective(id:String,ordinary:Set<AiScope>)=(ordinary-AiScope.SHARED_MEMORY)+(if(approved(id))setOf(AiScope.SHARED_MEMORY)else emptySet())
 }
 @Composable internal fun SettingsLink(icon:ImageVector,title:String,subtitle:String,onClick:()->Unit){

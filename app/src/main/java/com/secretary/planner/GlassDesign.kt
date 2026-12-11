@@ -90,9 +90,9 @@ import java.util.Locale
             }
         }
         val interaction=remember{MutableInteractionSource()}
-        val shape=androidx.compose.foundation.shape.CircleShape
-        FilledIconButton(onClick=onPlay,enabled=enabled,interactionSource=interaction,modifier=Modifier.fillMaxWidth(.34f).aspectRatio(1f).secretaryPress(interaction),shape=shape,
-            colors=IconButtonDefaults.filledIconButtonColors(containerColor=c.onSurface.copy(alpha=.075f),contentColor=c.onSurface,disabledContainerColor=Color.Transparent,disabledContentColor=c.onSurface.copy(alpha=.38f))){Icon(if(running)Icons.Outlined.Pause else Icons.Outlined.PlayArrow,tr(if(running)"Pause" else "Play",if(running)"一時停止" else "開始"),Modifier.size(32.dp))}
+        IconButton(onClick=onPlay,enabled=enabled,interactionSource=interaction,modifier=Modifier.size(56.dp).secretaryPress(interaction)){
+            Icon(if(running)Icons.Outlined.Pause else Icons.Outlined.PlayArrow,tr(if(running)"Pause"else "Play",if(running)"一時停止"else "開始"),Modifier.size(34.dp),tint=if(enabled)c.onSurface else c.onSurface.copy(alpha=.38f))
+        }
     }
 }
 internal fun focusStreak(today:LocalDate,minutes:(LocalDate)->Int):Int{
@@ -147,15 +147,14 @@ internal fun focusStreak(today:LocalDate,minutes:(LocalDate)->Int):Int{
             GlassRing(timer.remaining.toFloat()/timer.duration.coerceAtLeast(1),timer.running,onPlay,true,Modifier.weight(1.08f).heightIn(max=170.dp))
         }
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
-            val presets=listOf(Triple(tr("Focus","集中"),10,Icons.Outlined.CenterFocusStrong),Triple(tr("Study","学習"),25,Icons.Outlined.MenuBook),Triple(tr("Work","作業"),50,Icons.Outlined.Code),Triple(tr("Break","休憩"),timer.short,Icons.Outlined.Coffee))
+            val presets=listOf(Triple(tr("Focus","集中"),timer.focus,Icons.Outlined.CenterFocusStrong),Triple(tr("Rest","休憩"),if(timer.phase==Phase.LONG)timer.long else timer.short,Icons.Outlined.Coffee))
             presets.forEachIndexed{index,(name,minutes,icon)->
-                val selected=if(index==3)timer.phase!=Phase.FOCUS else timer.phase==Phase.FOCUS&&timer.focus==minutes
+                val selected=if(index==1)timer.phase!=Phase.FOCUS else timer.phase==Phase.FOCUS
                 val shape=RoundedCornerShape(17.dp)
-                Surface(onClick={if(idle){if(index==3)timer.select(Phase.SHORT)else{timer.configure(minutes,timer.short,timer.long,timer.cycle);timer.select(Phase.FOCUS)}}},enabled=idle,modifier=Modifier.weight(1f).secretaryGlass(shape,highlighted=selected,subtle=true),shape=shape,color=Color.Transparent){
-                    Column(Modifier.fillMaxWidth().padding(vertical=7.dp,horizontal=3.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(3.dp)){
-                        Icon(icon,null,Modifier.size(19.dp),tint=if(selected)c.primary else c.onSurfaceVariant)
-                        Text(name,style=MaterialTheme.typography.labelMedium,maxLines=1,softWrap=false,overflow=TextOverflow.Ellipsis)
-                        Text(minutesLabel(minutes),style=MaterialTheme.typography.labelSmall,color=c.onSurfaceVariant,maxLines=1,softWrap=false)
+                Surface(onClick={if(idle){if(index==1){if(timer.phase==Phase.FOCUS)timer.select(Phase.SHORT)}else timer.select(Phase.FOCUS)}},enabled=idle,modifier=Modifier.weight(1f).secretaryGlass(shape,highlighted=selected,subtle=true),shape=shape,color=Color.Transparent){
+                    Row(Modifier.fillMaxWidth().padding(vertical=11.dp,horizontal=10.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(9.dp)){
+                        Icon(icon,null,Modifier.size(21.dp),tint=if(selected)c.primary else c.onSurfaceVariant)
+                        Column{Text(name,style=MaterialTheme.typography.titleSmall,maxLines=1);Text(minutesLabel(minutes),style=MaterialTheme.typography.labelSmall,color=c.onSurfaceVariant,maxLines=1)}
                     }
                 }
             }

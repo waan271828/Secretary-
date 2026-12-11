@@ -136,6 +136,7 @@ import org.json.JSONObject
         val timestamp=restoreCatalog(account)
         if(models.isEmpty()||System.currentTimeMillis()-timestamp>24*60*60*1000L)launchWork{refreshCatalog()}
     }
+    LaunchedEffect(active?.subject,active?.planAllowed){active?.takeIf{it.planAllowed}?.let{sharedSession.refresh(context,it.subject)}}
     // A browser switch stops the Activity but does not dispose this composition. If the
     // user leaves the AI page, close the listener rather than leaving an OAuth port open.
     val latestAttempt by rememberUpdatedState(attempt)

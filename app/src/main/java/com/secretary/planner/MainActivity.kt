@@ -71,7 +71,7 @@ internal fun Repeat.label() = when(this) { Repeat.NONE -> tr("Does not repeat","
 
 class MainActivity: ComponentActivity() {
     internal var widgetRoute by mutableStateOf<String?>(null);private set
-    private fun acceptRoute(i:android.content.Intent?){widgetRoute=i?.getStringExtra("secretary_screen")?.takeIf{it in setOf("today","add","focus","ai","sync")}}
+    private fun acceptRoute(i:android.content.Intent?){widgetRoute=i?.getStringExtra("secretary_screen")?.takeIf{it in setOf("today","add","focus","ai","sync","checkin","progress")}}
     internal fun clearWidgetRoute(){widgetRoute=null}
     override fun onNewIntent(intent:android.content.Intent){super.onNewIntent(intent);setIntent(intent);acceptRoute(intent)}
     override fun onStart(){synchronized(AppPresence.lock){AppPresence.active=true};super.onStart()}
@@ -152,6 +152,7 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
     var planOpen by remember { mutableStateOf(false) }
     var androidOpen by remember { mutableStateOf(false) }
     val activity=context as MainActivity
+    LaunchedEffect(foreground,sheets.endpoint){if(foreground)sharedAiSession.refreshActive(context)}
     DisposableEffect(activity){
         val observer=LifecycleEventObserver{_,event->
             if(event==Lifecycle.Event.ON_STOP){foreground=false;refreshJob?.cancel()}
@@ -283,6 +284,8 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
             "today"->tab=0
             "add"->{tab=0;editor=null;editOpen=true}
             "focus"->tab=4
+            "checkin"->{tab=0;checkOpen=true}
+            "progress"->tab=3
             "ai"->tab=5
             "sync"->{tab=0;refreshSheets()}
         }
@@ -445,7 +448,10 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
                         }
                         if(taskPicker)FocusTaskPicker(unfinished.filter{!it.reminder&&!it.isDone(displayDay)},timer.taskId,{taskPicker=false},{id->timer.attach(id);taskPicker=false})
                         }
-                        TimerSettingsButton(timer)
+                        Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                            TimerSettingsButton(timer,Modifier.weight(1f))
+                            GlassTonalButton(onClick={checkOpen=true},modifier=Modifier.weight(1f),contentPadding=PaddingValues(horizontal=8.dp,vertical=10.dp)){Icon(Icons.Outlined.Bolt,null,Modifier.size(18.dp));Spacer(Modifier.width(5.dp));Text(if(state.checkins.any{it.date==displayDay})tr("Edit check-in","振り返りを編集")else tr("Daily check-in","今日の振り返り"),maxLines=1)}
+                        }
                         Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
                             GlassTonalButton(onClick={editor=null;editOpen=true},modifier=Modifier.weight(1f)){Icon(Icons.Outlined.Add,null,Modifier.size(18.dp));Spacer(Modifier.width(6.dp));Text(tr("Add task","追加"))}
                             GlassTonalButton(onClick={if(focusRequested){weekOpenedFromDay=false;weekPlanOpen=true}else planOpen=true},modifier=Modifier.weight(1f)){Icon(Icons.Outlined.AutoAwesome,null,Modifier.size(18.dp));Spacer(Modifier.width(6.dp));Text(if(focusRequested)tr("Plan week","週間計画")else tr("Plan day","計画"))}
