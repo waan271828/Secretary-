@@ -2,6 +2,9 @@
 
 Historical release notes below describe each release at its time, not current limitations.
 
+## v0.22.2 — Focus-aware planning shortcut
+Today opens Adaptive week directly when Day focus is enabled; the daily planner stays available in standard mode and through the existing schedule overview. Back returns to the originating screen rather than opening an unrelated daily planner. Includes v0.22.1 AI fixes. Device verification pending.
+
 ## v0.22.1 — AI usability and undo fixes
 Ignore sync-only row metadata and undated anchor normalization in guarded AI undo, retain current sync baseline on restored tasks, and add regression tests for synced create/update undo. Hide navigation while the AI keyboard is visible and consume Scaffold padding before IME padding. Render common Markdown formatting in current and saved chat responses. Shared Sheets memory checkbox now opens the explicit fetch/review flow, rather than remaining disabled. Device verification pending.
 
