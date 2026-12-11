@@ -1,6 +1,9 @@
 package com.secretary.planner
 
 import android.content.Context
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -86,8 +89,10 @@ internal class OpenFocus(context:Context){
         Surface(Modifier.size(200.dp),shape=CircleShape,color=MaterialTheme.colorScheme.surfaceContainerLow){
             Column(Modifier.fillMaxSize(),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center){
                 Text(String.format(Locale.ROOT,"%02d:%02d:%02d",seconds/3600,(seconds/60)%60,seconds%60),style=MaterialTheme.typography.headlineLarge,fontWeight=FontWeight.Medium)
-                FilledIconButton(onClick={if(session.active)session.toggle()else task?.let{session.start(it.id,day)}},enabled=session.active||(!timer.running&&timer.remaining==timer.duration&&task!=null),modifier=Modifier.size(56.dp)){
-                    Icon(if(session.running)Icons.Filled.Pause else Icons.Filled.PlayArrow,if(session.running)tr("Pause","一時停止")else tr("Start / resume","開始・再開"))
+                val interaction=remember{MutableInteractionSource()}
+                val corner by animateDpAsState(if(session.running)18.dp else 30.dp,secretarySpring(),label="open focus shape")
+                FilledIconButton(onClick={if(session.active)session.toggle()else task?.let{session.start(it.id,day)}},enabled=session.active||(!timer.running&&timer.remaining==timer.duration&&task!=null),modifier=Modifier.size(56.dp).secretaryPress(interaction),interactionSource=interaction,shape=RoundedCornerShape(corner)){
+                    SecretaryPlayIcon(session.running)
                 }
             }
         }

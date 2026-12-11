@@ -90,7 +90,7 @@ internal object WeeklyPlanner {
     var preview by remember{mutableStateOf<WeeklyPlan?>(null)}
     val plan=preview
     Dialog(onDismissRequest=dismiss,properties=DialogProperties(usePlatformDefaultWidth=false,decorFitsSystemWindows=true)){
-        Surface(Modifier.fillMaxSize().safeDrawingPadding().imePadding()){
+        Surface(Modifier.fillMaxSize().safeDrawingPadding().imePadding().secretaryArrival()){
             Scaffold(modifier=Modifier.fillMaxSize(),contentWindowInsets=WindowInsets(0,0,0,0),topBar={TopAppBar(windowInsets=WindowInsets(0,0,0,0),title={Text(tr("Adaptive week","週間適応計画"))},navigationIcon={
                 IconButton(onClick={if(plan!=null)preview=null else dismiss()}){Icon(Icons.Default.ArrowBack,tr("Back","戻る"))}
             })},bottomBar={

@@ -2,6 +2,9 @@
 
 Historical release notes below describe each release at its time, not current limitations.
 
+## v0.20.2 — Typography and motion
+Redesigned timer settings with one navigation action, compact grouped controls and a Save button in the header. Bundled Manrope variable typography with platform glyph fallback. Shared motion curves and springs for navigation indicator, screen and panel entrances, date transitions, task completion and placement, expandable section arrows, FAB and both focus controls. System animation scale remains respected. Physical device verification pending.
+
 ## v0.20.1 — Layout and planning fixes
 Fit full-screen dialogs within Android system bars and keyboard; give timer settings a prominent top Save action. Apply the inset correction to the task editor and both planners. Preserve active focus tasks during weekly planning, retain manually selected priorities on days without new assignments, warn about workload from unassigned tasks left in place, and provide clear empty-plan actions. Disable daily replanning of past dates. Added regression coverage for protected active tasks and retained workload. Device verification pending.
 

@@ -94,7 +94,7 @@ internal object DailyPlanner{
     val fixed=remember(state.tasks,day){DailyPlanner.create(state,day,0,1440,30,10).fixedWork}
     fun generate(){if(canPlan&&a!=null&&b!=null){preview=DailyPlanner.create(state,day,a,b,budget.toInt(),energy.toInt(),goalAware);showDeferred=false}}
     Dialog(onDismissRequest=dismiss,properties=DialogProperties(usePlatformDefaultWidth=false,decorFitsSystemWindows=true)){
-        Surface(Modifier.fillMaxSize().safeDrawingPadding().imePadding()){
+        Surface(Modifier.fillMaxSize().safeDrawingPadding().imePadding().secretaryArrival()){
             Scaffold(modifier=Modifier.fillMaxSize(),contentWindowInsets=WindowInsets(0,0,0,0),topBar={
                 TopAppBar(windowInsets=WindowInsets(0,0,0,0),title={Column{Text(tr("Plan my day","今日の計画"));Text(day.toString(),style=MaterialTheme.typography.bodySmall)}},navigationIcon={
                     IconButton(onClick={if(preview!=null)preview=null else dismiss()}){Icon(Icons.Default.ArrowBack,tr("Back","戻る"))}

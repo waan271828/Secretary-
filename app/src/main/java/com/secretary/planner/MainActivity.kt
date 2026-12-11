@@ -36,6 +36,8 @@ import androidx.compose.ui.platform.LocalContext
 import android.os.Build
 import android.content.Context
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -320,13 +322,19 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
         }
     },bottomBar={
         Surface(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal=12.dp,vertical=8.dp),shape=CircleShape,color=secretaryColorScheme.surfaceContainerLow){
-        Row(Modifier.fillMaxWidth().padding(4.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceEvenly){
+        BoxWithConstraints(Modifier.fillMaxWidth().padding(4.dp)){
+            val cell=maxWidth/destinations.size
+            val indicatorSize=minOf(58.dp,cell)
+            val selectedIndex=destinations.indexOfFirst{it.tab==flowSelected(tab)}.coerceAtLeast(0)
+            val indicatorX by animateDpAsState(cell*selectedIndex+(cell-indicatorSize)/2,secretarySpring(),label="navigation indicator")
+            Box(Modifier.offset(x=indicatorX).size(indicatorSize).clip(CircleShape).background(lavender))
+            Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceEvenly){
             destinations.forEach{d->
                 val selected=flowSelected(tab)==d.tab
-                val foreground by animateColorAsState(if(selected)secretaryColorScheme.onPrimary else muted,tween(220),label="navigation foreground")
-                val selectionBackground by animateColorAsState(if(selected)lavender else Color.Transparent,tween(240),label="navigation background")
+                val foreground by animateColorAsState(if(selected)secretaryColorScheme.onPrimary else muted,secretaryTween(210),label="navigation foreground")
+                val interaction=remember{MutableInteractionSource()}
                 Box(Modifier.weight(1f),contentAlignment=Alignment.Center){
-                    Column(Modifier.size(58.dp).clip(CircleShape).background(selectionBackground).clickable{tab=d.tab;if(d.tab==0){day=LocalDate.now();month=YearMonth.from(day)};if(d.tab==1)month=YearMonth.from(day)}.semantics{this.selected=selected;role=Role.Tab},
+                    Column(Modifier.size(indicatorSize).secretaryPress(interaction).clip(CircleShape).clickable(interactionSource=interaction,indication=LocalIndication.current){tab=d.tab;if(d.tab==0){day=LocalDate.now();month=YearMonth.from(day)};if(d.tab==1)month=YearMonth.from(day)}.semantics{this.selected=selected;role=Role.Tab},
                         horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center){
                         Icon(d.icon,null,Modifier.size(22.dp),tint=foreground)
                         Spacer(Modifier.height(3.dp))
@@ -336,25 +344,24 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
             }
         }
         }
-    }, floatingActionButton = { AnimatedVisibility(visible=tab in 1..2 || tab==6 || (tab==0 && day!=LocalDate.now()),enter=scaleIn(tween(220))+fadeIn(tween(180)),exit=scaleOut(tween(160))+fadeOut(tween(120))){ FloatingActionButton(onClick = { if(tab == 2) { goalEdit = null; goalOpen = true } else { editor = null; editOpen = true } }, containerColor = lavender, contentColor = secretaryColorScheme.onPrimary,shape=CircleShape) { Icon(Icons.Default.Add,contentDescription=tr("Add","追加")) } } }) { padding ->
-        if(tab==7) ReferenceLists(referenceItems,CollectionCatalog.visibleRecords(state),state.listOrder,state.pendingSync.keys,state.collectionPending,collectionConflicts,catalogSupported,Modifier.padding(padding),onExit={tab=8},saveOrder={order->commit(state.copy(listOrder=order))},save={t->commit(state.copy(tasks=state.tasks.filterNot{it.id==t.id}+t),track=true)},remove={remove=it},changeCollection={record->commit(CollectionCatalog.change(state,record))},resolveCollection={conflict,keep->commit(CollectionCatalog.resolve(state,conflict,keep));collectionConflicts=collectionConflicts.filterNot{it.id==conflict.id}})
-        else if(tab==5) Box(Modifier.fillMaxSize().padding(padding).imePadding().padding(horizontal=16.dp)){ChatGptConnectionPanel(state){proposal,selected->val next=AiPlanner.apply(state,proposal,selected);next!=null&&commit(next,track=true,origin="AI")}}
-        else if(tab==6) TaskLibrary(actionable,state.pendingSync.keys,Modifier.padding(padding),edit={editor=it;editOpen=true},openDay={task->day=if(task.repeat!=Repeat.NONE&&task.occurs(LocalDate.now()))LocalDate.now()else task.date;month=YearMonth.from(day);tab=1},remove={remove=it})
+        }
+    }, floatingActionButton = { AnimatedVisibility(visible=tab in 1..2 || tab==6 || (tab==0 && day!=LocalDate.now()),enter=scaleIn(secretarySpring(),initialScale=.72f)+fadeIn(secretaryTween(180)),exit=scaleOut(secretaryTween(170),targetScale=.78f)+fadeOut(secretaryTween(130))){ FloatingActionButton(onClick = { if(tab == 2) { goalEdit = null; goalOpen = true } else { editor = null; editOpen = true } }, containerColor = lavender, contentColor = secretaryColorScheme.onPrimary,shape=CircleShape) { Icon(Icons.Default.Add,contentDescription=tr("Add","追加")) } } }) { padding ->
+        if(tab==7) ReferenceLists(referenceItems,CollectionCatalog.visibleRecords(state),state.listOrder,state.pendingSync.keys,state.collectionPending,collectionConflicts,catalogSupported,Modifier.padding(padding).secretaryArrival(tab),onExit={tab=8},saveOrder={order->commit(state.copy(listOrder=order))},save={t->commit(state.copy(tasks=state.tasks.filterNot{it.id==t.id}+t),track=true)},remove={remove=it},changeCollection={record->commit(CollectionCatalog.change(state,record))},resolveCollection={conflict,keep->commit(CollectionCatalog.resolve(state,conflict,keep));collectionConflicts=collectionConflicts.filterNot{it.id==conflict.id}})
+        else if(tab==5) Box(Modifier.fillMaxSize().padding(padding).imePadding().padding(horizontal=16.dp).secretaryArrival(tab)){ChatGptConnectionPanel(state){proposal,selected->val next=AiPlanner.apply(state,proposal,selected);next!=null&&commit(next,track=true,origin="AI")}}
+        else if(tab==6) TaskLibrary(actionable,state.pendingSync.keys,Modifier.padding(padding).secretaryArrival(tab),edit={editor=it;editOpen=true},openDay={task->day=if(task.repeat!=Repeat.NONE&&task.occurs(LocalDate.now()))LocalDate.now()else task.date;month=YearMonth.from(day);tab=1},remove={remove=it})
         else {
         key(tab){
         val screen=tab
-        val entrance=remember{Animatable(.65f)}
-        LaunchedEffect(Unit){entrance.animateTo(1f,tween(220,easing=FastOutSlowInEasing))}
         // Each displayed date owns its own list and item identities. Never animate rows
         // from different dates into one another, and never reuse a scrolled list position.
         AnimatedContent(
             targetState=if(screen in 0..1)day else null,
-            modifier=Modifier.fillMaxSize().padding(padding).graphicsLayer{alpha=entrance.value},
+            modifier=Modifier.fillMaxSize().padding(padding).secretaryArrival(tab),
             transitionSpec={
                 val forward=initialState==null||targetState==null||targetState!!>=initialState!!
                 val direction=if(forward)1 else -1
-                (fadeIn(tween(190,delayMillis=100,easing=FastOutSlowInEasing)) + slideInHorizontally(tween(250,delayMillis=100,easing=FastOutSlowInEasing)){it/18*direction})
-                    .togetherWith(fadeOut(tween(100,easing=FastOutSlowInEasing)) + slideOutHorizontally(tween(100)){ -it/24*direction })
+                (fadeIn(secretaryTween(240)) + slideInHorizontally(secretarySpring()){it/10*direction})
+                    .togetherWith(fadeOut(secretaryTween(155)) + slideOutHorizontally(secretaryTween(210)){ -it/14*direction })
                     .using(SizeTransform(clip=true){_,_->snap()})
             },label="schedule date transition"
         ){targetDay->
@@ -425,26 +432,26 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
                     }
                     if(focused){
                         item{FlowSectionTitle(tr("Main priorities","主な優先事項"),priorities.size)}
-                        items(priorities,key={it.id}){task->TaskCard(task,displayDay,{toggleTask(task.id,displayDay)},{editor=task;editOpen=true},{move=task},{remove=task},Modifier.animateItem(fadeInSpec=null,placementSpec=tween(300,easing=FastOutSlowInEasing),fadeOutSpec=tween(150,easing=FastOutSlowInEasing)))}
+                        items(priorities,key={it.id}){task->TaskCard(task,displayDay,{toggleTask(task.id,displayDay)},{editor=task;editOpen=true},{move=task},{remove=task},Modifier.animateItem(fadeInSpec=null,placementSpec=secretarySpring(),fadeOutSpec=secretaryTween(155)))}
                         val other=unfinished.filter{it.id !in priorities.map{p->p.id}}
                         val scheduled=other.filter{it.reminder||it.time!=null}
                         val flexible=other.filter{it !in scheduled}
-                        if(scheduled.isNotEmpty()){item{FlowSectionTitle(tr("Scheduled & reminders","予定・リマインダー"),scheduled.size)};items(scheduled,key={it.id}){task->TaskCard(task,displayDay,{toggleTask(task.id,displayDay)},{editor=task;editOpen=true},{move=task},{remove=task},Modifier.animateItem(fadeInSpec=null,placementSpec=tween(300,easing=FastOutSlowInEasing),fadeOutSpec=tween(150,easing=FastOutSlowInEasing)))}}
+                        if(scheduled.isNotEmpty()){item{FlowSectionTitle(tr("Scheduled & reminders","予定・リマインダー"),scheduled.size)};items(scheduled,key={it.id}){task->TaskCard(task,displayDay,{toggleTask(task.id,displayDay)},{editor=task;editOpen=true},{move=task},{remove=task},Modifier.animateItem(fadeInSpec=null,placementSpec=secretarySpring(),fadeOutSpec=secretaryTween(155)))}}
                         if(flexible.isNotEmpty()){
                             item{FlowSectionTitle(tr("Other tasks","その他のタスク"),flexible.size,showOtherFocusTasks,{showOtherFocusTasks=!showOtherFocusTasks})}
-                            if(showOtherFocusTasks)items(flexible,key={it.id}){task->TaskCard(task,displayDay,{toggleTask(task.id,displayDay)},{editor=task;editOpen=true},{move=task},{remove=task},Modifier.animateItem(fadeInSpec=null,placementSpec=tween(300,easing=FastOutSlowInEasing),fadeOutSpec=tween(150,easing=FastOutSlowInEasing)))}
+                            if(showOtherFocusTasks)items(flexible,key={it.id}){task->TaskCard(task,displayDay,{toggleTask(task.id,displayDay)},{editor=task;editOpen=true},{move=task},{remove=task},Modifier.animateItem(fadeInSpec=null,placementSpec=secretarySpring(),fadeOutSpec=secretaryTween(155)))}
                         }
-                    }else{items(unfinished,key={it.id}){task->TaskCard(task,displayDay,{toggleTask(task.id,displayDay)},{editor=task;editOpen=true},{move=task},{remove=task},Modifier.animateItem(fadeInSpec=null,placementSpec=tween(300,easing=FastOutSlowInEasing),fadeOutSpec=tween(150,easing=FastOutSlowInEasing)))}}
+                    }else{items(unfinished,key={it.id}){task->TaskCard(task,displayDay,{toggleTask(task.id,displayDay)},{editor=task;editOpen=true},{move=task},{remove=task},Modifier.animateItem(fadeInSpec=null,placementSpec=secretarySpring(),fadeOutSpec=secretaryTween(155)))}}
                     item{FlowOverview(displayDay,onDay,{planOpen=true},{checkOpen=true},state.checkins.find{it.date==displayDay})}
                     if(completed.isNotEmpty()){
                         item{FlowSectionTitle(tr("Completed","完了"),completed.size,showDone,{showDone=!showDone})}
-                        if(showDone)items(completed,key={it.id}){task->TaskCard(task,displayDay,{toggleTask(task.id,displayDay)},{editor=task;editOpen=true},{move=task},{remove=task},Modifier.animateItem())}
+                        if(showDone)items(completed,key={it.id}){task->TaskCard(task,displayDay,{toggleTask(task.id,displayDay)},{editor=task;editOpen=true},{move=task},{remove=task},Modifier.animateItem(fadeInSpec=secretaryTween(170),placementSpec=secretarySpring(),fadeOutSpec=secretaryTween(155)))}
                     }
-                    if(screen == 0 && overdue.isNotEmpty()) { item { FlowSectionTitle(tr("Overdue","期限超過"),overdue.size) }; items(overdue, key = { "overdue-${it.id}" }) { task -> TaskCard(task, task.date, { toggleTask(task.id,task.date) }, { editor = task; editOpen = true }, { move = task }, { remove = task },Modifier.animateItem(fadeInSpec=null,placementSpec=tween(300,easing=FastOutSlowInEasing),fadeOutSpec=tween(150))) } }
+                    if(screen == 0 && overdue.isNotEmpty()) { item { FlowSectionTitle(tr("Overdue","期限超過"),overdue.size) }; items(overdue, key = { "overdue-${it.id}" }) { task -> TaskCard(task, task.date, { toggleTask(task.id,task.date) }, { editor = task; editOpen = true }, { move = task }, { remove = task },Modifier.animateItem(fadeInSpec=null,placementSpec=secretarySpring(),fadeOutSpec=secretaryTween(155))) } }
                     if(screen == 0) {
                         if(backlog.isNotEmpty()) {
                             item { FlowSectionTitle(tr("Unscheduled","日付なし"),backlog.size,showBacklog,{showBacklog=!showBacklog}) }
-                            if(showBacklog)items(backlog,key={"backlog-${it.id}"}) { task -> TaskCard(task,task.date,{toggleTask(task.id,task.date)},{editor=task;editOpen=true},{move=task},{remove=task},Modifier.animateItem(fadeInSpec=null,placementSpec=tween(220,easing=FastOutSlowInEasing),fadeOutSpec=tween(150))) }
+                            if(showBacklog)items(backlog,key={"backlog-${it.id}"}) { task -> TaskCard(task,task.date,{toggleTask(task.id,task.date)},{editor=task;editOpen=true},{move=task},{remove=task},Modifier.animateItem(fadeInSpec=null,placementSpec=secretarySpring(),fadeOutSpec=secretaryTween(155))) }
                         }
                         if(suggestionsForDay.isNotEmpty())item{FlowSectionTitle(tr("Suggestions","おすすめ"),suggestionsForDay.size,showSuggestions,{showSuggestions=!showSuggestions});if(showSuggestions)Section{suggestionsForDay.forEach{Text(it,style=MaterialTheme.typography.bodyMedium)}}}
                     }
@@ -496,7 +503,7 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
     move?.let { t -> val occurrence = if(t.occurs(day)) day else t.date; MoveDialog(occurrence, { move = null }, { target -> commit(state.copy(tasks = state.tasks.filterNot { it.id == t.id } + reschedule(t,occurrence,target)),track=true); move = null }) }
     remove?.let { t -> AlertDialog(onDismissRequest = { remove = null }, title = { Text(if(t.isActionable())tr("Delete task?","タスクを削除しますか？")else tr("Delete list item?","項目を削除しますか？")) }, text = { Text(if(t.repeat == Repeat.NONE) t.displayTitle() else t.displayTitle()+"\n"+tr("The entire series and its history will be deleted.","シリーズと履歴がすべて削除されます。")) }, confirmButton = { TextButton(onClick = { commit(state.copy(tasks = state.tasks.filterNot { it.id == t.id },deletedSheetIds=if(t.id.startsWith("sheet:"))state.deletedSheetIds+t.id else state.deletedSheetIds),track=true); remove = null }) { Text(tr("Delete","削除")) } }, dismissButton = { TextButton(onClick = { remove = null }) { Text(tr("Cancel","キャンセル")) } }) }
     LaunchedEffect(timer,foreground) { while(foreground) { timer.tick();openFocus.tick(); kotlinx.coroutines.delay(500L) } }
-    if(settings) SecretaryPanel(onDismissRequest = { settings = false }, title = { Text(tr("Settings","設定")+" · 0.20.1") }, text = { Column(Modifier.fillMaxWidth(),verticalArrangement = Arrangement.spacedBy(8.dp)) { PreferenceControls(prefs); HorizontalDivider(); OutlinedButton(onClick={settings=false;androidOpen=true},modifier=Modifier.fillMaxWidth()){Text(tr("Reminders & widgets","通知・ウィジェット"))}; HorizontalDivider(); OutlinedButton(onClick={settings=false;connectionOpen=true},modifier=Modifier.fillMaxWidth()){Icon(Icons.Default.Sync,null);Spacer(Modifier.width(8.dp));Text(tr("Google Sheets connection","Google Sheets接続"))}; Text(sheets.status(),style=MaterialTheme.typography.bodySmall,color=muted); if(syncConflicts.isNotEmpty())OutlinedButton(onClick={settings=false;conflictsOpen=true},modifier=Modifier.fillMaxWidth()){Text(tr("Review conflicts","競合を確認")+" (${syncConflicts.size})")}; HorizontalDivider(); Text(tr("Local storage. Export a backup before uninstalling.","端末内に保存されます。アンインストール前にバックアップを作成してください。")); OutlinedButton(onClick = { settings = false; export.launch("secretary-backup.json") }, enabled = !readBlocked, modifier = Modifier.fillMaxWidth()) { Text(tr("Export JSON","JSONをエクスポート")) }; OutlinedButton(onClick = { settings = false; importLauncher.launch(arrayOf("application/json","text/plain","application/octet-stream")) }, modifier = Modifier.fillMaxWidth()) { Text(tr("Import JSON","JSONをインポート")) }; OutlinedButton(onClick={settings=false;sheetLauncher.launch(arrayOf("text/csv","text/plain","application/vnd.ms-excel","application/octet-stream","*/*"))},enabled=!readBlocked,modifier=Modifier.fillMaxWidth()){Text(tr("Import / refresh Sheets CSV","Sheets CSVの更新・追加"))}; Text(tr("Refreshes unchanged tasks from Sheets. Local edits and deletions are protected. The source sheet is not changed.","未編集のタスクを更新します。ローカルの変更・削除は保持され、元のシートは変更されません。"),color=muted) } }, confirmButton = { TextButton(onClick = { settings = false }) { Text(tr("Close","閉じる")) } })
+    if(settings) SecretaryPanel(onDismissRequest = { settings = false }, title = { Text(tr("Settings","設定")+" · 0.20.2") }, text = { Column(Modifier.fillMaxWidth(),verticalArrangement = Arrangement.spacedBy(8.dp)) { PreferenceControls(prefs); HorizontalDivider(); OutlinedButton(onClick={settings=false;androidOpen=true},modifier=Modifier.fillMaxWidth()){Text(tr("Reminders & widgets","通知・ウィジェット"))}; HorizontalDivider(); OutlinedButton(onClick={settings=false;connectionOpen=true},modifier=Modifier.fillMaxWidth()){Icon(Icons.Default.Sync,null);Spacer(Modifier.width(8.dp));Text(tr("Google Sheets connection","Google Sheets接続"))}; Text(sheets.status(),style=MaterialTheme.typography.bodySmall,color=muted); if(syncConflicts.isNotEmpty())OutlinedButton(onClick={settings=false;conflictsOpen=true},modifier=Modifier.fillMaxWidth()){Text(tr("Review conflicts","競合を確認")+" (${syncConflicts.size})")}; HorizontalDivider(); Text(tr("Local storage. Export a backup before uninstalling.","端末内に保存されます。アンインストール前にバックアップを作成してください。")); OutlinedButton(onClick = { settings = false; export.launch("secretary-backup.json") }, enabled = !readBlocked, modifier = Modifier.fillMaxWidth()) { Text(tr("Export JSON","JSONをエクスポート")) }; OutlinedButton(onClick = { settings = false; importLauncher.launch(arrayOf("application/json","text/plain","application/octet-stream")) }, modifier = Modifier.fillMaxWidth()) { Text(tr("Import JSON","JSONをインポート")) }; OutlinedButton(onClick={settings=false;sheetLauncher.launch(arrayOf("text/csv","text/plain","application/vnd.ms-excel","application/octet-stream","*/*"))},enabled=!readBlocked,modifier=Modifier.fillMaxWidth()){Text(tr("Import / refresh Sheets CSV","Sheets CSVの更新・追加"))}; Text(tr("Refreshes unchanged tasks from Sheets. Local edits and deletions are protected. The source sheet is not changed.","未編集のタスクを更新します。ローカルの変更・削除は保持され、元のシートは変更されません。"),color=muted) } }, confirmButton = { TextButton(onClick = { settings = false }) { Text(tr("Close","閉じる")) } })
     if(connectionOpen) SheetsConnectionDialog(sheets,{connectionOpen=false;BackgroundSync.schedule(context)},{connectionOpen=false;BackgroundSync.schedule(context);refreshSheets()})
     if(conflictsOpen) AlertDialog(onDismissRequest={conflictsOpen=false},title={Text(tr("Sync conflicts","同期の競合"))},text={
         Column(Modifier.heightIn(max=480.dp).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(12.dp)){
@@ -536,14 +543,14 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
 @Composable private fun TaskCard(t:Task,day:LocalDate,toggle:()->Unit,edit:()->Unit,move:()->Unit,remove:()->Unit,modifier:Modifier=Modifier) {
     val done=t.isDone(day)
     val colorScheme=MaterialTheme.colorScheme
-    val cardColor by animateColorAsState(if(done)colorScheme.secondaryContainer else if(t.reminder)colorScheme.surfaceContainerHighest.copy(alpha=.65f) else colorScheme.surfaceContainerLow,tween(260),label="task surface")
-    val titleColor by animateColorAsState(if(done)colorScheme.onSecondaryContainer.copy(alpha=.72f) else colorScheme.onSurface,tween(250),label="title color")
+    val cardColor by animateColorAsState(if(done)colorScheme.secondaryContainer else if(t.reminder)colorScheme.surfaceContainerHighest.copy(alpha=.65f) else colorScheme.surfaceContainerLow,secretaryTween(),label="task surface")
+    val titleColor by animateColorAsState(if(done)colorScheme.onSecondaryContainer.copy(alpha=.72f) else colorScheme.onSurface,secretaryTween(),label="title color")
     val checkScale=remember(t.id,day){Animatable(1f)}
     var previous by remember(t.id,day){mutableStateOf(done)}
     LaunchedEffect(done){
         val newlyCompleted=done&&!previous
         previous=done
-        if(newlyCompleted){checkScale.snapTo(.86f);checkScale.animateTo(1.13f,tween(100));checkScale.animateTo(1f,tween(150,easing=FastOutSlowInEasing))}
+        if(newlyCompleted){checkScale.snapTo(.82f);checkScale.animateTo(1f,spring(dampingRatio=.48f,stiffness=Spring.StiffnessMedium))}
         else checkScale.snapTo(1f)
     }
     val accent=t.area.tint()

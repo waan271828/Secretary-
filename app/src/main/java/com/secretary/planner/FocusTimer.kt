@@ -1,6 +1,7 @@
 package com.secretary.planner
 import android.content.Context
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.clickable
@@ -115,19 +116,47 @@ private fun Phase.display()=when(this){Phase.FOCUS->tr("Focus","集中");Phase.S
  if(settings){
   var f by remember{mutableStateOf(timer.focus.toString())};var b by remember{mutableStateOf(timer.short.toString())};var l by remember{mutableStateOf(timer.long.toString())};var c by remember{mutableStateOf(timer.cycle.toString())}
   val valid=(f.toIntOrNull()?:0) in 1..180 && (b.toIntOrNull()?:0) in 1..60 && (l.toIntOrNull()?:0) in 1..120 && (c.toIntOrNull()?:0) in 1..12
-  SecretaryPanel(onDismissRequest={settings=false},title={Text(tr("Timer settings","タイマー設定"))},actionsAtTop=true,text={Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
-   if(timer.remaining!=timer.duration)Text(tr("Saving resets the paused phase to the new duration.","保存すると一時停止中のタイマーが新しい時間にリセットされます。"),style=MaterialTheme.typography.bodySmall)
-   OutlinedTextField(f,{f=it},modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(18.dp),keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number),label={Text(tr("Focus (min)","集中（分）"))},singleLine=true)
-   OutlinedTextField(b,{b=it},modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(18.dp),keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number),label={Text(tr("Short break (min)","短い休憩（分）"))},singleLine=true)
-   OutlinedTextField(l,{l=it},modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(18.dp),keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number),label={Text(tr("Long break (min)","長い休憩（分）"))},singleLine=true)
-   OutlinedTextField(c,{c=it},modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(18.dp),keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number),label={Text(tr("Sessions before long break","長い休憩までの回数"))},singleLine=true)
-  }},confirmButton={Button(enabled=valid&&!timer.running,onClick={timer.configure(f.toInt(),b.toInt(),l.toInt(),c.toInt());settings=false}){Text(tr("Save","保存"))}},dismissButton={TextButton(onClick={settings=false}){Text(tr("Cancel","キャンセル"))}})
+  SecretaryPanel(onDismissRequest={settings=false},title={Text(tr("Timer settings","タイマー設定"))},actionsAtTop=true,text={
+   Column(Modifier.fillMaxWidth().padding(top=8.dp),verticalArrangement=Arrangement.spacedBy(16.dp)){
+    Text(tr("Pomodoro durations","ポモドーロの時間"),style=MaterialTheme.typography.labelLarge,color=MaterialTheme.colorScheme.onSurfaceVariant)
+    Surface(shape=RoundedCornerShape(26.dp),color=MaterialTheme.colorScheme.surfaceContainerLow){
+     Column(Modifier.padding(14.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
+      TimerValueRow(tr("Focus","集中"),tr("Minutes","分"),f,{f=it},180)
+      HorizontalDivider(color=MaterialTheme.colorScheme.outlineVariant.copy(alpha=.5f))
+      TimerValueRow(tr("Short break","短い休憩"),tr("Minutes","分"),b,{b=it},60)
+      HorizontalDivider(color=MaterialTheme.colorScheme.outlineVariant.copy(alpha=.5f))
+      TimerValueRow(tr("Long break","長い休憩"),tr("Minutes","分"),l,{l=it},120)
+     }
+    }
+    Text(tr("Session cycle","セッションの周期"),style=MaterialTheme.typography.labelLarge,color=MaterialTheme.colorScheme.onSurfaceVariant)
+    Surface(shape=RoundedCornerShape(26.dp),color=MaterialTheme.colorScheme.surfaceContainerLow){
+     Column(Modifier.padding(14.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
+      TimerValueRow(tr("Sessions before long break","長い休憩までの回数"),tr("Sessions","回"),c,{c=it},12)
+      Text(tr("A long break follows this many completed focus sessions.","設定回数の集中セッションの後に長い休憩を取ります。"),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+     }
+    }
+    if(timer.remaining!=timer.duration)Text(tr("Saving resets the paused phase to the new duration.","保存すると一時停止中のタイマーが新しい時間にリセットされます。"),style=MaterialTheme.typography.bodySmall)
+   }
+  },confirmButton={Button(enabled=valid&&!timer.running,onClick={timer.configure(f.toInt(),b.toInt(),l.toInt(),c.toInt());settings=false}){Text(tr("Save","保存"))}})
+ }
+}
+
+@Composable private fun TimerValueRow(label:String,unit:String,value:String,change:(String)->Unit,max:Int){
+ val number=value.toIntOrNull()?:0
+ Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(4.dp)){
+  Column(Modifier.weight(1f)){
+   Text(label,style=MaterialTheme.typography.titleMedium)
+   Text(unit,style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+  }
+  IconButton(onClick={change((number-1).coerceIn(1,max).toString())},enabled=number>1){Icon(Icons.Outlined.Remove,tr("Decrease","減らす"))}
+  OutlinedTextField(value,{change(it.filter(Char::isDigit).take(3))},modifier=Modifier.width(72.dp),shape=RoundedCornerShape(16.dp),keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number),singleLine=true,isError=number !in 1..max,textStyle=MaterialTheme.typography.titleMedium.copy(textAlign=androidx.compose.ui.text.style.TextAlign.Center))
+  IconButton(onClick={change((number+1).coerceIn(1,max).toString())},enabled=number<max){Icon(Icons.Outlined.Add,tr("Increase","増やす"))}
  }
 }
 
 @Composable internal fun SecretaryTimerRing(timer:FocusTimer,title:String?,onPlay:()->Unit){
  val colors=MaterialTheme.colorScheme
- val ring by animateFloatAsState((timer.remaining.toFloat()/timer.duration.coerceAtLeast(1)).coerceIn(0f,1f),tween(650,easing=LinearEasing),label="timer progress")
+ val ring by animateFloatAsState((timer.remaining.toFloat()/timer.duration.coerceAtLeast(1)).coerceIn(0f,1f),tween(850,easing=LinearEasing),label="timer progress")
  val gradient=if(dynamicPalette) listOf(colors.primary,colors.tertiary.copy(alpha=.75f)) else when(accentChoice){
  "rose"->listOf(Color(0xFFFFB34F),Color(0xFFF52E63))
  "violet"->listOf(Color(0xFF7831D5),Color(0xFFC5A0FF))
@@ -148,10 +177,10 @@ private fun Phase.display()=when(this){Phase.FOCUS->tr("Focus","集中");Phase.S
    Column(Modifier.padding(20.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(4.dp)){
     Text(timer.phase.display(),maxLines=2,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis,style=MaterialTheme.typography.titleMedium,textAlign=androidx.compose.ui.text.style.TextAlign.Center)
     Text(String.format(Locale.ROOT,"%02d:%02d",timer.remaining/60,timer.remaining%60),style=MaterialTheme.typography.displayLarge.copy(fontSize=44.sp,letterSpacing=(-1).sp),fontWeight=FontWeight.Medium)
-     FilledIconButton(onClick=onPlay,modifier=Modifier.size(56.dp),shape=CircleShape,colors=IconButtonDefaults.filledIconButtonColors(containerColor=colors.onBackground,contentColor=colors.background)){
-      Crossfade(targetState=timer.running,animationSpec=tween(170,easing=FastOutSlowInEasing),label="play pause"){playing->
-       Icon(if(playing)Icons.Filled.Pause else Icons.Rounded.PlayArrow,if(playing)tr("Pause","一時停止")else tr("Start / resume","開始・再開"),Modifier.size(30.dp))
-      }
+     val interaction=remember{MutableInteractionSource()}
+     val corner by animateDpAsState(if(timer.running)18.dp else 30.dp,secretarySpring(),label="play shape")
+     FilledIconButton(onClick=onPlay,modifier=Modifier.size(56.dp).secretaryPress(interaction),interactionSource=interaction,shape=RoundedCornerShape(corner),colors=IconButtonDefaults.filledIconButtonColors(containerColor=colors.onBackground,contentColor=colors.background)){
+      SecretaryPlayIcon(timer.running)
      }
     if(timer.count>0)Text(tr("Sessions","セッション")+": "+timer.count,style=MaterialTheme.typography.bodySmall,color=colors.onSurfaceVariant)
    }

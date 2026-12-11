@@ -25,6 +25,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.background
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontVariation
+import androidx.compose.ui.text.ExperimentalTextApi
+import androidx.compose.ui.graphics.graphicsLayer
 import java.time.LocalDate
 import java.time.LocalTime
 
@@ -42,7 +46,7 @@ internal fun flowSelected(tab:Int)=if(tab in setOf(0,1,4,5))tab else 8
     val colors=MaterialTheme.colorScheme
     val done=tasks.count{it.isDone(day)}
     val fraction=if(tasks.isEmpty())0f else done.toFloat()/tasks.size
-    val progress by animateFloatAsState(fraction,spring(stiffness=Spring.StiffnessLow),label="today progress")
+    val progress by animateFloatAsState(fraction,secretarySpring(),label="today progress")
     val work=tasks.filter{!it.reminder&&!it.isDone(day)&&it.area!=Area.REST}.sumOf{it.minutes}
     val rest=tasks.filter{!it.reminder&&!it.isDone(day)&&it.area==Area.REST}.sumOf{it.minutes}
     Surface(Modifier.fillMaxWidth(),shape=RoundedCornerShape(26.dp),color=colors.surfaceContainerLow){
@@ -114,7 +118,8 @@ internal fun flowSelected(tab:Int)=if(tab in setOf(0,1,4,5))tab else 8
         Text(title,style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Medium,modifier=Modifier.weight(1f))
         if(count!=null)Text(count.toString(),style=MaterialTheme.typography.labelLarge,color=MaterialTheme.colorScheme.onSurfaceVariant)
         if(onToggle!=null)IconButton(onClick=onToggle){
-            Icon(if(expanded==true)Icons.Default.ExpandLess else Icons.Default.ExpandMore,if(expanded==true)tr("Collapse","折りたたむ")else tr("Expand","展開"))
+            val angle by animateFloatAsState(if(expanded==true)180f else 0f,secretarySpring(),label="section arrow")
+            Icon(Icons.Default.ExpandMore,if(expanded==true)tr("Collapse","折りたたむ")else tr("Expand","展開"),modifier=Modifier.graphicsLayer{rotationZ=angle})
         }
     }
 }
@@ -167,33 +172,41 @@ internal fun secretaryScheme(dark:Boolean,id:String):ColorScheme{
     return base
 }
 
+@OptIn(ExperimentalTextApi::class)
+private val SecretaryFont=FontFamily(
+    listOf(FontWeight.Light,FontWeight.Normal,FontWeight.Medium,FontWeight.SemiBold,FontWeight.Bold,FontWeight.ExtraBold).map{weight->
+        Font(R.font.manrope_variable,weight=weight,variationSettings=FontVariation.Settings(FontVariation.weight(weight.weight)))
+    }
+)
 internal val SecretaryTypography = Typography().let { base ->
     base.copy(
-        headlineLarge=base.headlineLarge.copy(fontFamily=FontFamily.SansSerif,fontWeight=FontWeight.Medium,letterSpacing=(-0.5).sp),
-        headlineMedium=base.headlineMedium.copy(fontWeight=FontWeight.Medium,letterSpacing=(-0.3).sp),
-        titleLarge=base.titleLarge.copy(fontWeight=FontWeight.Medium,letterSpacing=0.sp),
-        titleMedium=base.titleMedium.copy(fontWeight=FontWeight.Normal,letterSpacing=0.sp),
-        bodyLarge=base.bodyLarge.copy(letterSpacing=0.sp),
-        bodyMedium=base.bodyMedium.copy(letterSpacing=0.sp),
-        bodySmall=base.bodySmall.copy(letterSpacing=0.sp),
-        labelLarge=base.labelLarge.copy(fontWeight=FontWeight.Normal,letterSpacing=0.sp),
-        labelMedium=base.labelMedium.copy(fontWeight=FontWeight.Normal,letterSpacing=0.sp),
-        labelSmall=base.labelSmall.copy(fontWeight=FontWeight.Normal,letterSpacing=0.sp)
+        displayLarge=base.displayLarge.copy(fontFamily=SecretaryFont,letterSpacing=(-0.4).sp,fontWeight=FontWeight.Medium,fontFeatureSettings="tnum"),
+        displayMedium=base.displayMedium.copy(fontFamily=SecretaryFont,letterSpacing=(-0.4).sp,fontWeight=FontWeight.Medium,fontFeatureSettings="tnum"),
+        displaySmall=base.displaySmall.copy(fontFamily=SecretaryFont,letterSpacing=(-0.4).sp,fontWeight=FontWeight.Medium,fontFeatureSettings="tnum"),
+        headlineLarge=base.headlineLarge.copy(fontFamily=SecretaryFont,letterSpacing=(-0.4).sp,fontWeight=FontWeight.SemiBold),
+        headlineMedium=base.headlineMedium.copy(fontFamily=SecretaryFont,letterSpacing=(-0.4).sp,fontWeight=FontWeight.SemiBold),
+        headlineSmall=base.headlineSmall.copy(fontFamily=SecretaryFont,letterSpacing=(-0.4).sp,fontWeight=FontWeight.SemiBold),
+        titleLarge=base.titleLarge.copy(fontFamily=SecretaryFont,letterSpacing=0.sp,fontWeight=FontWeight.SemiBold),
+        titleMedium=base.titleMedium.copy(fontFamily=SecretaryFont,letterSpacing=0.sp),
+        titleSmall=base.titleSmall.copy(fontFamily=SecretaryFont,letterSpacing=0.sp),
+        bodyLarge=base.bodyLarge.copy(fontFamily=SecretaryFont,letterSpacing=0.sp),
+        bodyMedium=base.bodyMedium.copy(fontFamily=SecretaryFont,letterSpacing=0.sp),
+        bodySmall=base.bodySmall.copy(fontFamily=SecretaryFont,letterSpacing=0.sp),
+        labelLarge=base.labelLarge.copy(fontFamily=SecretaryFont,letterSpacing=0.sp),
+        labelMedium=base.labelMedium.copy(fontFamily=SecretaryFont,letterSpacing=0.sp),
+        labelSmall=base.labelSmall.copy(fontFamily=SecretaryFont,letterSpacing=0.sp)
     )
 }
 
 /** Full-screen preferences and editors, with pinned actions and scrollable content. */
 @Composable internal fun SecretaryPanel(onDismissRequest:()->Unit,title:@Composable ()->Unit,text:@Composable ()->Unit,confirmButton:@Composable ()->Unit,dismissButton:(@Composable ()->Unit)?=null,scrollContent:Boolean=true,actionsAtTop:Boolean=false){
  Dialog(onDismissRequest=onDismissRequest,properties=DialogProperties(usePlatformDefaultWidth=false,decorFitsSystemWindows=true)){
-  Surface(Modifier.fillMaxSize(),color=MaterialTheme.colorScheme.background){
+  Surface(Modifier.fillMaxSize().secretaryArrival(),color=MaterialTheme.colorScheme.background){
    Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding().padding(horizontal=20.dp)){
-    Row(Modifier.fillMaxWidth().padding(vertical=8.dp),verticalAlignment=Alignment.CenterVertically){
+    Row(Modifier.fillMaxWidth().padding(vertical=8.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
      IconButton(onClick=onDismissRequest){Icon(Icons.Outlined.ArrowBack,tr("Back","戻る"))}
-     Box(Modifier.weight(1f)){ProvideTextStyle(MaterialTheme.typography.headlineSmall){title()}}
-    }
-    if(actionsAtTop){
-     Row(Modifier.fillMaxWidth().padding(bottom=8.dp),horizontalArrangement=Arrangement.spacedBy(8.dp,Alignment.End),verticalAlignment=Alignment.CenterVertically){dismissButton?.invoke();confirmButton()}
-     HorizontalDivider(color=MaterialTheme.colorScheme.outlineVariant)
+     Box(Modifier.weight(1f)){ProvideTextStyle(MaterialTheme.typography.titleLarge){title()}}
+     if(actionsAtTop)confirmButton()
     }
     Box(Modifier.weight(1f).fillMaxWidth().then(if(scrollContent)Modifier.verticalScroll(rememberScrollState()) else Modifier)){text()}
     if(!actionsAtTop){

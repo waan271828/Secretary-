@@ -61,7 +61,7 @@ import java.util.Locale
         ))
     }
     Dialog(onDismissRequest=dismiss,properties=DialogProperties(usePlatformDefaultWidth=false,decorFitsSystemWindows=true)){
-        Surface(Modifier.fillMaxSize().safeDrawingPadding().imePadding(),color=MaterialTheme.colorScheme.background){
+        Surface(Modifier.fillMaxSize().safeDrawingPadding().imePadding().secretaryArrival(),color=MaterialTheme.colorScheme.background){
             Scaffold(modifier=Modifier.fillMaxSize(),contentWindowInsets=WindowInsets(0,0,0,0),
                 topBar={TopAppBar(windowInsets=WindowInsets(0,0,0,0),title={Text(if(task==null)tr("New item","新規項目") else tr("Edit item","項目を編集"),fontWeight=FontWeight.SemiBold)},
                     navigationIcon={IconButton(onClick=dismiss){Icon(Icons.Default.Close,tr("Close","閉じる"))}},

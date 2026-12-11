@@ -5,7 +5,7 @@
 <p align="center">A personal planner for Android — organize your day, focus, and move toward your goals.</p>
 <p align="center"><a href="README.md">English</a> · <a href="README.zh-CN.md">简体中文</a> · <a href="README.ja.md">日本語</a> · <a href="README.ru.md">Русский</a></p>
 
-> Secretary is under active development. Adaptive Planning 2.0 (v0.20.1) introduces optional seven-day planning; verify the current APK through GitHub Actions.
+> Secretary is under active development. Adaptive Planning 2.0 (v0.20.2) introduces optional seven-day planning; verify the current APK through GitHub Actions.
 
 ## What it does
 
@@ -22,7 +22,7 @@
 
 ## Design
 
-The Orbit Flow interface combines a circular gradient timer, rounded task cards and floating navigation. Users can choose the visual style independently of their launcher icon.
+The interface uses bundled [Manrope](https://github.com/googlefonts/manrope) typography (SIL Open Font License 1.1; Android fallback for unsupported characters) and shared spring-based motion. The Orbit Flow interface combines a circular gradient timer, rounded task cards and floating navigation. Users can choose the visual style independently of their launcher icon.
 
 <!-- SCREENSHOTS: add verified, privacy-safe device captures here. -->
 
