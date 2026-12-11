@@ -89,19 +89,16 @@ internal object WeeklyPlanner {
     var two by remember{mutableStateOf(false)}
     var preview by remember{mutableStateOf<WeeklyPlan?>(null)}
     val plan=preview
-    Dialog(onDismissRequest=dismiss,properties=DialogProperties(usePlatformDefaultWidth=false,decorFitsSystemWindows=true)){
+    Dialog(onDismissRequest={if(preview!=null)preview=null else dismiss()},properties=DialogProperties(usePlatformDefaultWidth=false,decorFitsSystemWindows=true)){
         Surface(Modifier.fillMaxSize().safeDrawingPadding().imePadding().secretaryArrival()){
-            Scaffold(modifier=Modifier.fillMaxSize(),contentWindowInsets=WindowInsets(0,0,0,0),topBar={TopAppBar(windowInsets=WindowInsets(0,0,0,0),title={Text(tr("Adaptive week","週間適応計画"))},navigationIcon={
-                IconButton(onClick={if(plan!=null)preview=null else dismiss()}){Icon(Icons.Default.ArrowBack,tr("Back","戻る"))}
-            })},bottomBar={
-                Surface(tonalElevation=2.dp){Column(Modifier.fillMaxWidth().padding(16.dp)){
-                    if(plan==null)Button(onClick={preview=WeeklyPlanner.create(state,start,budget.toInt(),energy.toInt(),if(two)2 else 1,recovery.toInt(),protectedIds)},modifier=Modifier.fillMaxWidth()){Text(tr("Preview week","週間プレビュー"))}
-                    else{
-                        if(plan.assignments.isEmpty())Button(onClick={preview=null},modifier=Modifier.fillMaxWidth()){Text(tr("Adjust plan settings","計画設定を調整"))}
-                        else Button(onClick={apply(plan)},modifier=Modifier.fillMaxWidth()){Text(tr("Apply week & day focus","週間計画と集中を適用"))}
-                        TextButton(onClick={if(plan.assignments.isEmpty())dismiss() else preview=null},modifier=Modifier.fillMaxWidth()){Text(if(plan.assignments.isEmpty())tr("Keep existing schedule","現在の予定を維持") else tr("Adjust settings","設定を調整"))}
-                    }
-                }}
+            Scaffold(modifier=Modifier.fillMaxSize(),contentWindowInsets=WindowInsets(0,0,0,0),topBar={
+                TopAppBar(windowInsets=WindowInsets(0,0,0,0),title={Text(tr("Adaptive week","週間適応計画"),maxLines=1,style=MaterialTheme.typography.titleLarge)},
+                    navigationIcon={IconButton(onClick={if(plan!=null)preview=null else dismiss()}){Icon(Icons.Default.ArrowBack,tr("Back","戻る"))}},
+                    actions={
+                        if(plan==null)Button(onClick={preview=WeeklyPlanner.create(state,start,budget.toInt(),energy.toInt(),if(two)2 else 1,recovery.toInt(),protectedIds)},modifier=Modifier.padding(end=12.dp)){Text(tr("Preview","プレビュー"))}
+                        else if(plan.assignments.isEmpty())Button(onClick={preview=null},modifier=Modifier.padding(end=12.dp)){Text(tr("Adjust","調整"))}
+                        else Button(onClick={apply(plan)},modifier=Modifier.padding(end=12.dp)){Text(tr("Apply","適用"))}
+                    })
             }){padding->
                 LazyColumn(Modifier.fillMaxSize().padding(padding),contentPadding=PaddingValues(20.dp),verticalArrangement=Arrangement.spacedBy(14.dp)){
                     if(plan==null)item{
@@ -121,6 +118,10 @@ internal object WeeklyPlanner {
                     }
                     else{
                         item{Text(tr("Review your week","週間計画を確認"),style=MaterialTheme.typography.headlineSmall)
+                            Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                                OutlinedButton(onClick={preview=null}){Text(tr("Adjust settings","設定を調整"))}
+                                if(plan.assignments.isEmpty())TextButton(onClick=dismiss){Text(tr("Keep schedule","予定を維持"))}
+                            }
                             Text(tr("Only listed priorities change dates. Unassigned tasks remain in place; deadlines are flagged rather than silently ignored.","表示された優先事項のみ日付を変更します。未割当タスクはそのまま残ります。期限超過は表示されます。"),style=MaterialTheme.typography.bodyMedium)}
                         items(plan.days,key={it.date.toString()}){d->
                             ElevatedCard(Modifier.fillMaxWidth()){Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){

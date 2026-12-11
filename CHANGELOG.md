@@ -2,6 +2,9 @@
 
 Historical release notes below describe each release at its time, not current limitations.
 
+## v0.20.3 — Accessible planner actions
+Move Preview, Apply and Adjust into the fixed top app bar in daily and weekly planners, eliminating reliance on the clipped bottom action bar. Keep adjustment and empty-plan exit actions within the preview. System Back returns to planner settings before closing. Remove duplicate bottom save action in the task editor and use a prominent header Save button. Device verification pending.
+
 ## v0.20.2 — Typography and motion
 Redesigned timer settings with one navigation action, compact grouped controls and a Save button in the header. Bundled Manrope variable typography with platform glyph fallback. Shared motion curves and springs for navigation indicator, screen and panel entrances, date transitions, task completion and placement, expandable section arrows, FAB and both focus controls. System animation scale remains respected. Physical device verification pending.
 
