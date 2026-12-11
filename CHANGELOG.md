@@ -2,6 +2,9 @@
 
 Historical release notes below describe each release at its time, not current limitations.
 
+## v0.23.2 — Ocean glass design
+Reference-inspired Today header, glass buttons and cards, dark Ocean theme, luminous gradient focus ring, working 10/25/50-minute presets and configured break, actual focus totals and observed streak. Open focus retains stopwatch and finish action. Existing theme choices and dynamic palettes remain; select Ocean glass in Appearance for reference colors. Native gradient layers and borders, not live blur. Device verification pending.
+
 ## v0.23.1 — Settings continuity and launcher fixes
 Centralize account-scoped AI context in observable shared state and write ordinary context settings at each edit rather than on a cancellable effect. Build AI requests from the current selection and explicitly approved session-only Sheets rows; expose whether shared memory is enabled and report fetch failures. Use atomic launcher component switching on Android 13+, restore the stored selection on start, add a default reset button, and verify component state. Chat settings Back returns directly to chat. Both Today planning shortcuts respect Day focus, and turning off proactive suggestions hides legacy suggestions too. Device verification pending.
 

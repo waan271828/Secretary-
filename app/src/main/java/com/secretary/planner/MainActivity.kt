@@ -88,7 +88,8 @@ class MainActivity: ComponentActivity() {
             val prefs = remember { context.getSharedPreferences("secretary-settings",Context.MODE_PRIVATE) }
             LaunchedEffect(Unit) { appLanguage=prefs.getString("language","en") ?: "en"; appTheme=prefs.getString("theme","system") ?: "system"; dynamicPalette=prefs.getBoolean("dynamic",true);accentChoice=prefs.getString("accent","blue")?:"blue";compactTasks=prefs.getBoolean("compactTasks",true); iconChoice=if(prefs.getBoolean("mainIconMigrated",false))prefs.getInt("iconChoice",DEFAULT_ICON).coerceIn(0,11)else DEFAULT_ICON;selectSecretaryIcon(context,prefs,iconChoice) }
             val dark = when(appTheme) { "dark" -> true; "light" -> false; else -> isSystemInDarkTheme() }
-            val scheme = if(dynamicPalette && Build.VERSION.SDK_INT>=31) { if(dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context) } else secretaryScheme(dark,accentChoice)
+            val baseScheme = if(dynamicPalette && Build.VERSION.SDK_INT>=31) { if(dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context) } else secretaryScheme(dark,accentChoice)
+            val scheme=secretaryGlassScheme(baseScheme,dark)
             SideEffect { enableEdgeToEdge(statusBarStyle=if(dark) SystemBarStyle.dark(android.graphics.Color.TRANSPARENT) else SystemBarStyle.light(android.graphics.Color.TRANSPARENT,android.graphics.Color.TRANSPARENT),navigationBarStyle=if(dark) SystemBarStyle.dark(android.graphics.Color.TRANSPARENT) else SystemBarStyle.light(android.graphics.Color.TRANSPARENT,android.graphics.Color.TRANSPARENT)) }
             MaterialTheme(colorScheme=scheme, typography=SecretaryTypography, shapes=Shapes(extraSmall=RoundedCornerShape(12.dp),small=RoundedCornerShape(18.dp),medium=RoundedCornerShape(24.dp),large=RoundedCornerShape(32.dp),extraLarge=RoundedCornerShape(36.dp))) { Secretary(store,loaded.getOrDefault(State()),loaded.exceptionOrNull()?.message) }
         }
@@ -345,12 +346,13 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
     },protectedIds=setOfNotNull(openFocus.taskId.takeIf{openFocus.active},timer.taskId.takeIf{timer.running||timer.remaining!=timer.duration}).filter{it.isNotBlank()}.toSet())
     else Scaffold(containerColor = bg, snackbarHost={SnackbarHost(snackbar)}, modifier=Modifier.background(bg).statusBarsPadding(), topBar = {
         if(aiSettings) Row(Modifier.fillMaxWidth().padding(8.dp),verticalAlignment=Alignment.CenterVertically){IconButton(onClick={closeAiSettings()}){Icon(Icons.Outlined.ArrowBack,tr("Back","戻る"))};Text(tr("Secretary AI","Secretary AI"),style=MaterialTheme.typography.titleLarge)}
+        else if(tab==0) GlassHeader(onStats={tab=3},onSettings={aiSettingsFromChat=false;settingsPage="hub";settings=true})
         else if(tab in setOf(2,3,6)) Row(Modifier.fillMaxWidth().padding(horizontal=8.dp),verticalAlignment=Alignment.CenterVertically){
             IconButton(onClick={tab=8}){Icon(Icons.Outlined.ArrowBack,tr("Back","戻る"))}
         }
     },bottomBar={
-        if(!aiSettings&&(tab!=5||WindowInsets.ime.getBottom(androidx.compose.ui.platform.LocalDensity.current)==0))Surface(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal=10.dp,vertical=5.dp),
-            shape=RoundedCornerShape(28.dp),color=secretaryColorScheme.surfaceContainerLow){
+        if(!aiSettings&&(tab!=5||WindowInsets.ime.getBottom(androidx.compose.ui.platform.LocalDensity.current)==0))Surface(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal=10.dp,vertical=5.dp).secretaryGlass(RoundedCornerShape(28.dp)),
+            shape=RoundedCornerShape(28.dp),color=Color.Transparent){
             BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal=4.dp,vertical=5.dp)){
                 val cell=maxWidth/destinations.size
                 val indicatorWidth=minOf(56.dp,(cell-6.dp).coerceAtLeast(24.dp))
@@ -414,6 +416,38 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
                     val priorityIds=dayFocus.priorities(displayDay)
                     val priorities=priorityIds.mapNotNull{id->unfinished.find{it.id==id&&!it.reminder&&!it.isDone(displayDay)}}
                     val next=unfinished.firstOrNull{!it.reminder&&!it.isDone(displayDay)}
+                    if(screen==0&&displayDay==LocalDate.now())item{
+                        var priorityPicker by remember{mutableStateOf(false)}
+                        Row(Modifier.fillMaxWidth().secretaryGlass(RoundedCornerShape(18.dp),subtle=true).padding(horizontal=12.dp,vertical=2.dp),verticalAlignment=Alignment.CenterVertically){Icon(Icons.Outlined.CenterFocusStrong,null,Modifier.size(20.dp));Spacer(Modifier.width(8.dp));Text(tr("Day focus","一日集中"),Modifier.weight(1f),style=MaterialTheme.typography.titleMedium);Switch(focusRequested,{enabled->dayFocus.setEnabled(displayDay,enabled)},enabled=!timer.running&&timer.remaining==timer.duration&&!openFocus.active)}
+                        if(focused){
+                            OutlinedButton(onClick={priorityPicker=true},modifier=Modifier.fillMaxWidth()){Text(tr("Choose priorities","優先事項を選択")+" ("+priorities.size+"/2)")}
+                            if(priorityPicker)DayPriorityPicker(unfinished.filter{!it.reminder&&!it.isDone(displayDay)},priorityIds,{priorityPicker=false},{ids->dayFocus.choose(displayDay,ids);priorityPicker=false})
+                        }
+                        if(focused||openFocus.active){
+                            var chosenPriority by remember(priorityIds){mutableStateOf(priorities.firstOrNull()?.id)}
+                            val chosen=priorities.find{it.id==chosenPriority}?:priorities.firstOrNull()
+                            if(focused&&!openFocus.active&&priorities.size>1)Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){priorities.forEach{p->FilterChip(selected=p.id==chosen?.id,onClick={chosenPriority=p.id},label={Text(p.displayTitle(),maxLines=1)},modifier=Modifier.weight(1f))}}
+                            GlassOpenFocusDashboard(openFocus,timer,chosen,displayDay,if(openFocus.active)actionable.find{it.id==openFocus.taskId}?.displayTitle() else null,onStats={tab=3})
+                        }else{
+                        val chosen=if(timer.running||timer.remaining!=timer.duration)actionable.find{it.id==timer.taskId&&!it.reminder} else unfinished.find{it.id==timer.taskId && !it.reminder && !it.isDone(displayDay)} ?: next
+                        var taskPicker by remember{mutableStateOf(false)}
+                        GlassTimerDashboard(timer,chosen?.displayTitle(),{
+                            if(timer.running||timer.remaining!=timer.duration||chosen==null||timer.phase!=Phase.FOCUS)timer.startPause()
+                            else timer.startForTask(chosen.id)
+                        },onStats={tab=3})
+                        GlassTonalButton(onClick={taskPicker=true},enabled=!timer.running&&timer.remaining==timer.duration,modifier=Modifier.fillMaxWidth()){
+                            Icon(Icons.Outlined.TaskAlt,null,Modifier.size(18.dp));Spacer(Modifier.width(8.dp))
+                            Text(chosen?.displayTitle()?:tr("Choose task","タスクを選択"),Modifier.weight(1f),maxLines=1)
+                            Icon(Icons.Outlined.ExpandMore,null,Modifier.size(18.dp))
+                        }
+                        if(taskPicker)FocusTaskPicker(unfinished.filter{!it.reminder&&!it.isDone(displayDay)},timer.taskId,{taskPicker=false},{id->timer.attach(id);taskPicker=false})
+                        }
+                        TimerSettingsButton(timer)
+                        Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                            GlassTonalButton(onClick={editor=null;editOpen=true},modifier=Modifier.weight(1f)){Icon(Icons.Outlined.Add,null,Modifier.size(18.dp));Spacer(Modifier.width(6.dp));Text(tr("Add task","追加"))}
+                            GlassTonalButton(onClick={if(focusRequested){weekOpenedFromDay=false;weekPlanOpen=true}else planOpen=true},modifier=Modifier.weight(1f)){Icon(Icons.Outlined.AutoAwesome,null,Modifier.size(18.dp));Spacer(Modifier.width(6.dp));Text(if(focusRequested)tr("Plan week","週間計画")else tr("Plan day","計画"))}
+                        }
+                    }
                     if(screen==0&&displayDay==LocalDate.now()&&proactive.enabled)item{
                         val tracked=Analytics.build(state,displayDay,1,timer.records(),timer::minutes,dayFocus::enabled).days.single()
                         val nudges=Proactive.review(state,displayDay,priorityIds,focusRequested,tracked.work,tracked.recordedRest).filterNot{proactive.hidden(displayDay,it.kind)}
@@ -425,42 +459,10 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
                         }},{proactive.dismiss(displayDay,it)})
                         if(proactivePriorityPicker)DayPriorityPicker(unfinished.filter{!it.reminder&&!it.isDone(displayDay)},priorityIds,{proactivePriorityPicker=false},{ids->dayFocus.choose(displayDay,ids);proactivePriorityPicker=false})
                     }
-                    if(screen==0&&displayDay==LocalDate.now())item{
-                        var priorityPicker by remember{mutableStateOf(false)}
-                        Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){Icon(Icons.Outlined.CenterFocusStrong,null,Modifier.size(20.dp));Spacer(Modifier.width(8.dp));Text(tr("Day focus","一日集中"),Modifier.weight(1f),style=MaterialTheme.typography.titleMedium);Switch(focusRequested,{enabled->dayFocus.setEnabled(displayDay,enabled)},enabled=!timer.running&&timer.remaining==timer.duration&&!openFocus.active)}
-                        if(focused){
-                            OutlinedButton(onClick={priorityPicker=true},modifier=Modifier.fillMaxWidth()){Text(tr("Choose priorities","優先事項を選択")+" ("+priorities.size+"/2)")}
-                            if(priorityPicker)DayPriorityPicker(unfinished.filter{!it.reminder&&!it.isDone(displayDay)},priorityIds,{priorityPicker=false},{ids->dayFocus.choose(displayDay,ids);priorityPicker=false})
-                        }
-                        if(focused||openFocus.active){
-                            var chosenPriority by remember(priorityIds){mutableStateOf(priorities.firstOrNull()?.id)}
-                            val chosen=priorities.find{it.id==chosenPriority}?:priorities.firstOrNull()
-                            if(focused&&!openFocus.active&&priorities.size>1)Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){priorities.forEach{p->FilterChip(selected=p.id==chosen?.id,onClick={chosenPriority=p.id},label={Text(p.displayTitle(),maxLines=1)},modifier=Modifier.weight(1f))}}
-                            OpenFocusPanel(openFocus,timer,chosen,displayDay,if(openFocus.active)actionable.find{it.id==openFocus.taskId}?.displayTitle() else null)
-                        }else{
-                        val chosen=if(timer.running||timer.remaining!=timer.duration)actionable.find{it.id==timer.taskId&&!it.reminder} else unfinished.find{it.id==timer.taskId && !it.reminder && !it.isDone(displayDay)} ?: next
-                        var taskPicker by remember{mutableStateOf(false)}
-                        SecretaryTimerRing(timer,null,{
-                            if(timer.running||timer.remaining!=timer.duration||chosen==null||timer.phase!=Phase.FOCUS)timer.startPause()
-                            else timer.startForTask(chosen.id)
-                        })
-                        FilledTonalButton(onClick={taskPicker=true},enabled=!timer.running&&timer.remaining==timer.duration,modifier=Modifier.fillMaxWidth()){
-                            Icon(Icons.Outlined.TaskAlt,null,Modifier.size(18.dp));Spacer(Modifier.width(8.dp))
-                            Text(chosen?.displayTitle()?:tr("Choose task","タスクを選択"),Modifier.weight(1f),maxLines=1)
-                            Icon(Icons.Outlined.ExpandMore,null,Modifier.size(18.dp))
-                        }
-                        if(taskPicker)FocusTaskPicker(unfinished.filter{!it.reminder&&!it.isDone(displayDay)},timer.taskId,{taskPicker=false},{id->timer.attach(id);taskPicker=false})
-                        }
-                        TimerSettingsButton(timer)
-                        Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                            FilledTonalButton(onClick={editor=null;editOpen=true},modifier=Modifier.weight(1f)){Icon(Icons.Outlined.Add,null,Modifier.size(18.dp));Spacer(Modifier.width(6.dp));Text(tr("Add task","追加"))}
-                            FilledTonalButton(onClick={if(focusRequested){weekOpenedFromDay=false;weekPlanOpen=true}else planOpen=true},modifier=Modifier.weight(1f)){Icon(Icons.Outlined.AutoAwesome,null,Modifier.size(18.dp));Spacer(Modifier.width(6.dp));Text(if(focusRequested)tr("Plan week","週間計画")else tr("Plan day","計画"))}
-                        }
-                    }
                     item{
                         Row(verticalAlignment=Alignment.CenterVertically){
                             Column(Modifier.weight(1f)){
-                                Text(if(displayDay==LocalDate.now())tr("Today","今日")else tr("Schedule","予定"),style=MaterialTheme.typography.headlineMedium,fontWeight=FontWeight.Medium)
+                                Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){Icon(Icons.Outlined.DateRange,null,Modifier.size(25.dp));Text(if(displayDay==LocalDate.now())tr("Today","今日")else tr("Schedule","予定"),style=MaterialTheme.typography.headlineMedium,fontWeight=FontWeight.SemiBold)}
                                 Text(dateLabel(displayDay),color=muted,style=MaterialTheme.typography.bodySmall)
                             }
                             IconButton(onClick={day=displayDay.minusDays(1);month=YearMonth.from(day)}){Icon(Icons.Default.ChevronLeft,tr("Previous day","前日"))}
@@ -475,7 +477,7 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
                     }
                     if(focused){
                         item{FlowSectionTitle(tr("Main priorities","主な優先事項"),priorities.size)}
-                        items(priorities,key={it.id}){task->TaskCard(task,displayDay,{toggleTask(task.id,displayDay)},{editor=task;editOpen=true},{move=task},{remove=task},Modifier.animateItem(fadeInSpec=null,placementSpec=secretarySpring(),fadeOutSpec=secretaryTween(155)))}
+                        items(priorities,key={it.id}){task->TaskCard(task,displayDay,{toggleTask(task.id,displayDay)},{editor=task;editOpen=true},{move=task},{remove=task},Modifier.animateItem(fadeInSpec=null,placementSpec=secretarySpring(),fadeOutSpec=secretaryTween(155)),highlight=true)}
                         val other=unfinished.filter{it.id !in priorities.map{p->p.id}}
                         val scheduled=other.filter{it.reminder||it.time!=null}
                         val flexible=other.filter{it !in scheduled}
@@ -484,7 +486,7 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
                             item{FlowSectionTitle(tr("Other tasks","その他のタスク"),flexible.size,showOtherFocusTasks,{showOtherFocusTasks=!showOtherFocusTasks})}
                             if(showOtherFocusTasks)items(flexible,key={it.id}){task->TaskCard(task,displayDay,{toggleTask(task.id,displayDay)},{editor=task;editOpen=true},{move=task},{remove=task},Modifier.animateItem(fadeInSpec=null,placementSpec=secretarySpring(),fadeOutSpec=secretaryTween(155)))}
                         }
-                    }else{items(unfinished,key={it.id}){task->TaskCard(task,displayDay,{toggleTask(task.id,displayDay)},{editor=task;editOpen=true},{move=task},{remove=task},Modifier.animateItem(fadeInSpec=null,placementSpec=secretarySpring(),fadeOutSpec=secretaryTween(155)))}}
+                    }else{items(unfinished,key={it.id}){task->TaskCard(task,displayDay,{toggleTask(task.id,displayDay)},{editor=task;editOpen=true},{move=task},{remove=task},Modifier.animateItem(fadeInSpec=null,placementSpec=secretarySpring(),fadeOutSpec=secretaryTween(155)),highlight=screen==0&&task.id==next?.id)}}
                     item{FlowOverview(displayDay,onDay,{if(focusRequested){weekOpenedFromDay=false;weekPlanOpen=true}else planOpen=true},{checkOpen=true},state.checkins.find{it.date==displayDay},focusRequested)}
                     if(completed.isNotEmpty()){
                         item{FlowSectionTitle(tr("Completed","完了"),completed.size,showDone,{showDone=!showDone})}
@@ -587,7 +589,7 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
 @Composable private fun Heading(title: String, subtitle: String) { Column(verticalArrangement = Arrangement.spacedBy(4.dp)) { Text(title, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold); Text(subtitle,color=muted) } }
 @Composable private fun Section(content: @Composable ColumnScope.() -> Unit) { Surface(color = panel, shape = RoundedCornerShape(28.dp), modifier = Modifier.fillMaxWidth()) { Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp), content = content) } }
 @Composable private fun Metric(label: String, value: String, modifier: Modifier) { Surface(modifier, shape = RoundedCornerShape(20.dp), color = panel) { Column(Modifier.padding(12.dp)) { Text(label,color=muted,style=MaterialTheme.typography.labelSmall); Text(value,color=lavender,style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold) } } }
-@Composable private fun TaskCard(t:Task,day:LocalDate,toggle:()->Unit,edit:()->Unit,move:()->Unit,remove:()->Unit,modifier:Modifier=Modifier) {
+@Composable private fun TaskCard(t:Task,day:LocalDate,toggle:()->Unit,edit:()->Unit,move:()->Unit,remove:()->Unit,modifier:Modifier=Modifier,highlight:Boolean=false) {
     val done=t.isDone(day)
     val colorScheme=MaterialTheme.colorScheme
     val cardColor by animateColorAsState(if(done)colorScheme.secondaryContainer else if(t.reminder)colorScheme.surfaceContainerHighest.copy(alpha=.65f) else colorScheme.surfaceContainerLow,secretaryTween(),label="task surface")
@@ -601,7 +603,7 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
         else checkScale.snapTo(1f)
     }
     val accent=t.area.tint()
-    Surface(color=cardColor,shape=CircleShape,modifier=modifier.fillMaxWidth(),tonalElevation=0.dp) {
+    Surface(color=Color.Transparent,shape=RoundedCornerShape(24.dp),modifier=modifier.fillMaxWidth().secretaryGlass(RoundedCornerShape(24.dp),highlighted=highlight&&!done&&!t.reminder,subtle=true,base=cardColor),tonalElevation=0.dp) {
         Row(Modifier.padding(horizontal=if(compactTasks)6.dp else 12.dp,vertical=if(compactTasks)2.dp else 10.dp),verticalAlignment=Alignment.CenterVertically) {
 
             Box(Modifier.graphicsLayer{scaleX=checkScale.value;scaleY=checkScale.value}){

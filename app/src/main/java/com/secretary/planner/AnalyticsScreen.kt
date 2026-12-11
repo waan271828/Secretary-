@@ -55,7 +55,7 @@ import java.util.Locale
         Text(report.days.first().date.toString()+" — "+today,style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
         Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
             Button(onClick={logOpen=true},modifier=Modifier.weight(1f)){Text(tr("Log activity","活動を記録"))}
-            FilledTonalButton(onClick=onCheckin,modifier=Modifier.weight(1f)){Text(tr("Check-in","振り返り"))}
+            GlassTonalButton(onClick=onCheckin,modifier=Modifier.weight(1f)){Text(tr("Check-in","振り返り"))}
         }
         AnalyticsCard(tr("Time tracked","記録した時間")){
             Row{Stat(tr("Work","作業"),minutesLabel(report.work),Modifier.weight(1f));Stat(tr("Recovery","回復"),minutesLabel(report.recovery),Modifier.weight(1f))}

@@ -50,7 +50,7 @@ internal fun flowSelected(tab:Int)=if(tab in setOf(0,1,4,5))tab else 8
     val progress by animateFloatAsState(fraction,secretarySpring(),label="today progress")
     val work=tasks.filter{!it.reminder&&!it.isDone(day)&&it.area!=Area.REST}.sumOf{it.minutes}
     val rest=tasks.filter{!it.reminder&&!it.isDone(day)&&it.area==Area.REST}.sumOf{it.minutes}
-    Surface(Modifier.fillMaxWidth(),shape=RoundedCornerShape(26.dp),color=colors.surfaceContainerLow){
+    Surface(Modifier.fillMaxWidth().secretaryGlass(RoundedCornerShape(26.dp)),shape=RoundedCornerShape(26.dp),color=Color.Transparent){
         Column(Modifier.padding(18.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
             Row(verticalAlignment=Alignment.CenterVertically){
                 Column(Modifier.weight(1f)){
@@ -75,7 +75,7 @@ internal fun flowSelected(tab:Int)=if(tab in setOf(0,1,4,5))tab else 8
                 Button(onClick=onPlan,modifier=Modifier.weight(1f),contentPadding=PaddingValues(horizontal=10.dp,vertical=10.dp)){
                     Icon(Icons.Outlined.AutoAwesome,null,Modifier.size(18.dp));Spacer(Modifier.width(6.dp));Text(if(weekly)tr("Plan week","週間計画")else tr("Plan day","計画を作成"),maxLines=1)
                 }
-                FilledTonalButton(onClick=onCheckIn,modifier=Modifier.weight(1f),contentPadding=PaddingValues(horizontal=10.dp,vertical=10.dp)){
+                GlassTonalButton(onClick=onCheckIn,modifier=Modifier.weight(1f),contentPadding=PaddingValues(horizontal=10.dp,vertical=10.dp)){
                     Icon(Icons.Default.Bolt,null,Modifier.size(18.dp));Spacer(Modifier.width(6.dp));Text(check?.let{tr("Energy ","活力 ")+it.energy+"/10"}?:tr("Check-in","振り返り"),maxLines=1)
                 }
             }
@@ -140,7 +140,7 @@ internal fun flowSelected(tab:Int)=if(tab in setOf(0,1,4,5))tab else 8
     }
 }
 @Composable private fun FlowLink(icon:ImageVector,title:String,subtitle:String,onClick:()->Unit,count:String?=null){
-    Surface(onClick=onClick,modifier=Modifier.fillMaxWidth(),color=MaterialTheme.colorScheme.surfaceContainerLow,shape=CircleShape){
+    Surface(onClick=onClick,modifier=Modifier.fillMaxWidth().secretaryGlass(RoundedCornerShape(20.dp)),color=Color.Transparent,shape=RoundedCornerShape(20.dp)){
         Row(Modifier.padding(horizontal=18.dp,vertical=10.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)){
             Icon(icon,null,Modifier.size(22.dp),tint=MaterialTheme.colorScheme.onSurfaceVariant)
             Column(Modifier.weight(1f)){
@@ -171,6 +171,19 @@ internal fun secretaryScheme(dark:Boolean,id:String):ColorScheme{
         secondary=p.light,onSecondary=Color.White,secondaryContainer=p.lightContainer,onSecondaryContainer=Color.Black,
         tertiary=p.light,background=Color.White,surface=Color.White,surfaceContainerLowest=Color.White,surfaceContainerLow=p.lightContainer,surfaceContainer=p.lightContainer,surfaceContainerHigh=Color(0xFFEDEDED),surfaceContainerHighest=Color(0xFFE4E4E4),onSurface=Color.Black,onBackground=Color.Black,onSurfaceVariant=Color(0xFF444444),surfaceVariant=Color(0xFFD9D9D9))
     return base
+}
+
+internal fun secretaryGlassScheme(base:ColorScheme,dark:Boolean):ColorScheme{
+    val ocean=!dynamicPalette&&accentChoice=="blue"
+    return if(dark){
+        val back=if(ocean)Color(0xFF101522)else androidx.compose.ui.graphics.lerp(base.background,base.primary,.045f)
+        val low=if(ocean)Color(0xFF1C2437)else androidx.compose.ui.graphics.lerp(back,base.onSurface,.075f)
+        val high=if(ocean)Color(0xFF222D43)else androidx.compose.ui.graphics.lerp(back,base.onSurface,.12f)
+        base.copy(background=back,surface=back,surfaceContainerLowest=back,surfaceContainerLow=low,surfaceContainer=low,surfaceContainerHigh=high,surfaceContainerHighest=high,primary=if(ocean)Color(0xFF8DBBFF)else base.primary,tertiary=if(ocean)Color(0xFF9685FF)else base.tertiary,outlineVariant=androidx.compose.ui.graphics.lerp(high,base.onSurface,.14f))
+    }else{
+        val back=androidx.compose.ui.graphics.lerp(base.background,base.primary,.025f)
+        base.copy(background=back,surface=back,surfaceContainerLowest=back,surfaceContainerLow=androidx.compose.ui.graphics.lerp(base.surfaceContainerLow,Color.White,.30f),surfaceContainerHigh=androidx.compose.ui.graphics.lerp(base.surfaceContainerHigh,base.primary,.035f))
+    }
 }
 
 @OptIn(ExperimentalTextApi::class)

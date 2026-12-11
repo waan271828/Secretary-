@@ -46,7 +46,7 @@ internal class AiSharedSession{
     fun effective(id:String,ordinary:Set<AiScope>)=(ordinary-AiScope.SHARED_MEMORY)+(if(approved(id))setOf(AiScope.SHARED_MEMORY)else emptySet())
 }
 @Composable internal fun SettingsLink(icon:ImageVector,title:String,subtitle:String,onClick:()->Unit){
-    Surface(onClick=onClick,modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(20.dp),color=MaterialTheme.colorScheme.surfaceContainerLow){
+    Surface(onClick=onClick,modifier=Modifier.fillMaxWidth().secretaryGlass(RoundedCornerShape(20.dp)),shape=RoundedCornerShape(20.dp),color=androidx.compose.ui.graphics.Color.Transparent){
         Row(Modifier.padding(15.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(14.dp)){
             Icon(icon,null,tint=MaterialTheme.colorScheme.primary,modifier=Modifier.size(24.dp))
             Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)){
@@ -68,7 +68,7 @@ internal class AiSharedSession{
         Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(10.dp)){
             Row(Modifier.fillMaxWidth().padding(vertical=8.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)){
                 Icon(painterResource(R.drawable.secretary_icon_1),null,Modifier.size(54.dp),tint=androidx.compose.ui.graphics.Color.Unspecified)
-                Column{Text("Secretary",style=MaterialTheme.typography.headlineSmall);Text("v0.23.1",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)}
+                Column{Text("Secretary",style=MaterialTheme.typography.headlineSmall);Text("v0.23.2",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)}
             }
             Text(tr("Preferences","設定"),style=MaterialTheme.typography.labelLarge,color=MaterialTheme.colorScheme.primary)
             SettingsLink(Icons.Outlined.Palette,tr("Appearance & language","外観・言語"),tr("Theme, colors, app icon, task layout","テーマ・配色・アイコン・表示"),{open("appearance")})

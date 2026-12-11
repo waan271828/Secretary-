@@ -179,13 +179,13 @@ private fun AiScope.label()=when(this){
 
         if(history.isEmpty())Column(verticalArrangement=Arrangement.spacedBy(4.dp)){
           Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
-            FilledTonalButton(onClick={prompt=tr("Analyze today's workload and suggest priorities.","今日の作業量を分析し優先順位を提案して。")},enabled=!disabled,modifier=Modifier.weight(1f),contentPadding=PaddingValues(8.dp)){Text(tr("Analyze","分析"),maxLines=1)}
-            FilledTonalButton(onClick={prompt=tr("Propose a realistic schedule for my remaining tasks, including recovery breaks.","残りのタスクと休憩の現実的な計画を提案して。")},enabled=!disabled,modifier=Modifier.weight(1f),contentPadding=PaddingValues(8.dp)){Text(tr("Plan day","計画"),maxLines=1)}
-            FilledTonalButton(onClick={prompt=tr("Review my goals and propose specific next tasks.","目標に向けたタスクを提案して。");selection.replace(selection.ordinary+setOf(AiScope.GOALS,AiScope.BACKLOG,AiScope.TODAY))},enabled=!disabled,modifier=Modifier.weight(1f),contentPadding=PaddingValues(8.dp)){Text(tr("Goals","目標"),maxLines=1)}
+            GlassTonalButton(onClick={prompt=tr("Analyze today's workload and suggest priorities.","今日の作業量を分析し優先順位を提案して。")},enabled=!disabled,modifier=Modifier.weight(1f),contentPadding=PaddingValues(8.dp)){Text(tr("Analyze","分析"),maxLines=1)}
+            GlassTonalButton(onClick={prompt=tr("Propose a realistic schedule for my remaining tasks, including recovery breaks.","残りのタスクと休憩の現実的な計画を提案して。")},enabled=!disabled,modifier=Modifier.weight(1f),contentPadding=PaddingValues(8.dp)){Text(tr("Plan day","計画"),maxLines=1)}
+            GlassTonalButton(onClick={prompt=tr("Review my goals and propose specific next tasks.","目標に向けたタスクを提案して。");selection.replace(selection.ordinary+setOf(AiScope.GOALS,AiScope.BACKLOG,AiScope.TODAY))},enabled=!disabled,modifier=Modifier.weight(1f),contentPadding=PaddingValues(8.dp)){Text(tr("Goals","目標"),maxLines=1)}
         }
           Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
-            FilledTonalButton(onClick={prompt=tr("Propose a realistic seven-day plan with one or two main priorities per day. Protect appointments and leave recovery time.","固定予定と休憩を確保し、毎日1〜2件の優先事項を含む週間計画を提案して。");selection.replace(selection.ordinary+setOf(AiScope.WEEK,AiScope.TODAY,AiScope.BACKLOG,AiScope.GOALS))},enabled=!disabled,modifier=Modifier.weight(1f)){Text(tr("Plan week","週間計画"))}
-            FilledTonalButton(onClick={prompt=tr("Analyze my recorded work, recovery and wellbeing. Suggest realistic improvements and distinguish missing data from zero activity.","記録した作業、休憩、体調を分析し改善を提案して。未記録とゼロを区別して。");selection.replace(selection.ordinary+setOf(AiScope.STATS,AiScope.CHECKINS))},enabled=!disabled,modifier=Modifier.weight(1f)){Text(tr("Insights","分析"))}
+            GlassTonalButton(onClick={prompt=tr("Propose a realistic seven-day plan with one or two main priorities per day. Protect appointments and leave recovery time.","固定予定と休憩を確保し、毎日1〜2件の優先事項を含む週間計画を提案して。");selection.replace(selection.ordinary+setOf(AiScope.WEEK,AiScope.TODAY,AiScope.BACKLOG,AiScope.GOALS))},enabled=!disabled,modifier=Modifier.weight(1f)){Text(tr("Plan week","週間計画"))}
+            GlassTonalButton(onClick={prompt=tr("Analyze my recorded work, recovery and wellbeing. Suggest realistic improvements and distinguish missing data from zero activity.","記録した作業、休憩、体調を分析し改善を提案して。未記録とゼロを区別して。");selection.replace(selection.ordinary+setOf(AiScope.STATS,AiScope.CHECKINS))},enabled=!disabled,modifier=Modifier.weight(1f)){Text(tr("Insights","分析"))}
           }
         }
         if(canUndo)TextButton(onClick={undoReview=true},enabled=!disabled){Text(tr("Undo last AI task changes","最後のAIタスク変更を取り消す"))}
@@ -201,16 +201,16 @@ private fun AiScope.label()=when(this){
             Text(tr("Context & privacy","共有データ・プライバシー"),style=MaterialTheme.typography.titleLarge)
             Text(tr("Only selected categories are sent with each request. By default AI sees today's tasks, not your entire ChatGPT account or its memory.","選択項目のみ送信されます。既定では今日の予定のみで、ChatGPT全体の記憶にはアクセスしません。"),style=MaterialTheme.typography.bodySmall)
             Text(scopes.sortedBy{it.ordinal}.joinToString(" · "){it.label()}.ifBlank{tr("No planner data selected","予定データ未選択")})
-            FilledTonalButton(onClick={sharingOpen=true},enabled=!disabled,modifier=Modifier.fillMaxWidth()){Text(tr("Choose context","共有データを選択"))}
+            GlassTonalButton(onClick={sharingOpen=true},enabled=!disabled,modifier=Modifier.fillMaxWidth()){Text(tr("Choose context","共有データを選択"))}
             Row(verticalAlignment=Alignment.CenterVertically){Text(tr("Include recent chat history","最近の会話を含める"),Modifier.weight(1f));Switch(shareHistory,selection::includeChatHistory,enabled=!disabled)}
-            FilledTonalButton(onClick={profileOpen=true},enabled=!disabled,modifier=Modifier.fillMaxWidth()){Text(tr("Personal memory","個人の記憶"))}
-            FilledTonalButton(onClick={loadShared()},enabled=!disabled,modifier=Modifier.fillMaxWidth()){Text(tr("Load shared Sheets memory","Sheets共有メモリを取得"))}
+            GlassTonalButton(onClick={profileOpen=true},enabled=!disabled,modifier=Modifier.fillMaxWidth()){Text(tr("Personal memory","個人の記憶"))}
+            GlassTonalButton(onClick={loadShared()},enabled=!disabled,modifier=Modifier.fillMaxWidth()){Text(tr("Load shared Sheets memory","Sheets共有メモリを取得"))}
             sharedMemory?.let{rows->Text(tr("Shared Sheets memory enabled for this session","共有メモリはこのセッションで有効")+" (${rows.size})",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.primary);TextButton(onClick={previewRows=rows;sharedOpen=true}){Text(tr("Review memory","記憶を確認"))}}
             if(status.isNotBlank())Text(status,color=if(error)MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,style=MaterialTheme.typography.bodySmall)
             HorizontalDivider()
             Text(tr("History","履歴"),style=MaterialTheme.typography.titleLarge)
             Text(tr("Chats expire after 10 inactive days; only the 10 most recently used chats are kept. Task changes are retained separately.","10日間未使用の会話は削除され、最近使用した10件のみ保持します。タスク変更履歴は別に保存されます。"),style=MaterialTheme.typography.bodySmall)
-            FilledTonalButton(onClick={auditOpen=true},modifier=Modifier.fillMaxWidth()){Text(tr("Task changelog","タスク変更履歴"))}
+            GlassTonalButton(onClick={auditOpen=true},modifier=Modifier.fillMaxWidth()){Text(tr("Task changelog","タスク変更履歴"))}
             SettingsLink(Icons.Outlined.AccountCircle,tr("Account, models & diagnostics","アカウント・モデル・診断"),tr("Manage your connection and model","接続とモデルを管理"),onAccountSettings)
     }
     if(auditOpen)SecretaryPanel(onDismissRequest={auditOpen=false},title={Text(tr("Task changelog","タスク変更履歴"))},confirmButton={TextButton(onClick={auditOpen=false}){Text(tr("Close","閉じる"))}},scrollContent=false,text={

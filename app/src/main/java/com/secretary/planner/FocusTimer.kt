@@ -101,12 +101,9 @@ private fun Phase.display()=when(this){Phase.FOCUS->tr("Focus","集中");Phase.S
  var taskMenu by remember{mutableStateOf(false)}
  Column(Modifier.fillMaxWidth(),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(16.dp)){
   Text(tr("Pomodoro","ポモドーロ"),style=MaterialTheme.typography.titleMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
-  Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
-   Phase.entries.forEach{ph->FilterChip(selected=timer.phase==ph,onClick={timer.select(ph)},enabled=!timer.running,label={Text(ph.display())})}
-  }
-  SecretaryTimerRing(timer,tasks.find{it.id==timer.taskId}?.displayTitle(),{timer.startPause()})
+  GlassTimerDashboard(timer,tasks.find{it.id==timer.taskId}?.displayTitle(),{timer.startPause()})
   Box(Modifier.fillMaxWidth()){
-   FilledTonalButton(onClick={taskMenu=true},enabled=!timer.running&&timer.remaining==timer.duration,modifier=Modifier.fillMaxWidth()){Text(tasks.find{it.id==timer.taskId}?.displayTitle() ?: tr("Choose task (optional)","タスクを選択（任意）"),maxLines=1)}
+   GlassTonalButton(onClick={taskMenu=true},enabled=!timer.running&&timer.remaining==timer.duration,modifier=Modifier.fillMaxWidth()){Text(tasks.find{it.id==timer.taskId}?.displayTitle() ?: tr("Choose task (optional)","タスクを選択（任意）"),maxLines=1)}
    if(taskMenu)FocusTaskPicker(tasks.filter{!it.isDone(LocalDate.now())},timer.taskId,{taskMenu=false},{id->timer.attach(id);taskMenu=false})
   }
   TimerSettingsButton(timer)
@@ -117,7 +114,7 @@ private fun Phase.display()=when(this){Phase.FOCUS->tr("Focus","集中");Phase.S
 
 @Composable internal fun TimerSettingsButton(timer:FocusTimer){
  var settings by remember{mutableStateOf(false)}
- FilledTonalButton(onClick={settings=true},enabled=!timer.running,modifier=Modifier.fillMaxWidth()){Text(tr("Timer settings","タイマー設定"))}
+ GlassTonalButton(onClick={settings=true},enabled=!timer.running,modifier=Modifier.fillMaxWidth()){Text(tr("Timer settings","タイマー設定"))}
  if(settings){
   var f by remember{mutableStateOf(timer.focus.toString())};var b by remember{mutableStateOf(timer.short.toString())};var l by remember{mutableStateOf(timer.long.toString())};var c by remember{mutableStateOf(timer.cycle.toString())}
   val valid=(f.toIntOrNull()?:0) in 1..180 && (b.toIntOrNull()?:0) in 1..60 && (l.toIntOrNull()?:0) in 1..120 && (c.toIntOrNull()?:0) in 1..12

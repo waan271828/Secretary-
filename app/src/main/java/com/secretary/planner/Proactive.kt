@@ -48,7 +48,7 @@ internal class ProactivePreferences(private val p:SharedPreferences){
 }
 @Composable internal fun ProactiveCard(nudges:List<Nudge>,onAction:(NudgeKind)->Unit,onDismiss:(NudgeKind)->Unit){
     if(nudges.isEmpty())return
-    Surface(shape=RoundedCornerShape(24.dp),color=MaterialTheme.colorScheme.surfaceContainerLow,modifier=Modifier.fillMaxWidth()){
+    Surface(shape=RoundedCornerShape(24.dp),color=androidx.compose.ui.graphics.Color.Transparent,modifier=Modifier.fillMaxWidth().secretaryGlass(RoundedCornerShape(24.dp))){
         Column(Modifier.padding(14.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
             Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
                 Icon(Icons.Outlined.Lightbulb,null,tint=MaterialTheme.colorScheme.primary)

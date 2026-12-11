@@ -76,6 +76,8 @@ internal fun selectSecretaryIcon(context:android.content.Context,prefs:SharedPre
   FilterChip(selected=appLanguage=="ja",onClick={appLanguage="ja";prefs.edit().putString("language","ja").apply()},label={Text("日本語")})
  }
  Text(tr("Appearance","外観"),style=MaterialTheme.typography.titleMedium)
+ GlassTonalButton(onClick={appTheme="dark";dynamicPalette=false;accentChoice="blue";prefs.edit().putString("theme","dark").putBoolean("dynamic",false).putString("accent","blue").apply()},modifier=Modifier.fillMaxWidth()){Text(tr("Ocean glass · reference theme","Ocean glass・参考テーマ"))}
+ Text(tr("Glass styling adapts to your theme and Android dynamic colors.","ガラス風の外観はテーマとAndroidの動的配色に対応します。"),style=MaterialTheme.typography.bodySmall)
  Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
   listOf("system","light","dark").forEach{ mode ->
    FilterChip(selected=appTheme==mode,onClick={appTheme=mode;prefs.edit().putString("theme",mode).apply()},label={Text(when(mode){"light"->tr("Light","ライト");"dark"->tr("Dark","ダーク");else->tr("System","システム")})})
