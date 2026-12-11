@@ -117,6 +117,8 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
     var move by remember { mutableStateOf<Task?>(null) }
     var remove by remember { mutableStateOf<Task?>(null) }
     var removeGoal by remember { mutableStateOf<Goal?>(null) }
+    var linkGoal by remember{mutableStateOf<String?>(null)}
+    var showArchivedGoals by remember{mutableStateOf(false)}
     var settings by remember { mutableStateOf(false) }
     var settingsPage by remember { mutableStateOf("hub") }
     var aiSettingsFromChat by remember{mutableStateOf(false)}
@@ -418,6 +420,7 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
                     val next=unfinished.firstOrNull{!it.reminder&&!it.isDone(displayDay)}
                     if(screen==0&&displayDay==LocalDate.now())item{
                         var priorityPicker by remember{mutableStateOf(false)}
+                        Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(10.dp)){
                         Row(Modifier.fillMaxWidth().secretaryGlass(RoundedCornerShape(18.dp),subtle=true).padding(horizontal=12.dp,vertical=2.dp),verticalAlignment=Alignment.CenterVertically){Icon(Icons.Outlined.CenterFocusStrong,null,Modifier.size(20.dp));Spacer(Modifier.width(8.dp));Text(tr("Day focus","一日集中"),Modifier.weight(1f),style=MaterialTheme.typography.titleMedium);Switch(focusRequested,{enabled->dayFocus.setEnabled(displayDay,enabled)},enabled=!timer.running&&timer.remaining==timer.duration&&!openFocus.active)}
                         if(focused){
                             OutlinedButton(onClick={priorityPicker=true},modifier=Modifier.fillMaxWidth()){Text(tr("Choose priorities","優先事項を選択")+" ("+priorities.size+"/2)")}
@@ -446,6 +449,7 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
                         Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
                             GlassTonalButton(onClick={editor=null;editOpen=true},modifier=Modifier.weight(1f)){Icon(Icons.Outlined.Add,null,Modifier.size(18.dp));Spacer(Modifier.width(6.dp));Text(tr("Add task","追加"))}
                             GlassTonalButton(onClick={if(focusRequested){weekOpenedFromDay=false;weekPlanOpen=true}else planOpen=true},modifier=Modifier.weight(1f)){Icon(Icons.Outlined.AutoAwesome,null,Modifier.size(18.dp));Spacer(Modifier.width(6.dp));Text(if(focusRequested)tr("Plan week","週間計画")else tr("Plan day","計画"))}
+                        }
                         }
                     }
                     if(screen==0&&displayDay==LocalDate.now()&&proactive.enabled)item{
@@ -502,9 +506,20 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
                     }
                 }
                 2 -> {
-                    item { Heading(tr("Long-term goals","長期目標"), tr("Progress based on completed planned minutes since the start date.","開始日以降の完了タスクの予定時間に基づく進捗。")) }
-                    if(state.goals.isEmpty()) item { Section { Text(tr("Tap + to create a goal.","＋を押して目標を追加。")) } }
-                    items(state.goals, key = { it.id }) { g -> val done = completedMinutes(state.tasks,g.start,LocalDate.now(),g.area); Section { Row(verticalAlignment = Alignment.CenterVertically) { Text(g.title, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge); Text("${(done.toDouble()/g.target*100).toInt().coerceIn(0,100)}%", color = g.area.tint()) }; LinearProgressIndicator(progress = { (done.toFloat()/g.target).coerceIn(0f,1f) }, modifier = Modifier.fillMaxWidth(), color = g.area.tint()); Text("$done / "+minutesLabel(g.target)+" · "+g.area.display(), color = muted); Row { TextButton(onClick = { goalEdit = g; goalOpen = true }) { Text(tr("Edit","編集")) }; TextButton(onClick = { removeGoal = g }) { Text(tr("Delete","削除")) } } } }
+                    item{Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
+                        Text(tr("Goals & projects","目標・プロジェクト"),style=MaterialTheme.typography.headlineMedium,fontWeight=FontWeight.SemiBold)
+                        Text(tr("Connect daily work to long-term outcomes.","毎日の作業を長期目標につなげます。"),style=MaterialTheme.typography.bodySmall,color=muted)
+                        Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                            WorkspaceTile(Icons.Outlined.Flag,tr("Time goal","時間目標"),state.goals.count{!it.archived&&it.kind==GoalKind.TIME}.toString(),{goalEdit=Goal(title="",target=600,area=Area.JAPANESE);goalOpen=true},Modifier.weight(1f))
+                            WorkspaceTile(Icons.Outlined.FolderOpen,tr("Project","プロジェクト"),state.goals.count{!it.archived&&it.kind==GoalKind.PROJECT}.toString(),{goalEdit=Goal(title="",target=600,area=Area.PROJECT,kind=GoalKind.PROJECT);goalOpen=true},Modifier.weight(1f))
+                        }
+                    }}
+                    val activeGoals=state.goals.filter{!it.archived}
+                    if(activeGoals.isEmpty())item{Text(tr("Create a time goal or a project to get started.","時間目標またはプロジェクトを作成しましょう。"),style=MaterialTheme.typography.bodyMedium,color=muted)}
+                    if(state.goals.any{it.archived})item{Row(verticalAlignment=Alignment.CenterVertically){Text(tr("Show archived","保管済みを表示"),Modifier.weight(1f));Switch(showArchivedGoals,{showArchivedGoals=it})}}
+                    items(state.goals.filter{!it.archived||showArchivedGoals},key={it.id}){g->
+                        GoalProjectCard(g,state.tasks,LocalDate.now(),{updated->commit(state.copy(goals=state.goals.map{if(it.id==updated.id)updated else it}))},{goalEdit=g;goalOpen=true},{removeGoal=g},{linkGoal=g.id},{task->editor=task;editOpen=true})
+                    }
                 }
                 3 -> { item { AnalyticsScreen(state,timer,dayFocus,{day=LocalDate.now();checkOpen=true}) } }
                 4 -> { item { if(openFocus.active||(dayFocus.enabled(LocalDate.now())&&!timer.running&&timer.remaining==timer.duration)){val selected=dayFocus.priorities(LocalDate.now()).mapNotNull{id->actionable.find{it.id==id&&!it.reminder&&!it.isDone(LocalDate.now())}}.firstOrNull();OpenFocusPanel(openFocus,timer,selected,LocalDate.now(),if(openFocus.active)actionable.find{it.id==openFocus.taskId}?.displayTitle() else null);TimerSettingsButton(timer);FocusSummary(timer)}else FocusScreen(timer,actionable.filter{!it.reminder}) } }
@@ -520,8 +535,9 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
     if(androidOpen) AndroidControls(context,{androidOpen=false},{DeviceFeatures.refresh(context,state);BackgroundSync.schedule(context)})
     if(editOpen) TaskEditor(editor, day, { editOpen = false }, { t -> if(commit(state.copy(tasks = state.tasks.filterNot { it.id == t.id } + t),track=true))editOpen = false })
     if(checkOpen) CheckEditor(day,state.checkins.find { it.date == day }, { checkOpen = false }, { c -> commit(state.copy(checkins = state.checkins.filterNot { it.date == c.date } + c)); checkOpen = false })
-    if(goalOpen) GoalEditor(goalEdit,{ goalOpen = false }, { g -> commit(state.copy(goals = state.goals.filterNot { it.id == g.id } + g)); goalOpen = false })
-    removeGoal?.let { g -> AlertDialog(onDismissRequest = { removeGoal = null }, title = { Text(tr("Delete goal?","目標を削除しますか？")) }, text = { Text(g.title) }, confirmButton = { TextButton(onClick = { commit(state.copy(goals = state.goals.filterNot { it.id == g.id })); removeGoal = null }) { Text(tr("Delete","削除")) } }, dismissButton = { TextButton(onClick = { removeGoal = null }) { Text(tr("Cancel","キャンセル")) } }) }
+    if(goalOpen) GoalEditor(goalEdit,{ goalOpen = false }, { g -> if(commit(state.copy(goals = state.goals.filterNot { it.id == g.id } + g)))goalOpen = false })
+    linkGoal?.let{id->state.goals.find{it.id==id}?.let{g->GoalTaskLinks(g,state.tasks,{linkGoal=null},{ids->if(commit(state.copy(goals=state.goals.map{if(it.id==id)it.copy(taskIds=ids)else it})))linkGoal=null})}}
+    removeGoal?.let { g -> AlertDialog(onDismissRequest = { removeGoal = null }, title = { Text(tr("Delete goal?","目標を削除しますか？")) }, text = { Text(g.title+"\n"+tr("Linked tasks will not be deleted.","連携タスクは削除されません。")) }, confirmButton = { TextButton(onClick = { commit(state.copy(goals = state.goals.filterNot { it.id == g.id })); removeGoal = null }) { Text(tr("Delete","削除")) } }, dismissButton = { TextButton(onClick = { removeGoal = null }) { Text(tr("Cancel","キャンセル")) } }) }
     move?.let { t -> val occurrence = if(t.occurs(day)) day else t.date; MoveDialog(occurrence, { move = null }, { target -> commit(state.copy(tasks = state.tasks.filterNot { it.id == t.id } + reschedule(t,occurrence,target)),track=true); move = null }) }
     remove?.let { t -> AlertDialog(onDismissRequest = { remove = null }, title = { Text(if(t.isActionable())tr("Delete task?","タスクを削除しますか？")else tr("Delete list item?","項目を削除しますか？")) }, text = { Text(if(t.repeat == Repeat.NONE) t.displayTitle() else t.displayTitle()+"\n"+tr("The entire series and its history will be deleted.","シリーズと履歴がすべて削除されます。")) }, confirmButton = { TextButton(onClick = { commit(state.copy(tasks = state.tasks.filterNot { it.id == t.id },deletedSheetIds=if(t.id.startsWith("sheet:"))state.deletedSheetIds+t.id else state.deletedSheetIds),track=true); remove = null }) { Text(tr("Delete","削除")) } }, dismissButton = { TextButton(onClick = { remove = null }) { Text(tr("Cancel","キャンセル")) } }) }
     LaunchedEffect(timer,foreground) { while(foreground) { timer.tick();openFocus.tick(); kotlinx.coroutines.delay(500L) } }
@@ -636,7 +652,39 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
 @Composable private fun Field(value: String, change: (String)->Unit, label: String, numeric: Boolean=false) { OutlinedTextField(value=value,onValueChange=change,label={Text(label)},shape=RoundedCornerShape(18.dp),modifier=Modifier.fillMaxWidth(),singleLine=true,keyboardOptions=KeyboardOptions(keyboardType=if(numeric) KeyboardType.Number else KeyboardType.Text)) }
 @Composable private fun <T> Choice(label: String, options: List<T>, current: T, show: (T)->String, change: (T)->Unit) { var open by remember { mutableStateOf(false) }; Box { OutlinedButton(onClick={open=true},modifier=Modifier.fillMaxWidth()) { Text("$label: ${show(current)}") }; DropdownMenu(expanded=open,onDismissRequest={open=false}) { options.forEach { value -> DropdownMenuItem(text={Text(show(value))},onClick={change(value);open=false}) } } } }
 @Composable private fun MoveDialog(day: LocalDate, dismiss: ()->Unit, save: (LocalDate)->Unit) { var target by remember { mutableStateOf(day.plusDays(1).toString()) }; var err by remember { mutableStateOf("") }; AlertDialog(onDismissRequest=dismiss,title={Text(tr("Reschedule task","タスクの日付を変更"))},text={Column { Text(tr("Only the selected occurrence is moved.","選択した回のみ変更します。")); Field(target,{target=it},tr("Date YYYY-MM-DD","日付 YYYY-MM-DD")); if(err.isNotBlank()) Text(err,color=secretaryColorScheme.error) }},confirmButton={TextButton(onClick={runCatching{LocalDate.parse(target.trim())}.onSuccess(save).onFailure{err=tr("Invalid date","無効な日付")}}){Text(tr("Reschedule","日付を変更"))}},dismissButton={TextButton(onClick=dismiss){Text(tr("Cancel","キャンセル"))}}) }
-@Composable private fun GoalEditor(goal: Goal?, dismiss: ()->Unit, save: (Goal)->Unit) { var title by remember { mutableStateOf(goal?.title ?: "") }; var target by remember { mutableStateOf((goal?.target ?: 600).toString()) }; var area by remember { mutableStateOf(goal?.area ?: Area.JAPANESE) }; var start by remember { mutableStateOf((goal?.start ?: LocalDate.now()).toString()) }; var err by remember { mutableStateOf("") }; SecretaryPanel(onDismissRequest=dismiss,title={Text(tr("Goal","目標"))},text={Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { Field(title,{title=it},tr("Title","名前")); Field(target,{target=it},tr("Target time (minutes)","目標時間（分）"),true); Field(start,{start=it},tr("Start date YYYY-MM-DD","開始日 YYYY-MM-DD")); Choice(tr("Category","カテゴリ"),Area.entries.toList(),area,{it.display()},{area=it}); if(err.isNotBlank()) Text(err,color=secretaryColorScheme.error) }},confirmButton={TextButton(onClick={runCatching { require(title.isNotBlank()); val m=target.toInt(); require(m>0); val d=LocalDate.parse(start); (goal ?: Goal(title=title,target=m,area=area)).copy(title=title.trim(),target=m,area=area,start=d) }.onSuccess(save).onFailure{err=tr("Check the title, date and target time","名前、日付、目標時間を確認してください")}}){Text(tr("Save","保存"))}},dismissButton={TextButton(onClick=dismiss){Text(tr("Cancel","キャンセル"))}}) }
+@Composable private fun GoalEditor(goal:Goal?,dismiss:()->Unit,save:(Goal)->Unit){
+    var title by remember{mutableStateOf(goal?.title.orEmpty())}
+    var target by remember{mutableStateOf((goal?.target?:600).toString())}
+    var area by remember{mutableStateOf(goal?.area?:Area.JAPANESE)}
+    var kind by remember{mutableStateOf(goal?.kind?:GoalKind.TIME)}
+    var start by remember{mutableStateOf((goal?.start?:LocalDate.now()).toString())}
+    var due by remember{mutableStateOf(goal?.due?.toString().orEmpty())}
+    var notes by remember{mutableStateOf(goal?.notes.orEmpty())}
+    var milestones by remember{mutableStateOf(goal?.milestones.orEmpty().joinToString("\n"){it.title})}
+    var err by remember{mutableStateOf("")}
+    SecretaryPanel(onDismissRequest=dismiss,title={Text(if(goal?.title.isNullOrBlank())tr("New goal or project","新規目標・プロジェクト")else tr("Edit goal or project","目標・プロジェクトを編集"))},text={
+        Column(verticalArrangement=Arrangement.spacedBy(12.dp)){
+            Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                FilterChip(selected=kind==GoalKind.TIME,onClick={kind=GoalKind.TIME},label={Text(tr("Time goal","時間目標"))})
+                FilterChip(selected=kind==GoalKind.PROJECT,onClick={kind=GoalKind.PROJECT},label={Text(tr("Project","プロジェクト"))})
+            }
+            Field(title,{title=it},tr("Title","名前"))
+            Choice(tr("Category","カテゴリ"),Area.entries.filter{it!=Area.REST},area,{it.display()},{area=it})
+            if(kind==GoalKind.TIME)Field(target,{target=it},tr("Target time (minutes)","目標時間（分）"),true)
+            Field(start,{start=it},tr("Start date YYYY-MM-DD","開始日 YYYY-MM-DD"))
+            Field(due,{due=it},tr("Target date (optional) YYYY-MM-DD","目標日（任意）YYYY-MM-DD"))
+            OutlinedTextField(notes,{notes=it.take(2000)},Modifier.fillMaxWidth(),label={Text(tr("Outcome / notes","成果・メモ"))},minLines=2,maxLines=4)
+            if(kind==GoalKind.PROJECT)OutlinedTextField(milestones,{milestones=it.take(4000)},Modifier.fillMaxWidth(),label={Text(tr("Milestones · one per line","マイルストーン・1行に1件"))},minLines=3,maxLines=7)
+            if(err.isNotBlank())Text(err,color=secretaryColorScheme.error)
+        }
+    },confirmButton={Button(onClick={runCatching{
+        require(title.isNotBlank());val begin=LocalDate.parse(start.trim());val end=due.trim().takeIf{it.isNotBlank()}?.let(LocalDate::parse);require(end==null||end>=begin)
+        val minutes=if(kind==GoalKind.TIME)target.toInt().also{require(it>0)}else goal?.target?:600
+        val old=goal?:Goal(title=title,target=minutes,area=area)
+        val steps=milestones.lines().map{it.trim()}.filter{it.isNotBlank()}.distinct().take(100).map{label->old.milestones.find{it.title==label}?:GoalMilestone(label)}
+        old.copy(title=title.trim(),target=minutes,area=area,start=begin,kind=kind,due=end,notes=notes.trim(),milestones=steps)
+    }.onSuccess(save).onFailure{err=tr("Check the title, dates and target time.","名前、日付、目標時間を確認してください。")}}){Text(tr("Save","保存"))}})
+}
 @Composable private fun CheckEditor(day: LocalDate, check: Checkin?, dismiss: ()->Unit, save: (Checkin)->Unit) {
     var energy by remember(day){mutableFloatStateOf((check?.energy?:5).toFloat())}
     var motivation by remember(day){mutableFloatStateOf((check?.motivation?:5).toFloat())}

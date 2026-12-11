@@ -34,9 +34,9 @@ internal object WeeklyPlanner {
                 !t.isDone(t.date)&&(t.unscheduled||(t.date<=last&&t.occurs(t.date)))
         }
         val ids=eligible.map{it.id}.toSet()
-        val need=DailyPlanner.goalNeed(state,start)
+        val need=GoalProjects.needByTask(state,start)
         val candidates=eligible.sortedWith(compareBy<Task>{DailyPlanner.deadline(it)?:LocalDate.MAX}
-            .thenByDescending{it.priority}.thenByDescending{need[it.area]?:0.0}
+            .thenByDescending{it.priority}.thenByDescending{need[it.id]?:0.0}
             .thenBy{if(it.unscheduled)LocalDate.MAX else it.date}.thenBy{it.id})
         val chosen=mutableSetOf<String>()
         val areaCount=mutableMapOf<Area,Int>()
@@ -60,7 +60,7 @@ internal object WeeklyPlanner {
                         .thenByDescending{it.priority}
                         .thenBy{if(selected.isNotEmpty()&&it.area==selected.first().area)0 else 1}
                         .thenBy{areaCount[it.area]?:0}
-                        .thenByDescending{need[it.area]?:0.0}
+                        .thenByDescending{need[it.id]?:0.0}
                         .thenBy{if(it.unscheduled)LocalDate.MAX else it.date}.thenBy{it.id})
                     .firstOrNull()
                 if(next!=null){selected.add(next);chosen.add(next.id);available-=minutes(next)

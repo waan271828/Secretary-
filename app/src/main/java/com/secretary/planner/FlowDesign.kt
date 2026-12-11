@@ -125,34 +125,28 @@ internal fun flowSelected(tab:Int)=if(tab in setOf(0,1,4,5))tab else 8
     }
 }
 @Composable internal fun FlowMore(goalCount:Int,listCount:Int,onGo:(Int)->Unit,onSettings:()->Unit,onCheckIn:()->Unit,onDevice:()->Unit){
-    Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(10.dp)){
-        Text(tr("Your workspace","ワークスペース"),style=MaterialTheme.typography.headlineMedium,fontWeight=FontWeight.Medium)
-        FlowSectionTitle(tr("Planning","計画"))
-        FlowLink(Icons.Outlined.Flag,tr("Goals","目標"),tr("Track long-term progress","長期目標の進捗"),{onGo(2)},goalCount.toString())
-        FlowLink(Icons.Outlined.BarChart,tr("Statistics","統計"),tr("Activity, rest and focus time","活動・休憩・集中時間"),{onGo(3)})
-        FlowLink(Icons.Outlined.Search,tr("Task library","タスク一覧"),tr("Find any task","すべてのタスクを検索"),{onGo(6)})
-        FlowLink(Icons.Outlined.Bolt,tr("Daily check-in","今日の振り返り"),tr("Energy, sleep and motivation","活力・睡眠・意欲"),onCheckIn)
-        FlowSectionTitle(tr("Collections","コレクション"))
-        FlowLink(Icons.Outlined.List,tr("Reference lists","参考リスト"),tr("Books, media, ideas and more","本・メディア・アイデアなど"),{onGo(7)},listCount.toString())
-        FlowSectionTitle(tr("Preferences","設定"))
-        FlowLink(Icons.Outlined.Settings,tr("Settings","設定"),tr("Appearance, language and connections","外観・言語・接続"),onSettings)
-        FlowLink(Icons.Outlined.Widgets,tr("Reminders & widgets","通知・ウィジェット"),tr("Home screen and notifications","ホーム画面と通知"),onDevice)
-    }
-}
-@Composable private fun FlowLink(icon:ImageVector,title:String,subtitle:String,onClick:()->Unit,count:String?=null){
-    Surface(onClick=onClick,modifier=Modifier.fillMaxWidth().secretaryGlass(RoundedCornerShape(20.dp)),color=Color.Transparent,shape=RoundedCornerShape(20.dp)){
-        Row(Modifier.padding(horizontal=18.dp,vertical=10.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)){
-            Icon(icon,null,Modifier.size(22.dp),tint=MaterialTheme.colorScheme.onSurfaceVariant)
-            Column(Modifier.weight(1f)){
-                Text(title,style=MaterialTheme.typography.titleMedium)
-                Text(subtitle,style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            if(count!=null)Text(count,style=MaterialTheme.typography.labelLarge,color=MaterialTheme.colorScheme.onSurfaceVariant)
-            Icon(Icons.Outlined.ChevronRight,null,Modifier.size(20.dp),tint=MaterialTheme.colorScheme.onSurfaceVariant)
+    Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(16.dp)){
+        Text(tr("Workspace","ワークスペース"),style=MaterialTheme.typography.headlineMedium,fontWeight=FontWeight.SemiBold)
+        Row(horizontalArrangement=Arrangement.spacedBy(10.dp)){
+            WorkspaceTile(Icons.Outlined.Flag,tr("Goals & projects","目標・プロジェクト"),goalCount.toString()+" "+tr("items","件"),{onGo(2)},Modifier.weight(1f))
+            WorkspaceTile(Icons.Outlined.BarChart,tr("Statistics","統計"),tr("Your activity","活動記録"),{onGo(3)},Modifier.weight(1f))
+        }
+        Text(tr("Organize","整理"),style=MaterialTheme.typography.labelLarge,color=MaterialTheme.colorScheme.onSurfaceVariant)
+        MenuGroup{
+            CompactMenuRow(Icons.Outlined.Search,tr("Task library","タスク一覧"),tr("Search all tasks","タスクを検索"),{onGo(6)})
+            MenuDivider()
+            CompactMenuRow(Icons.Outlined.List,tr("Reference lists","参考リスト"),listCount.toString()+" "+tr("lists","件"),{onGo(7)})
+            MenuDivider()
+            CompactMenuRow(Icons.Outlined.Bolt,tr("Daily check-in","今日の振り返り"),tr("Energy, sleep & motivation","活力・睡眠・意欲"),onCheckIn)
+        }
+        Text(tr("Preferences","設定"),style=MaterialTheme.typography.labelLarge,color=MaterialTheme.colorScheme.onSurfaceVariant)
+        MenuGroup{
+            CompactMenuRow(Icons.Outlined.Settings,tr("Settings","設定"),tr("Personalize Secretary","Secretaryをカスタマイズ"),onSettings)
+            MenuDivider()
+            CompactMenuRow(Icons.Outlined.Widgets,tr("Notifications & widgets","通知・ウィジェット"),tr("Alarms and home screen","アラーム・ホーム画面"),onDevice)
         }
     }
 }
-
 internal data class SecretaryPalette(val id:String,val light:Color,val dark:Color,val lightContainer:Color,val darkContainer:Color)
 internal val secretaryPalettes=listOf(
     SecretaryPalette("blue",Color(0xFF004DEB),Color(0xFF00BFFF),Color(0xFFE6F0FF),Color(0xFF101A2A)),

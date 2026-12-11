@@ -197,21 +197,28 @@ private fun AiScope.label()=when(this){
             FilledIconButton(onClick={send()},enabled=!disabled&&selected!=null&&prompt.isNotBlank(),modifier=Modifier.size(48.dp)){Icon(Icons.Outlined.ArrowUpward,tr("Send","送信"))}
         }
     }
-    if(settingsOnly)Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom=24.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
-            Text(tr("Context & privacy","共有データ・プライバシー"),style=MaterialTheme.typography.titleLarge)
-            Text(tr("Only selected categories are sent with each request. By default AI sees today's tasks, not your entire ChatGPT account or its memory.","選択項目のみ送信されます。既定では今日の予定のみで、ChatGPT全体の記憶にはアクセスしません。"),style=MaterialTheme.typography.bodySmall)
-            Text(scopes.sortedBy{it.ordinal}.joinToString(" · "){it.label()}.ifBlank{tr("No planner data selected","予定データ未選択")})
-            GlassTonalButton(onClick={sharingOpen=true},enabled=!disabled,modifier=Modifier.fillMaxWidth()){Text(tr("Choose context","共有データを選択"))}
-            Row(verticalAlignment=Alignment.CenterVertically){Text(tr("Include recent chat history","最近の会話を含める"),Modifier.weight(1f));Switch(shareHistory,selection::includeChatHistory,enabled=!disabled)}
-            GlassTonalButton(onClick={profileOpen=true},enabled=!disabled,modifier=Modifier.fillMaxWidth()){Text(tr("Personal memory","個人の記憶"))}
-            GlassTonalButton(onClick={loadShared()},enabled=!disabled,modifier=Modifier.fillMaxWidth()){Text(tr("Load shared Sheets memory","Sheets共有メモリを取得"))}
-            sharedMemory?.let{rows->Text(tr("Shared Sheets memory enabled for this session","共有メモリはこのセッションで有効")+" (${rows.size})",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.primary);TextButton(onClick={previewRows=rows;sharedOpen=true}){Text(tr("Review memory","記憶を確認"))}}
-            if(status.isNotBlank())Text(status,color=if(error)MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,style=MaterialTheme.typography.bodySmall)
-            HorizontalDivider()
-            Text(tr("History","履歴"),style=MaterialTheme.typography.titleLarge)
-            Text(tr("Chats expire after 10 inactive days; only the 10 most recently used chats are kept. Task changes are retained separately.","10日間未使用の会話は削除され、最近使用した10件のみ保持します。タスク変更履歴は別に保存されます。"),style=MaterialTheme.typography.bodySmall)
-            GlassTonalButton(onClick={auditOpen=true},modifier=Modifier.fillMaxWidth()){Text(tr("Task changelog","タスク変更履歴"))}
-            SettingsLink(Icons.Outlined.AccountCircle,tr("Account, models & diagnostics","アカウント・モデル・診断"),tr("Manage your connection and model","接続とモデルを管理"),onAccountSettings)
+    if(settingsOnly)Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom=24.dp),verticalArrangement=Arrangement.spacedBy(15.dp)){
+        MenuGroup{
+            CompactMenuRow(Icons.Outlined.AccountCircle,tr("Account & model","アカウント・モデル"),models.find{it.slug==selected}?.name?:tr("Connection and diagnostics","接続・診断"),onAccountSettings)
+        }
+        Text(tr("Context & privacy","共有データ・プライバシー"),style=MaterialTheme.typography.titleMedium)
+        Text(tr("Only selected data is sent with your requests.","選択したデータのみ送信されます。"),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+        MenuGroup{
+            CompactMenuRow(Icons.Outlined.Tune,tr("Choose context","共有データを選択"),scopes.size.toString()+" "+tr("categories selected","項目を選択済み"),{sharingOpen=true},!disabled)
+            MenuDivider()
+            Row(Modifier.padding(horizontal=14.dp,vertical=8.dp),verticalAlignment=Alignment.CenterVertically){Column(Modifier.weight(1f)){Text(tr("Recent chat history","最近の会話"),style=MaterialTheme.typography.titleSmall);Text(tr("Include previous messages","以前のメッセージを含める"),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)};Switch(shareHistory,selection::includeChatHistory,enabled=!disabled)}
+        }
+        Text(tr("Memory","記憶"),style=MaterialTheme.typography.titleMedium)
+        MenuGroup{
+            CompactMenuRow(Icons.Outlined.PersonOutline,tr("Personal memory","個人の記憶"),tr("Manage your profile and preferences","プロフィール・設定を管理"),{profileOpen=true},!disabled)
+            MenuDivider()
+            CompactMenuRow(Icons.Outlined.CloudDownload,tr("Shared Sheets memory","Sheets共有メモリ"),if(sharedMemory!=null)tr("Enabled for this session","このセッションで有効")+" · "+sharedMemory.size else tr("Load and approve before sharing","取得・確認してから共有"),{loadShared()},!disabled)
+            sharedMemory?.let{rows->MenuDivider();CompactMenuRow(Icons.Outlined.Visibility,tr("Review shared memory","共有メモリを確認"),rows.size.toString()+" "+tr("records","件"),{previewRows=rows;sharedOpen=true})}
+        }
+        if(status.isNotBlank())Text(status,color=if(error)MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,style=MaterialTheme.typography.bodySmall)
+        Text(tr("History","履歴"),style=MaterialTheme.typography.titleMedium)
+        MenuGroup{CompactMenuRow(Icons.Outlined.History,tr("Task changelog","タスク変更履歴"),tr("Review recorded edits","変更履歴を確認"),{auditOpen=true})}
+        Text(tr("Chats are kept for up to 10 inactive days, with a maximum of 10 conversations. Task changes are retained separately.","会話は10日間・最大10件。タスク変更履歴は別に保存されます。"),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
     }
     if(auditOpen)SecretaryPanel(onDismissRequest={auditOpen=false},title={Text(tr("Task changelog","タスク変更履歴"))},confirmButton={TextButton(onClick={auditOpen=false}){Text(tr("Close","閉じる"))}},scrollContent=false,text={
         LazyColumn(Modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(10.dp)){
@@ -250,20 +257,31 @@ private fun AiScope.label()=when(this){
     },confirmButton={TextButton(onClick={previewRows?.let{sharedSession.approve(subject,it)};previewRows=null;sharedOpen=false}){Text(tr("Include in AI requests","AIへの送信を許可"))}},dismissButton={TextButton(onClick={sharedSession.clear();previewRows=null;sharedOpen=false}){Text(tr("Keep private","共有しない"))}})
     if(profileOpen) PersonalProfileDialog(memory.profile,{profileOpen=false},{value->saveMemory(memory.copy(profile=value)){profileOpen=false}})
     if(chatsOpen)SecretaryPanel(onDismissRequest={chatsOpen=false},title={Text(tr("Chats","会話"))},scrollContent=false,text={
-        LazyColumn(Modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(8.dp)){
-            item{Text(tr("Recent conversations · 10 days / 10 chats","最近の会話・10日間／10件"),style=MaterialTheme.typography.bodySmall)}
+        LazyColumn(Modifier.fillMaxSize(),contentPadding=PaddingValues(top=8.dp,bottom=24.dp),verticalArrangement=Arrangement.spacedBy(7.dp)){
+            item{Text(tr("Recent conversations","最近の会話"),style=MaterialTheme.typography.labelLarge,color=MaterialTheme.colorScheme.onSurfaceVariant)}
             if(memory.chats.isEmpty())item{Text(tr("No saved conversations yet.","保存した会話はありません。"))}
             items(memory.chats.sortedByDescending{it.updated},key={it.id}){chat->
-                Surface(shape=RoundedCornerShape(22.dp),color=MaterialTheme.colorScheme.surfaceContainerLow){Row(Modifier.padding(4.dp),verticalAlignment=Alignment.CenterVertically){
-                    TextButton(onClick={saveMemory(memory.open(chat.id)){resetProposal();prompt="";chatsOpen=false}},modifier=Modifier.weight(1f)){
-                        Column{Text(chat.title.ifBlank{tr("Untitled chat","無題の会話")});Text(java.time.Instant.ofEpochMilli(chat.updated).atZone(java.time.ZoneId.systemDefault()).toLocalDate().toString(),style=MaterialTheme.typography.bodySmall)}
+                val active=memory.activeId==chat.id
+                var menu by remember(chat.id){mutableStateOf(false)}
+                Surface(shape=RoundedCornerShape(17.dp),color=androidx.compose.ui.graphics.Color.Transparent,modifier=Modifier.fillMaxWidth().secretaryGlass(RoundedCornerShape(17.dp),highlighted=active,subtle=true)){
+                    Row(Modifier.padding(start=12.dp,end=3.dp),verticalAlignment=Alignment.CenterVertically){
+                        Icon(Icons.Outlined.ChatBubbleOutline,null,Modifier.size(20.dp),tint=MaterialTheme.colorScheme.primary)
+                        Column(Modifier.weight(1f).clickable(enabled=!disabled){saveMemory(memory.open(chat.id)){resetProposal();prompt="";chatsOpen=false}}.padding(horizontal=12.dp,vertical=12.dp),verticalArrangement=Arrangement.spacedBy(3.dp)){
+                            Text(chat.title.ifBlank{tr("Untitled chat","無題の会話")},style=MaterialTheme.typography.titleSmall,color=MaterialTheme.colorScheme.onSurface,maxLines=2,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                            Text(java.time.Instant.ofEpochMilli(chat.updated).atZone(java.time.ZoneId.systemDefault()).toLocalDate().toString()+(if(active)" · "+tr("Current","現在")else ""),style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Box{
+                            IconButton(onClick={menu=true},enabled=!disabled){Icon(Icons.Outlined.MoreHoriz,tr("Chat options","会話のオプション"))}
+                            DropdownMenu(menu,{menu=false}){
+                                DropdownMenuItem(text={Text(tr("Rename","名前を変更"))},onClick={menu=false;renameChat=chat;chatsOpen=false},leadingIcon={Icon(Icons.Outlined.Edit,null)})
+                                DropdownMenuItem(text={Text(tr("Delete","削除"))},onClick={menu=false;deleteChat=chat;chatsOpen=false},leadingIcon={Icon(Icons.Outlined.Delete,null)})
+                            }
+                        }
                     }
-                    IconButton(onClick={renameChat=chat;chatsOpen=false}){Icon(Icons.Default.Edit,tr("Rename","名前を変更"))}
-                    IconButton(onClick={deleteChat=chat;chatsOpen=false}){Icon(Icons.Outlined.Delete,tr("Delete","削除"))}
-                }}
+                }
             }
         }
-    },confirmButton={TextButton(onClick={saveMemory(memory.copy(activeId=null)){resetProposal();prompt="";chatsOpen=false}}){Text(tr("New chat","新しい会話"))}},dismissButton={TextButton(onClick={chatsOpen=false}){Text(tr("Close","閉じる"))}})
+    },confirmButton={GlassTonalButton(onClick={saveMemory(memory.copy(activeId=null)){resetProposal();prompt="";chatsOpen=false}},enabled=!disabled,contentPadding=PaddingValues(horizontal=12.dp)){Icon(Icons.Outlined.Add,null,Modifier.size(18.dp));Spacer(Modifier.width(4.dp));Text(tr("New chat","新しい会話"))}})
     renameChat?.let{chat->
         var name by remember(chat.id){mutableStateOf(chat.title)}
         AlertDialog(onDismissRequest={renameChat=null},title={Text(tr("Rename conversation","会話名を変更"))},text={OutlinedTextField(name,{name=it.take(100)},singleLine=true,label={Text(tr("Title","タイトル"))})},confirmButton={TextButton(enabled=name.isNotBlank()&&!disabled,onClick={saveMemory(memory.replace(chat.copy(title=name.trim()))){renameChat=null}}){Text(tr("Save","保存"))}},dismissButton={TextButton(onClick={renameChat=null}){Text(tr("Cancel","キャンセル"))}})

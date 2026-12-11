@@ -65,7 +65,7 @@ import java.util.Locale
             val ribbon=Path().apply{moveTo(size.width*.92f,0f);lineTo(size.width,0f);lineTo(size.width,size.height*.15f);cubicTo(size.width*.79f,size.height*.22f,size.width*.67f,size.height*.26f,size.width*.56f,size.height*.43f);cubicTo(size.width*.70f,size.height*.23f,size.width*.83f,size.height*.08f,size.width*.92f,0f);close()}
             drawPath(ribbon,Brush.linearGradient(listOf(c.primary.copy(alpha=if(dark).45f else .20f),c.tertiary.copy(alpha=.08f),Color.Transparent),start=Offset(size.width,0f),end=Offset(size.width*.55f,size.height*.46f)))
         }
-        Column(Modifier.fillMaxWidth().padding(15.dp),verticalArrangement=Arrangement.spacedBy(12.dp),content=content)
+        Column(Modifier.fillMaxWidth().padding(14.dp),verticalArrangement=Arrangement.spacedBy(10.dp),content=content)
     }
 }
 @Composable private fun GlassRing(fraction:Float,running:Boolean,onPlay:()->Unit,enabled:Boolean,modifier:Modifier=Modifier,openEnded:Boolean=false){
@@ -90,10 +90,9 @@ import java.util.Locale
             }
         }
         val interaction=remember{MutableInteractionSource()}
-        val corner by animateDpAsState(if(running)22.dp else 44.dp,secretarySpring(),label="play shape")
-        val shape=RoundedCornerShape(corner)
-        FilledIconButton(onClick=onPlay,enabled=enabled,interactionSource=interaction,modifier=Modifier.fillMaxWidth(.44f).aspectRatio(1f).secretaryPress(interaction).secretaryGlass(shape,highlighted=running,base=c.surfaceContainerHigh),shape=shape,
-            colors=IconButtonDefaults.filledIconButtonColors(containerColor=Color.Transparent,contentColor=c.onSurface,disabledContainerColor=Color.Transparent,disabledContentColor=c.onSurface.copy(alpha=.38f))){SecretaryPlayIcon(running)}
+        val shape=androidx.compose.foundation.shape.CircleShape
+        FilledIconButton(onClick=onPlay,enabled=enabled,interactionSource=interaction,modifier=Modifier.fillMaxWidth(.34f).aspectRatio(1f).secretaryPress(interaction),shape=shape,
+            colors=IconButtonDefaults.filledIconButtonColors(containerColor=c.onSurface.copy(alpha=.075f),contentColor=c.onSurface,disabledContainerColor=Color.Transparent,disabledContentColor=c.onSurface.copy(alpha=.38f))){Icon(if(running)Icons.Outlined.Pause else Icons.Outlined.PlayArrow,tr(if(running)"Pause" else "Play",if(running)"一時停止" else "開始"),Modifier.size(32.dp))}
     }
 }
 internal fun focusStreak(today:LocalDate,minutes:(LocalDate)->Int):Int{
@@ -116,7 +115,7 @@ internal fun focusStreak(today:LocalDate,minutes:(LocalDate)->Int):Int{
         Box(Modifier.width(1.dp).height(32.dp).background(c.onSurface.copy(alpha=.12f)))
         Row(Modifier.weight(1f),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
             Icon(Icons.Outlined.LocalFireDepartment,null,Modifier.size(24.dp),tint=if(streak>0)Color(0xFFFFB569)else c.onSurfaceVariant)
-            Column(Modifier.weight(1f)){Text(tr("Streak","連続日数"),style=MaterialTheme.typography.labelSmall,color=c.onSurfaceVariant);Text("$streak "+tr("days","日"),style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.SemiBold)}
+            Column(Modifier.weight(1f)){Text(tr("Streak","連続日数"),style=MaterialTheme.typography.labelSmall,color=c.onSurfaceVariant);Text("$streak "+tr(if(streak==1)"day" else "days","日"),style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.SemiBold)}
             if(onStats!=null)IconButton(onClick=onStats,modifier=Modifier.size(36.dp)){Icon(Icons.Outlined.ChevronRight,tr("Statistics","統計"))}
         }
     }
@@ -145,7 +144,7 @@ internal fun focusStreak(today:LocalDate,minutes:(LocalDate)->Int):Int{
                 Text(tr("Sessions: ","セッション：")+timer.count,style=MaterialTheme.typography.bodySmall,color=c.onSurfaceVariant)
                 title?.takeIf{it.isNotBlank()}?.let{Text(it,maxLines=2,overflow=TextOverflow.Ellipsis,style=MaterialTheme.typography.bodySmall)}
             }
-            GlassRing(timer.remaining.toFloat()/timer.duration.coerceAtLeast(1),timer.running,onPlay,true,Modifier.weight(1.08f))
+            GlassRing(timer.remaining.toFloat()/timer.duration.coerceAtLeast(1),timer.running,onPlay,true,Modifier.weight(1.08f).heightIn(max=170.dp))
         }
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
             val presets=listOf(Triple(tr("Focus","集中"),10,Icons.Outlined.CenterFocusStrong),Triple(tr("Study","学習"),25,Icons.Outlined.MenuBook),Triple(tr("Work","作業"),50,Icons.Outlined.Code),Triple(tr("Break","休憩"),timer.short,Icons.Outlined.Coffee))
@@ -153,7 +152,7 @@ internal fun focusStreak(today:LocalDate,minutes:(LocalDate)->Int):Int{
                 val selected=if(index==3)timer.phase!=Phase.FOCUS else timer.phase==Phase.FOCUS&&timer.focus==minutes
                 val shape=RoundedCornerShape(17.dp)
                 Surface(onClick={if(idle){if(index==3)timer.select(Phase.SHORT)else{timer.configure(minutes,timer.short,timer.long,timer.cycle);timer.select(Phase.FOCUS)}}},enabled=idle,modifier=Modifier.weight(1f).secretaryGlass(shape,highlighted=selected,subtle=true),shape=shape,color=Color.Transparent){
-                    Column(Modifier.fillMaxWidth().padding(vertical=9.dp,horizontal=3.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(3.dp)){
+                    Column(Modifier.fillMaxWidth().padding(vertical=7.dp,horizontal=3.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(3.dp)){
                         Icon(icon,null,Modifier.size(19.dp),tint=if(selected)c.primary else c.onSurfaceVariant)
                         Text(name,style=MaterialTheme.typography.labelMedium,maxLines=1,softWrap=false,overflow=TextOverflow.Ellipsis)
                         Text(minutesLabel(minutes),style=MaterialTheme.typography.labelSmall,color=c.onSurfaceVariant,maxLines=1,softWrap=false)
@@ -174,7 +173,7 @@ internal fun focusStreak(today:LocalDate,minutes:(LocalDate)->Int):Int{
                 Text(String.format(Locale.ROOT,"%02d:%02d:%02d",seconds/3600,(seconds/60)%60,seconds%60),style=MaterialTheme.typography.headlineLarge.copy(fontSize=28.sp,letterSpacing=(-1).sp),fontWeight=FontWeight.SemiBold,maxLines=1,softWrap=false)
                 Text(activeTitle?:task?.displayTitle()?:tr("Choose a day priority first","優先事項を選択してください"),style=MaterialTheme.typography.bodyMedium,maxLines=3,overflow=TextOverflow.Ellipsis)
             }
-            GlassRing(1f,session.running,{if(session.active)session.toggle()else task?.let{session.start(it.id,day)}},session.active||(!timer.running&&timer.remaining==timer.duration&&task!=null),Modifier.weight(.97f),openEnded=true)
+            GlassRing(1f,session.running,{if(session.active)session.toggle()else task?.let{session.start(it.id,day)}},session.active||(!timer.running&&timer.remaining==timer.duration&&task!=null),Modifier.weight(.97f).heightIn(max=170.dp),openEnded=true)
         }
         if(session.active)GlassTonalButton({session.finish(timer)},Modifier.fillMaxWidth()){Text(tr("Finish & record focus time","終了して集中時間を記録"))}
         else if(timer.running||timer.remaining!=timer.duration)Text(tr("Finish or reset the Pomodoro timer first.","先にポモドーロを終了またはリセットしてください。"),style=MaterialTheme.typography.bodySmall)

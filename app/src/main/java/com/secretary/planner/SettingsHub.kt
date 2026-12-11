@@ -65,18 +65,25 @@ internal class AiSharedSession{
 }
 @Composable internal fun SettingsHub(close:()->Unit,open:(String)->Unit,connected:Boolean){
     SecretaryPanel(onDismissRequest=close,title={Text(tr("Settings","設定"))},confirmButton={TextButton(onClick=close){Text(tr("Done","完了"))}},text={
-        Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(10.dp)){
+        Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(14.dp)){
             Row(Modifier.fillMaxWidth().padding(vertical=8.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)){
-                Icon(painterResource(R.drawable.secretary_icon_1),null,Modifier.size(54.dp),tint=androidx.compose.ui.graphics.Color.Unspecified)
-                Column{Text("Secretary",style=MaterialTheme.typography.headlineSmall);Text("v0.23.2",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)}
+                Icon(painterResource(R.drawable.secretary_ribbon),null,Modifier.size(44.dp),tint=androidx.compose.ui.graphics.Color.Unspecified)
+                Column{Text("Secretary",style=MaterialTheme.typography.headlineSmall);Text("v0.24.0",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)}
             }
-            Text(tr("Preferences","設定"),style=MaterialTheme.typography.labelLarge,color=MaterialTheme.colorScheme.primary)
-            SettingsLink(Icons.Outlined.Palette,tr("Appearance & language","外観・言語"),tr("Theme, colors, app icon, task layout","テーマ・配色・アイコン・表示"),{open("appearance")})
-            SettingsLink(Icons.Outlined.CenterFocusStrong,tr("Planning & focus","計画・集中"),tr("Proactive suggestions, briefing and timer","先回りの提案・概要通知・タイマー"),{open("planning")})
-            SettingsLink(Icons.Outlined.AutoAwesome,tr("Secretary AI","Secretary AI"),tr("Context, memory, account and models","共有データ・記憶・アカウント・モデル"),{open("ai")})
-            SettingsLink(Icons.Outlined.NotificationsNone,tr("Notifications & widgets","通知・ウィジェット"),tr("Task reminders, alarms and home screen","タスク通知・アラーム・ホーム画面"),{open("notifications")})
-            Text(tr("Storage","ストレージ"),style=MaterialTheme.typography.labelLarge,color=MaterialTheme.colorScheme.primary)
-            SettingsLink(Icons.Outlined.Sync,tr("Data & sync","データ・同期"),if(connected)tr("Sheets connected · backups & restore","Sheets接続済み・バックアップ")else tr("Connect Sheets, backup or restore","Sheets接続・バックアップ・復元"),{open("data")})
+            Text(tr("Personalize","カスタマイズ"),style=MaterialTheme.typography.labelLarge,color=MaterialTheme.colorScheme.onSurfaceVariant)
+            MenuGroup{
+                CompactMenuRow(Icons.Outlined.Palette,tr("Appearance & language","外観・言語"),tr("Theme, colors, icon and layout","テーマ・配色・アイコン・表示"),{open("appearance")})
+                MenuDivider()
+                CompactMenuRow(Icons.Outlined.CenterFocusStrong,tr("Planning & focus","計画・集中"),tr("Suggestions, briefing and timer","先回りの提案・概要通知・タイマー"),{open("planning")})
+                MenuDivider()
+                CompactMenuRow(Icons.Outlined.NotificationsNone,tr("Notifications & widgets","通知・ウィジェット"),tr("Reminders, alarms and home screen","タスク通知・アラーム・ホーム画面"),{open("notifications")})
+            }
+            Text(tr("Services & data","サービス・データ"),style=MaterialTheme.typography.labelLarge,color=MaterialTheme.colorScheme.onSurfaceVariant)
+            MenuGroup{
+                CompactMenuRow(Icons.Outlined.AutoAwesome,tr("Secretary AI","Secretary AI"),tr("Context, memory, account and models","共有データ・記憶・アカウント・モデル"),{open("ai")})
+                MenuDivider()
+                CompactMenuRow(Icons.Outlined.Sync,tr("Data & sync","データ・同期"),if(connected)tr("Sheets connected · backups","Sheets接続済み・バックアップ")else tr("Connect Sheets or restore backup","Sheets接続・バックアップ復元"),{open("data")})
+            }
         }
     })
 }

@@ -30,7 +30,7 @@ internal object DailyPlanner{
     }
     // Goals break ties only after deadline and explicit priority.
     fun goalNeed(state:State,day:LocalDate):Map<Area,Double> =
-        state.goals.filter{it.start<=day&&it.target>0&&it.area!=Area.REST}.groupBy{it.area}.mapValues{(_,goals)->
+        state.goals.filter{!it.archived&&it.kind==GoalKind.TIME&&it.taskIds.isEmpty()&&it.start<=day&&it.target>0&&it.area!=Area.REST}.groupBy{it.area}.mapValues{(_,goals)->
             goals.maxOf{g->(1.0-completedMinutes(state.tasks,g.start,day,g.area).toDouble()/g.target).coerceIn(0.0,1.0)}
         }
     fun create(state:State,day:LocalDate,start:Int,end:Int,budget:Int,energy:Int,goalAware:Boolean=false,protectedIds:Set<String> = emptySet()):DailyPlan{
@@ -40,9 +40,9 @@ internal object DailyPlanner{
         val fixedWork=fixed.filter{it.area!=Area.REST}.sumOf{duration(it)}
         val limit=workLimit(budget,energy)
         var remaining=(limit-fixedWork).coerceAtLeast(0)
-        val need=if(goalAware)goalNeed(state,day)else emptyMap()
+        val need=if(goalAware)GoalProjects.needByTask(state,day)else emptyMap()
         val candidates=tasks.filter{it.id !in protectedIds&&it.repeat==Repeat.NONE&&it.area!=Area.REST&&!it.isDone(it.date)&&!it.isDone(day)&&(it.unscheduled||(it.time==null&&it.occurs(it.date)&&it.date<=day))}
-            .sortedWith(compareBy<Task>{deadline(it)?:LocalDate.MAX}.thenByDescending{it.priority}.thenByDescending{need[it.area]?:0.0}.thenBy{if(it.unscheduled)LocalDate.MAX else it.date}.thenBy{it.id})
+            .sortedWith(compareBy<Task>{deadline(it)?:LocalDate.MAX}.thenByDescending{it.priority}.thenByDescending{need[it.id]?:0.0}.thenBy{if(it.unscheduled)LocalDate.MAX else it.date}.thenBy{it.id})
         val slots=mutableListOf<PlanSlot>()
         val deferred=mutableListOf<Task>()
         var cursor=start.coerceIn(0,1439)
@@ -174,7 +174,7 @@ internal object DailyPlanner{
                         ElevatedCard(Modifier.fillMaxWidth()){
                             Row(Modifier.padding(16.dp),horizontalArrangement=Arrangement.spacedBy(16.dp)){
                                 Text(DailyPlanner.label(slot.start)+"\n"+DailyPlanner.label(slot.start+slot.minutes),color=MaterialTheme.colorScheme.primary)
-                                Column(Modifier.weight(1f)){Text(slot.task?.displayTitle()?:tr("Recovery break","休憩"),style=MaterialTheme.typography.titleMedium);Text(minutesLabel(slot.minutes)+(if(slot.task?.minutes==0)tr(" · estimated"," · 推定")else ""),style=MaterialTheme.typography.bodySmall);if(current.goalAware&&slot.task!=null&&state.goals.any{g->g.area==slot.task.area&&g.start<=day&&g.target>completedMinutes(state.tasks,g.start,day,g.area)})Text(tr("Advances an unfinished goal area","未達成の目標分野"),style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.primary)}
+                                Column(Modifier.weight(1f)){Text(slot.task?.displayTitle()?:tr("Recovery break","休憩"),style=MaterialTheme.typography.titleMedium);Text(minutesLabel(slot.minutes)+(if(slot.task?.minutes==0)tr(" · estimated"," · 推定")else ""),style=MaterialTheme.typography.bodySmall);if(current.goalAware&&slot.task!=null&&state.goals.any{g->g.start<=day&&GoalProjects.matches(g,slot.task)&&!GoalProjects.progress(g,state.tasks,day).complete})Text(tr("Advances an unfinished goal area","未達成の目標分野"),style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.primary)}
                             }
                         }
                     }

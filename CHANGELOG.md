@@ -2,6 +2,9 @@
 
 Historical release notes below describe each release at its time, not current limitations.
 
+## v0.24.0 — Goals & projects
+Compact grouped workspace, AI settings, settings hub and chat history, with overflow menus and neutral text. Refine Today control spacing and simplify timer play control. Add projects with explicit task links, milestones, target dates, notes and archive; extend time goals with optional task links while preserving legacy category-based progress. Persist in local planner backup, include selected goals in AI context and use goal/task links as planner tie-breakers. Project metadata is local; linked task rows retain existing Sheets sync. Device verification pending.
+
 ## v0.23.2 — Ocean glass design
 Reference-inspired Today header, glass buttons and cards, dark Ocean theme, luminous gradient focus ring, working 10/25/50-minute presets and configured break, actual focus totals and observed streak. Open focus retains stopwatch and finish action. Existing theme choices and dynamic palettes remain; select Ocean glass in Appearance for reference colors. Native gradient layers and borders, not live blur. Device verification pending.
 

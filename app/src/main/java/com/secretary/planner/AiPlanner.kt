@@ -49,7 +49,7 @@ internal object AiPlanner{
                     .put("tasks",JSONArray(visible.map{taskJson(it,d)}))
             }))
         }
-        if(AiScope.GOALS in scopes)data.put("goals",JSONArray(state.goals.take(50).map{g->JSONObject().put("title",g.title.take(240)).put("area",g.area.name).put("target_minutes",g.target).put("completed_minutes",completedMinutes(actionable,g.start,day,g.area))}))
+        if(AiScope.GOALS in scopes)data.put("goals",JSONArray(state.goals.filter{!it.archived}.take(50).map{g->val progress=GoalProjects.progress(g,state.tasks,day);JSONObject().put("title",g.title.take(240)).put("area",g.area.name).put("kind",g.kind.name).put("target_date",g.due?.toString()?:JSONObject.NULL).put("target_minutes",if(g.kind==GoalKind.TIME)g.target else JSONObject.NULL).put("completed_minutes",if(g.kind==GoalKind.TIME)progress.done else JSONObject.NULL).put("completed_steps",if(g.kind==GoalKind.PROJECT)progress.done else JSONObject.NULL).put("total_steps",if(g.kind==GoalKind.PROJECT)progress.total else JSONObject.NULL).put("missing_links",progress.missing).put("linked_tasks",JSONArray(GoalProjects.linked(g,state.tasks).take(40).map{t->JSONObject().put("id",t.id).put("title",t.title.take(240))})).put("milestones",JSONArray(g.milestones.take(30).map{JSONObject().put("title",it.title.take(240)).put("done",it.done)}))}))
         if(AiScope.STATS in scopes)data.put("last_14_days",JSONArray((13L downTo 0L).map{offset->
             val d=day.minusDays(offset);val tasks=tasksOn(actionable,d)
             JSONObject().put("date",d.toString()).put("completed",tasks.count{it.isDone(d)}).put("scheduled",tasks.size)
