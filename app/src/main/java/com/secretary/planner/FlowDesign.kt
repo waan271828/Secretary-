@@ -4,6 +4,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.Spring
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
@@ -44,10 +45,11 @@ internal fun flowDestinations()=listOf(
 internal fun flowSelected(tab:Int)=if(tab in setOf(0,1,4,5))tab else 8
 
 @Composable internal fun FlowSectionTitle(title:String,count:Int?=null,expanded:Boolean?=null,onToggle:(()->Unit)?=null){
-    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
+    val action = if(onToggle!=null) Modifier.heightIn(min=48.dp).clickable(onClick=onToggle) else Modifier
+    Row(Modifier.fillMaxWidth().then(action),verticalAlignment=Alignment.CenterVertically){
         Text(title,style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Medium,modifier=Modifier.weight(1f))
         if(count!=null)Text(count.toString(),style=MaterialTheme.typography.labelLarge,color=MaterialTheme.colorScheme.onSurfaceVariant)
-        if(onToggle!=null)IconButton(onClick=onToggle){
+        if(onToggle!=null)Box(Modifier.size(48.dp),contentAlignment=Alignment.Center){
             val angle by animateFloatAsState(if(expanded==true)180f else 0f,secretarySpring(),label="section arrow")
             Icon(Icons.Default.ExpandMore,if(expanded==true)tr("Collapse","折りたたむ")else tr("Expand","展開"),modifier=Modifier.graphicsLayer{rotationZ=angle})
         }

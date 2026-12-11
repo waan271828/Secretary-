@@ -113,6 +113,7 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
     var state by remember { mutableStateOf(initial) }
     var history by rememberSaveable { mutableStateOf(listOf(0)) }
     val tab = history.last()
+    var reselected by remember { mutableIntStateOf(0) }
     val screens = rememberSaveableStateHolder()
     fun homeTab(destination: Int) {
         history = if (destination == 0) listOf(0) else listOf(0, destination)
@@ -135,6 +136,7 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
     var editor by activity.taskEditor.original
     var editOpen by activity.taskEditor.visible
     var checkOpen by rememberSaveable { mutableStateOf(false) }
+    var libraryReset by rememberSaveable { mutableIntStateOf(0) }
     var goalOpen by remember { mutableStateOf(false) }
     var goalEdit by remember { mutableStateOf<Goal?>(null) }
     var move by remember { mutableStateOf<Task?>(null) }
@@ -465,7 +467,13 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
                         val labelColor by animateColorAsState(if(selected)lavender else muted,secretaryTween(190),label="navigation label")
                         val interaction=remember{MutableInteractionSource()}
                         Column(Modifier.weight(1f).heightIn(min=64.dp).secretaryPress(interaction).clip(RoundedCornerShape(20.dp))
-                            .clickable(interactionSource=interaction,indication=LocalIndication.current){if(tab==1 && d.tab==1) calendarDate=null;homeTab(d.tab)}
+                            .clickable(interactionSource=interaction,indication=LocalIndication.current){
+                                if (tab == d.tab) {
+                                    reselected++
+                                    if (tab==1) calendarDate=null
+                                }
+                                homeTab(d.tab)
+                            }
                             .semantics{this.selected=selected;role=Role.Tab},
                             horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Top){
                             Box(Modifier.height(40.dp).fillMaxWidth(),contentAlignment=Alignment.Center){Icon(d.icon,null,Modifier.size(23.dp),tint=iconColor)}
@@ -482,10 +490,11 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
         if(tab==7&&!aiSettings) ReferenceLists(referenceItems,CollectionCatalog.visibleRecords(state),state.listOrder,state.pendingSync.keys,state.collectionPending,collectionConflicts,catalogSupported,Modifier.padding(padding).secretaryArrival(tab),onExit={back()},saveOrder={order->commit(state.copy(listOrder=order))},save={t->commit(state.copy(tasks=state.tasks.filterNot{it.id==t.id}+t),track=true)},remove={remove=it},changeCollection={record->commit(CollectionCatalog.change(state,record))},resolveCollection={conflict,keep->commit(CollectionCatalog.resolve(state,conflict,keep));collectionConflicts=collectionConflicts.filterNot{it.id==conflict.id}})
         else if(tab==5||aiSettings) Box(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).imePadding().padding(horizontal=16.dp)){ChatGptConnectionPanel(state,timer,dayFocus,protectedFocusIds(),lastAiChanges.isNotEmpty(),settingsOnly=aiSettings,onOpenSettings={aiSettingsFromChat=true;settingsPage="ai";settings=true},sharedSession=sharedAiSession,undo={val next=AiPlanner.undo(state,lastAiChanges,protectedFocusIds());if(next!=null&&commit(next,track=true,origin="AI undo")){lastAiChanges=emptyList();true}else false}){proposal,selected->val next=AiPlanner.apply(state,proposal,selected,protectedFocusIds());if(next!=null&&commit(next,track=true,origin="AI")){lastAiChanges=selected.sorted().map{proposal.changes[it]};true}else false}}
         else if(tab==6) screens.SaveableStateProvider(6) { TaskLibrary(
-            actionable, state.pendingSync.keys, Modifier.padding(padding).secretaryArrival(tab),
+            actionable, state.pendingSync.keys, Modifier.padding(padding).consumeWindowInsets(padding).imePadding().secretaryArrival(tab), reset=libraryReset,
             edit={editor=it;editOpen=true},
             openDay={task->
                 calendarDate = if(task.repeat!=Repeat.NONE && task.occurs(currentDate)) currentDate else task.date
+                if (libraryCompleted(task)) showDone=true
                 openChild(1)
             },
             remove={remove=it},
@@ -513,7 +522,15 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
         val overdue=remember(actionable,displayDay,recent.toMap()){actionable.filter{!it.unscheduled&&it.repeat==Repeat.NONE&&it.date<displayDay&&(!it.isDone(it.date)||recent[it.id]==it.date)&&it.occurs(it.date)}}
         val backlog=remember(actionable,recent.toMap()){actionable.filter{it.unscheduled&&(!it.isDone(it.date)||recent[it.id]==it.date)}}
         val suggestionsForDay=remember(state,displayDay,appLanguage){localizedSuggestions(state,displayDay)}
-        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 8.dp, bottom = if(screen in 0..2)96.dp else 24.dp), verticalArrangement = Arrangement.spacedBy(if(compactTasks)6.dp else 12.dp)) {
+        val scroll = androidx.compose.foundation.lazy.rememberLazyListState()
+        var lastReselection by remember { mutableIntStateOf(reselected) }
+        LaunchedEffect(reselected) {
+            if (lastReselection!=reselected) {
+                lastReselection=reselected
+                scroll.animateScrollToItem(0)
+            }
+        }
+        LazyColumn(Modifier.fillMaxSize(), state=scroll, contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 8.dp, bottom = if(screen in 0..2)96.dp else 24.dp), verticalArrangement = Arrangement.spacedBy(if(compactTasks)6.dp else 12.dp)) {
             when(screen) {
                 0, 1 -> {
                     val unfinished = onDay.filter { !it.isDone(displayDay) || it.id in recentIds }
@@ -653,15 +670,17 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
         return false
     }
     fun showSavedDate(task: Task) {
+        val source = history
         if (!task.unscheduled && task.date==day) return
         val message = if (task.unscheduled) tr("Saved without a date","日付なしで保存しました")
             else tr("Scheduled for ","予定日：")+task.date.format(DateTimeFormatter.ofPattern(tr("MMM d, yyyy","yyyy年M月d日"),Locale.forLanguageTag(appLanguage)))
         snackbar.currentSnackbarData?.dismiss()
         scope.launch {
             val result = snackbar.showSnackbar(message,actionLabel=tr("View","表示"),duration=SnackbarDuration.Short)
-            if (result==SnackbarResult.ActionPerformed) {
+            if (result==SnackbarResult.ActionPerformed && history==source && !editOpen && !settings && !checkOpen) {
                 if (task.unscheduled) {
-                    if (tab!=6) openChild(6)
+                    libraryReset++
+                    if (tab!=6) { screens.removeState(6); openChild(6) }
                 } else {
                     calendarDate=task.date
                     if (tab!=1) openChild(1)
