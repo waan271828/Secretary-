@@ -53,7 +53,7 @@ import java.util.Locale
         val anchor=date?:LocalDate.of(1970,1,1)
         val preserve=task!=null&&task.repeat==repeat
         save((task?:Task(title=title,date=anchor)).copy(
-            title=title.trim(),english=english.trim(),date=anchor,time=time,minutes=duration?:0,reminder=reminder,area=area,repeat=repeat,priority=priority,
+            title=title.trim(),english=english.trim(),date=anchor,time=time.takeIf { date != null },minutes=duration?:0,reminder=reminder,area=area,repeat=repeat,priority=priority,
             unscheduled=date==null,interval=if(history)task?.interval?:1 else if(repeat==Repeat.NONE)1 else every?:1,
             weekdays=if(history)task?.weekdays?:emptySet() else if(repeat==Repeat.WEEKLY)weekdays else emptySet(),
             until=if(preserve)task?.until else null,maxOccurrences=if(preserve)task?.maxOccurrences else null,
@@ -80,10 +80,10 @@ import java.util.Locale
                         FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp)){
                             FilterChip(selected=date==today,onClick={date=today},enabled=!history,label={Text(tr("Today","今日"))})
                             FilterChip(selected=date==today.plusDays(1),onClick={date=today.plusDays(1)},enabled=!history,label={Text(tr("Tomorrow","明日"))})
-                            FilterChip(selected=date==null,onClick={date=null;repeat=Repeat.NONE},enabled=!history,label={Text(tr("No date","日付なし"))})
+                            FilterChip(selected=date==null,onClick={date=null;time=null;repeat=Repeat.NONE},enabled=!history,label={Text(tr("No date","日付なし"))})
                         }
                         EditorRow(Icons.Default.CalendarMonth,tr("Date","日付"),date?.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale))?:tr("Not scheduled","未設定"),enabled=!history){picker="date"}
-                        EditorRow(Icons.Default.AccessTime,tr("Time","時刻"),time?.format(DateTimeFormatter.ofPattern("HH:mm"))?:tr("Any time","指定なし")){picker="time"}
+                        EditorRow(Icons.Default.AccessTime,tr("Time","時刻"),time?.format(DateTimeFormatter.ofPattern("HH:mm"))?:tr("Any time","指定なし"),enabled=date!=null){picker="time"}
                         if(time!=null)TextButton(onClick={time=null}){Text(tr("Clear time","時刻をクリア"))}
                     }
                     if(!reminder) EditorGroup(tr("Duration","所要時間"),Icons.Default.Timer){

@@ -12,11 +12,17 @@ object SheetRefresh {
     }
     fun plan(state:State,incoming:List<Task>):RefreshPlan{
         val merged=state.tasks.associateBy{it.id}.toMutableMap()
+        val localIds = state.tasks.associate { it.id.removePrefix("sheet:") to it.id }
+        val queued = state.pendingSync.keys.map { it.removePrefix("sheet:") }.toSet()
         var added=0;var updated=0;var unchanged=0;var deleted=0
         val protected=mutableListOf<String>()
         for(received in incoming.distinctBy{it.id}){
-            val remote=if(!hasReminderMetadata(received))merged[received.id]?.let{received.copy(reminder=it.reminder)}?:received else received
-            if(remote.id in state.deletedSheetIds){deleted++;continue}
+            val key = received.id.removePrefix("sheet:")
+            if ("sheet:$key" in state.deletedSheetIds) { deleted++; continue }
+            val id = localIds[key] ?: received.id
+            if (key in queued) { protected.add(id); continue }
+            val incomingTask = received.copy(id=id)
+            val remote=if(!hasReminderMetadata(incomingTask))merged[id]?.let{incomingTask.copy(reminder=it.reminder)}?:incomingTask else incomingTask
             val local=merged[remote.id]
             if(local==null){merged[remote.id]=remote;added++;continue}
             if(local==remote){unchanged++;continue}

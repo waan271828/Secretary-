@@ -25,9 +25,10 @@ internal object DailyPlanner{
     private fun duration(t:Task)=t.minutes.takeIf{it>0}?:30
     fun workLimit(budget:Int,energy:Int)=budget.coerceIn(30,720)*when(energy){in 1..3->50;in 4..5->75;else->100}/100
     fun deadline(t:Task):LocalDate?{
-        val value=t.source["Дедлайн"].orEmpty()
-        return runCatching{LocalDate.parse(value)}.getOrNull()?:runCatching{LocalDate.parse(value,DateTimeFormatter.ofPattern("dd.MM.yyyy"))}.getOrNull()
+        val value=t.source["Дедлайн"]?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+        return runCatching{LocalDate.parse(value)}.getOrNull()?:runCatching{LocalDate.parse(value,sheetDate)}.getOrNull()
     }
+    private val sheetDate = DateTimeFormatter.ofPattern("d.M.uuuu").withResolverStyle(java.time.format.ResolverStyle.STRICT)
     // Goals break ties only after deadline and explicit priority.
     fun goalNeed(state:State,day:LocalDate):Map<Area,Double> =
         state.goals.filter{!it.archived&&it.kind==GoalKind.TIME&&it.taskIds.isEmpty()&&it.start<=day&&it.target>0&&it.area!=Area.REST}.groupBy{it.area}.mapValues{(_,goals)->

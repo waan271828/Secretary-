@@ -86,7 +86,7 @@ internal class SheetsConnection(context:Context){
     }
     fun disconnect(){
         require(pendingCount==0)
-        prefs.edit().clear().commit()
+        check(prefs.edit().clear().commit())
         endpoint="";autoRefresh=false;twoWay=false;lastTime=0;failed=false;failureCount=0
     }
     fun status():String=when{
@@ -195,7 +195,9 @@ internal class SheetsConnection(context:Context){
             Row(verticalAlignment=Alignment.CenterVertically){Text(tr("Two-way sync","双方向同期"),Modifier.weight(1f));Switch(write,{write=it})}
             Text(tr("Requires the v2 Apps Script connector. When enabled, queued task changes are written to Sheets; conflicts stay pending. Turning this off keeps changes local.","v2 Apps Scriptが必要です。有効にすると未同期の変更を書き込み、競合は保留します。"),style=MaterialTheme.typography.bodySmall)
             if(error)Text(tr("Could not save settings. Resolve pending changes before switching endpoints.","接続設定を保存できません。接続先を変更する前に未同期の変更を解決してください。"),color=MaterialTheme.colorScheme.error)
-            if(connection.configured)TextButton(onClick={connection.disconnect();dismiss()},enabled=!connection.busy&&connection.pendingCount==0){Text(tr("Disconnect","接続を解除"))}
+            if(connection.configured)TextButton(onClick={
+                runCatching { connection.disconnect() }.onSuccess { dismiss() }.onFailure { error=true }
+            },enabled=!connection.busy&&connection.pendingCount==0){Text(tr("Disconnect","接続を解除"))}
         }
     },confirmButton={TextButton(enabled=valid&&!connection.busy,onClick={runCatching{connection.configure(url.trim(),token.trim(),auto,write)}.onSuccess{refresh()}.onFailure{error=true}}){Text(tr("Save & refresh","保存して更新"))}},dismissButton={TextButton(onClick=dismiss){Text(tr("Close","閉じる"))}})
 }

@@ -148,13 +148,15 @@ internal fun newReferenceItem(list:String,listId:String,title:String,english:Str
         val name=record.sourceName
         var title by remember(editing){mutableStateOf(editing?.title.orEmpty())}
         var english by remember(editing){mutableStateOf(editing?.english.orEmpty())}
+        val changed = editing?.let { original -> entries.find { it.id == original.id } != original } == true
         SecretaryPanel(onDismissRequest={editorOpen=false},title={Text(if(editing==null)tr("Add item","項目を追加")else tr("Edit item","項目を編集"))},text={
             Column(verticalArrangement=Arrangement.spacedBy(12.dp)){
                 Text(record.displayName(),style=MaterialTheme.typography.labelLarge)
+                if (changed) Text(tr("This item changed. Reopen it to edit the latest version.","項目が変更されました。開き直して最新版を編集してください。"),color=MaterialTheme.colorScheme.error)
                 OutlinedTextField(title,{title=it},label={Text(tr("Name","名前"))},modifier=Modifier.fillMaxWidth())
                 OutlinedTextField(english,{english=it},label={Text(tr("English translation / notes","英語訳・メモ"))},modifier=Modifier.fillMaxWidth())
             }
-        },confirmButton={TextButton(enabled=title.isNotBlank(),onClick={
+        },confirmButton={TextButton(enabled=title.isNotBlank() && !changed,onClick={
             val row=editing?.copy(title=title.trim(),english=english.trim())?:newReferenceItem(name,record.sourceId(),title,english)
             save(row);editorOpen=false
         }){Text(tr("Save","保存"))}},dismissButton={TextButton(onClick={editorOpen=false}){Text(tr("Cancel","キャンセル"))}})

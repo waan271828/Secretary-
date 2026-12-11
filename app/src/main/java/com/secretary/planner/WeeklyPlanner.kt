@@ -47,7 +47,7 @@ internal object WeeklyPlanner {
             val fixed=work.filter{it.id !in ids&&it.occurs(date)&&!it.isDone(date)}
             val fixedMinutes=fixed.filter{it.area!=Area.REST}.sumOf(::minutes)
             val existingRest=fixed.filter{it.area==Area.REST}.sumOf(::minutes)
-            val reserve=(recovery.coerceIn(0,180)-existingRest).coerceAtLeast(0)
+            val reserve=maxOf(recovery.coerceIn(0,180), existingRest)
             val limit=DailyPlanner.workLimit(budget,adjustedEnergy)
             var available=(limit-fixedMinutes-reserve).coerceAtLeast(0)
             val selected=mutableListOf<Task>()

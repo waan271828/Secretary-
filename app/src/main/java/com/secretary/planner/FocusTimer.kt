@@ -104,7 +104,7 @@ private fun Phase.display()=when(this){Phase.FOCUS->tr("Focus","集中");Phase.S
   GlassTimerDashboard(timer,tasks.find{it.id==timer.taskId}?.displayTitle(),{timer.startPause()})
   Box(Modifier.fillMaxWidth()){
    GlassTonalButton(onClick={taskMenu=true},enabled=!timer.running&&timer.remaining==timer.duration,modifier=Modifier.fillMaxWidth()){Text(tasks.find{it.id==timer.taskId}?.displayTitle() ?: tr("Choose task (optional)","タスクを選択（任意）"),maxLines=1)}
-   if(taskMenu)FocusTaskPicker(tasks.filter{!it.isDone(LocalDate.now())},timer.taskId,{taskMenu=false},{id->timer.attach(id);taskMenu=false})
+   if(taskMenu)FocusTaskPicker(tasks.filterNot{libraryCompleted(it)||it.isDone(LocalDate.now())},timer.taskId,{taskMenu=false},{id->timer.attach(id);taskMenu=false})
   }
   TimerSettingsButton(timer)
   FocusSummary(timer)
@@ -112,9 +112,9 @@ private fun Phase.display()=when(this){Phase.FOCUS->tr("Focus","集中");Phase.S
  }
 }
 
-@Composable internal fun TimerSettingsButton(timer:FocusTimer,modifier:Modifier=Modifier.fillMaxWidth()){
+@Composable internal fun TimerSettingsButton(timer:FocusTimer,modifier:Modifier=Modifier){
  var settings by remember{mutableStateOf(false)}
- GlassTonalButton(onClick={settings=true},enabled=!timer.running,modifier=modifier,contentPadding=PaddingValues(horizontal=8.dp,vertical=10.dp)){Text(tr("Timer settings","タイマー設定"))}
+ GlassTonalButton(onClick={settings=true},enabled=!timer.running,modifier=modifier.fillMaxWidth(),contentPadding=PaddingValues(horizontal=8.dp,vertical=10.dp)){Text(tr("Timer settings","タイマー設定"))}
  if(settings){
   var f by remember{mutableStateOf(timer.focus.toString())};var b by remember{mutableStateOf(timer.short.toString())};var l by remember{mutableStateOf(timer.long.toString())};var c by remember{mutableStateOf(timer.cycle.toString())}
   val valid=(f.toIntOrNull()?:0) in 1..180 && (b.toIntOrNull()?:0) in 1..60 && (l.toIntOrNull()?:0) in 1..120 && (c.toIntOrNull()?:0) in 1..12

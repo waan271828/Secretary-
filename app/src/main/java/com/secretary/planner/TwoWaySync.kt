@@ -23,7 +23,7 @@ internal object TwoWaySync {
     private fun semantic(task:Task)=task.copy(id="",source=mapOf("Список" to task.listName()))
     private fun rowFields(t:Task):Map<String,String>{
         val area=when(t.area){Area.STUDY->"Учёба";Area.JAPANESE->"Японский";Area.PROJECT->"Проекты";Area.JAPAN->"Переезд";Area.REST->"Отдых";Area.OTHER->"Другое"}
-        return linkedMapOf("Задача" to t.title,"English / заметки" to t.english,"Статус" to if(t.isDone(t.date))"Выполнено" else "Открыто",
+        return linkedMapOf("Задача" to t.title,"English / заметки" to t.english,"Статус" to if(t.repeat == Repeat.NONE && t.isDone(t.date))"Выполнено" else "Открыто",
             "Плановая дата" to if(t.unscheduled)"" else t.date.toString(),"Время" to (t.time?.toString()?:""),
             "Повтор" to t.repeat.name.lowercase(),"Интервал" to t.interval.toString(),"Дни недели (1–7)" to t.weekdays.sorted().joinToString(","),
             "Повтор до" to (t.until?.toString()?:""),"Лимит повторов" to (t.maxOccurrences?.toString()?:""),
@@ -47,8 +47,12 @@ internal object TwoWaySync {
         val desired=rowFields(local)
         val before=old?.let(::rowFields)?:emptyMap()
         val patch=desired.filter{(k,v)->before[k]!=v}.toMutableMap()
+        // Older clients marked the entire row done for the first occurrence.
+        if (local.repeat != Repeat.NONE && remote?.source?.get("Статус")?.trim()?.lowercase() in setOf("выполнено", "completed")) {
+            patch["Статус"] = "Открыто"
+        }
         if(remote==null){patch["Список"]=local.listName();patch["ID списка (источник)"]=local.source["ID списка (источник)"]?.takeIf{it.isNotBlank()}?:if(local.isActionable())"~default" else ""}
-        val history=if(old==null||old.completed!=local.completed||old.skipped!=local.skipped)mapOf("completed" to local.completed.sorted().map{it.toString()},"skipped" to local.skipped.sorted().map{it.toString()})else null
+        val history=if(old==null||old.completed!=local.completed||old.skipped!=local.skipped||(local.repeat!=Repeat.NONE && "Статус" in patch))mapOf("completed" to local.completed.sorted().map{it.toString()},"skipped" to local.skipped.sorted().map{it.toString()})else null
         val reminder=if(old==null||old.reminder!=local.reminder||remote?.let{!hasReminderMetadata(it)&&local.reminder}==true)local.reminder else null
         if(patch.isEmpty()&&history==null&&reminder==null)return if(remote!=null)Decision(already=remote)else Decision(conflict=true)
         return Decision(write=Write(rawId,remote?.source,patch,history,false,reminder))
@@ -79,10 +83,8 @@ internal object TwoWaySync {
         return state.copy(tasks=tasks,pendingSync=queue,deletedSheetIds=if(remoteDeleted)state.deletedSheetIds+("sheet:"+rawId) else state.deletedSheetIds-("sheet:"+rawId))
     }
     fun pull(state:State,incoming:SheetImportResult):RefreshPlan{
-        val aliases=state.tasks.associateBy{it.id.removePrefix("sheet:")}
-        val remote=incoming.tasks.map{t->aliases[t.id.removePrefix("sheet:")]?.let{t.copy(id=it.id)}?:t}
         val pendingIds=state.pendingSync.keys.map{it.removePrefix("sheet:")}.toSet()
-        val eligible=remote.filter{it.id.removePrefix("sheet:") !in pendingIds && "sheet:"+it.id.removePrefix("sheet:") !in state.deletedSheetIds}
+        val eligible=incoming.tasks.filter{it.id.removePrefix("sheet:") !in pendingIds}
         val plan=SheetRefresh.plan(state,eligible)
         // Explicit remote tombstones are honored only for unchanged, non-queued tasks.
         val removed=plan.tasks.filter{t->("sheet:"+t.id.removePrefix("sheet:")) in incoming.deletedIds && t.id !in state.pendingSync && baseline(t.source)?.let{semantic(it)==semantic(t)}==true}.map{it.id}.toSet()

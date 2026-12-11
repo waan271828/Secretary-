@@ -33,6 +33,20 @@ data class Task(val id: String = UUID.randomUUID().toString(), val title: String
     fun occurs(day: LocalDate): Boolean {
         if (unscheduled || day in skipped || (until != null && day > until) || !pattern(day)) return false
         val limit = maxOccurrences ?: return true
+        val step = interval.coerceAtLeast(1).toLong()
+        when (repeat) {
+            Repeat.NONE -> return limit > 0
+            Repeat.DAILY -> return ChronoUnit.DAYS.between(date, day) / step < limit
+            Repeat.YEARLY -> return (day.year.toLong() - date.year) / step < limit
+            Repeat.WEEKLY -> {
+                val selected = weekdays.ifEmpty { setOf(date.dayOfWeek.value) }
+                val week = (ChronoUnit.DAYS.between(date, day) + date.dayOfWeek.value - 1) / 7
+                val beforeStart = selected.count { it < date.dayOfWeek.value }
+                val throughToday = selected.count { it <= day.dayOfWeek.value }
+                return week / step * selected.size + throughToday - beforeStart <= limit
+            }
+            Repeat.MONTHLY -> Unit
+        }
         var n = 0
         var current = date
         while (current <= day) {
@@ -49,6 +63,15 @@ data class GoalMilestone(val title:String,val done:Boolean=false)
 data class Goal(val id: String = UUID.randomUUID().toString(), val title: String, val target: Int, val area: Area, val start: LocalDate = LocalDate.now(),val kind:GoalKind=GoalKind.TIME,val due:LocalDate?=null,val notes:String="",val taskIds:Set<String> = emptySet(),val milestones:List<GoalMilestone> = emptyList(),val archived:Boolean=false)
 data class Checkin(val date: LocalDate, val energy: Int, val motivation: Int, val sleep: Double, val notes: String, val concentration:Int?=null)
 data class State(val tasks: List<Task> = emptyList(), val goals: List<Goal> = emptyList(), val checkins: List<Checkin> = emptyList(), val deletedSheetIds: Set<String> = emptySet(), val pendingSync: Map<String, Map<String,String>> = emptyMap(), val collections:Map<String,CollectionRecord> = emptyMap(), val collectionBase:Map<String,CollectionRecord> = emptyMap(), val collectionPending:Set<String> = emptySet(), val listOrder:List<String> = emptyList(), val taskAudit:List<TaskAudit> = emptyList())
+internal fun State.removeTask(task: Task): State {
+    val rawId = task.source["ID"]?.takeIf { it.isNotBlank() }
+        ?: task.id.takeIf { it.startsWith("sheet:") }?.removePrefix("sheet:")
+    return copy(
+        tasks = tasks.filterNot { it.id == task.id },
+        deletedSheetIds = if (rawId == null) deletedSheetIds else deletedSheetIds + "sheet:$rawId"
+    )
+}
+
 // Imported list names are preserved; only tasks and homework participate in planning.
 fun Task.listName():String = source["Список"]?.takeIf{it.isNotBlank()} ?: "タスク"
 fun Task.isActionable():Boolean = listName() in setOf("タスク","宿題")
@@ -59,7 +82,8 @@ fun reschedule(task: Task, occurrence: LocalDate, target: LocalDate): List<Task>
     if(task.unscheduled) return listOf(task.copy(date=target,unscheduled=false))
     if (target == occurrence) return listOf(task)
     return if (task.repeat == Repeat.NONE) listOf(task.copy(date = target)) else {
-        val moved = task.copy(id = UUID.randomUUID().toString(), date = target, repeat = Repeat.NONE, completed = emptySet(), skipped = emptySet(), interval=1, weekdays=emptySet(), until=null, maxOccurrences=null, monthDay=null, monthWeek=null, monthWeekday=null, source=emptyMap())
+        val list = task.source.filterKeys { it == "Список" || it == "ID списка (источник)" }
+        val moved = task.copy(id = UUID.randomUUID().toString(), date = target, repeat = Repeat.NONE, completed = emptySet(), skipped = emptySet(), interval=1, weekdays=emptySet(), until=null, maxOccurrences=null, monthDay=null, monthWeek=null, monthWeekday=null, source=list)
         listOf(task.copy(skipped = task.skipped + occurrence), moved)
     }
 }

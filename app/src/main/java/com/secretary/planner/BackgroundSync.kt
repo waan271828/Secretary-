@@ -41,8 +41,7 @@ class SheetsWorker(context:Context,params:WorkerParameters):Worker(context,param
                 var state=store.load()
                 fun persist(next:State):Boolean{
                     if(next==state)return !AppPresence.active
-                    if(!store.updateInactive(state,next))return false
-                    state=next
+                    state = store.updateInactive(state, next) ?: return false
                     return true
                 }
                 val pulled=connection.fetch()
@@ -54,7 +53,7 @@ class SheetsWorker(context:Context,params:WorkerParameters):Worker(context,param
                     val merged=CollectionCatalog.merge(state,pulled.catalog)
                     if(!persist(merged.first))return Result.retry()
                     conflicts+=merged.second.size
-                    if(connection.twoWay)for(id in state.collectionPending.take(30)){
+                    if(connection.twoWay)for(id in state.collectionPending){
                         if(merged.second.any{it.id==id})continue
                         if(AppPresence.active||isStopped)return Result.retry()
                         val record=state.collections[id]?:continue
@@ -64,7 +63,7 @@ class SheetsWorker(context:Context,params:WorkerParameters):Worker(context,param
                         if(saved.id!=id||!persist(CollectionCatalog.acknowledge(state,record,saved)))return Result.retry()
                     }
                 }
-                if(connection.twoWay&&pulled.protocol==2)for(id in state.pendingSync.keys.take(30)){
+                if(connection.twoWay&&pulled.protocol==2)for(id in state.pendingSync.keys){
                     if(AppPresence.active||isStopped)return Result.retry()
                     val sent=state.tasks.find{it.id==id}
                     val key="sheet:"+id.removePrefix("sheet:")

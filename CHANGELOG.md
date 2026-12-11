@@ -2,6 +2,22 @@
 
 Historical release notes below describe each release at its time, not current limitations.
 
+## v0.25.1 — Daily planning and sync fixes
+
+- Complete or reopen one-off tasks from the task library, including completed items without a date. Scroll through filters on narrow screens.
+- Keep the first completed occurrence of a repeating task in its history while leaving the series open. Postponed homework retains its original list.
+- Preserve pending edits and deletions when importing CSV. Repeated imports recognize tasks originally created on the phone.
+- Continue background synchronization from the exact state saved to disk, including its audit history. A queue of conflicts no longer prevents later items from syncing.
+- Count scheduled recovery in weekly capacity, advance Today after midnight, and offer current dates when rescheduling the backlog.
+- Route focus notifications to the timer, exclude completed one-off tasks from its picker, and consume widget shortcuts once.
+- Offer Today and Tomorrow when moving a task. Recognize postponed reminders as new time slots and handle alarms delivered shortly after midnight.
+- Move file imports and exports off the UI thread. Pause refresh during backup confirmation and guard against stale deletes after resuming.
+- Detect a task changed by sync while its editor was open. Restore the audit history belonging to the selected backup.
+
+## v0.25.0 — Adaptive planning
+
+Use check-ins, focus records and existing commitments to estimate remaining capacity and suggest flexible work to move. Automatic moves and proactive alerts are optional.
+
 ## v0.24.1 — Widgets, focus and AI attachments
 Remember explicit account/Sheets endpoint-specific automatic memory approval, refresh on foreground entry and before first chat after account switch. Focus/rest use configured durations; minimalist transparent play control and nearby check-in. Rest supports existing short/long cycles. Restyle Today widget, add interactive Pomodoro countdown, new task and check-in shortcuts, and daily progress widget; use native RemoteViews with gradient backgrounds and actual timer/task data. Add user-selected JPEG/PNG/WebP, PDF and UTF-8 text attachments to AI requests; 4 files, 4 MB each, 8 MB total, text files up to 100 KB; attachment bytes not kept in chat archive. Model/provider compatibility and device behavior need live verification.
 

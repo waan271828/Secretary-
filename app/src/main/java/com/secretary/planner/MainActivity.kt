@@ -72,7 +72,7 @@ internal fun Repeat.label() = when(this) { Repeat.NONE -> tr("Does not repeat","
 class MainActivity: ComponentActivity() {
     internal var widgetRoute by mutableStateOf<String?>(null);private set
     private fun acceptRoute(i:android.content.Intent?){widgetRoute=i?.getStringExtra("secretary_screen")?.takeIf{it in setOf("today","add","focus","ai","sync","checkin","progress")}}
-    internal fun clearWidgetRoute(){widgetRoute=null}
+    internal fun clearWidgetRoute(){widgetRoute=null;intent.removeExtra("secretary_screen")}
     override fun onNewIntent(intent:android.content.Intent){super.onNewIntent(intent);setIntent(intent);acceptRoute(intent)}
     override fun onStart(){synchronized(AppPresence.lock){AppPresence.active=true};super.onStart()}
     override fun onStop(){super.onStop();synchronized(AppPresence.lock){AppPresence.active=false};BackgroundSync.schedule(this,immediate=true)}
@@ -101,13 +101,14 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable private fun Secretary(store: Store, initial: State, loadError: String?) {
     var state by remember { mutableStateOf(initial) }
-    var tab by remember { mutableStateOf(0) }
+    var tab by remember { mutableIntStateOf(0) }
     var showDone by remember { mutableStateOf(false) }
     var showBacklog by remember { mutableStateOf(false) }
     var showOtherFocusTasks by remember { mutableStateOf(false) }
     var showSuggestions by remember { mutableStateOf(false) }
     var proactivePriorityPicker by remember{mutableStateOf(false)}
-    var day by remember { mutableStateOf(LocalDate.now()) }
+    var currentDate by remember { mutableStateOf(LocalDate.now()) }
+    var day by remember { mutableStateOf(currentDate) }
     var month by remember { mutableStateOf(YearMonth.from(day)) }
     var editor by remember { mutableStateOf<Task?>(null) }
     var editOpen by remember { mutableStateOf(false) }
@@ -160,10 +161,18 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
         val observer=LifecycleEventObserver{_,event->
             if(event==Lifecycle.Event.ON_STOP){foreground=false;refreshJob?.cancel()}
             if(event==Lifecycle.Event.ON_START){
-                if(!saveFailed&&!readBlocked)runCatching{store.load()}.onSuccess{state=it}
+                if(!saveFailed&&!readBlocked)runCatching{store.load()}.onSuccess{
+                    state=it
+                    sheets.pendingCount=it.pendingSync.size+it.collectionPending.size
+                    syncConflicts=syncConflicts.filter { conflict -> conflict.id in it.pendingSync }
+                    collectionConflicts=collectionConflicts.filter { conflict -> conflict.id in it.collectionPending }
+                }.onFailure {
+                    readBlocked = true
+                    error = tr("Could not reload saved data. Reopen Secretary or restore a backup.","保存したデータを読み込めません。再起動するかバックアップを復元してください。")
+                }
                 foreground=true
                 timer.reload();timer.tick()
-                DeviceFeatures.refresh(context,state)
+                if (!readBlocked) DeviceFeatures.refresh(context,state)
                 BackgroundSync.schedule(context)
             }
         }
@@ -173,7 +182,8 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
     fun commit(next: State, recovery: Boolean = false, track: Boolean = false, origin:String="Manual"): Boolean {
         if (readBlocked && !recovery) { error = tr("Restore a backup before saving.","保存する前にバックアップを復元してください。"); return false }
         val version=++saveVersion
-        val audited=next.copy(taskAudit=(state.taskAudit+next.taskAudit+TaskAudit.diff(state.tasks,next.tasks,if(track)origin else "Sync / import")).distinct())
+        val audited = if (recovery) next else next.copy(taskAudit = next.taskAudit +
+            TaskAudit.diff(state.tasks, next.tasks, if (track) origin else "Sync / import"))
         val preserved=if(track)CollectionCatalog.preserveLastItem(state,audited)else audited
         val updated=if(track&&sheets.configured)TwoWaySync.track(state,preserved) else preserved
         state=updated
@@ -189,7 +199,7 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
         return true
     }
     fun refreshSheets() {
-        if(!foreground || readBlocked || saveFailed || sheets.busy || !sheets.configured)return
+        if(!foreground || readBlocked || saveFailed || sheets.busy || !sheets.configured || importCandidate != null)return
         sheets.busy=true
         refreshJob=scope.launch {
             try {
@@ -202,7 +212,7 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
                     if(merged.first!=state)commit(merged.first)
                     collectionConflicts=merged.second
                     if(sheets.twoWay){
-                        for(id in state.collectionPending.toList().take(30)){
+                        for(id in state.collectionPending.toList()){
                             if(collectionConflicts.any{it.id==id})continue
                             val sent=state.collections[id]?:continue
                             val expected=state.collectionBase[id]
@@ -219,7 +229,7 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
                 var pushed=0
                 if(sheets.twoWay && pulled.protocol!=2)throw SheetsFailure("Update Apps Script to v2")
                 if(sheets.twoWay){
-                    for(id in state.pendingSync.keys.toList().take(50)){
+                    for(id in state.pendingSync.keys.toList()){
                         val base=state.pendingSync[id]?:continue
                         val sent=state.tasks.find{it.id==id}
                         val remoteId="sheet:"+id.removePrefix("sheet:")
@@ -264,13 +274,13 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
     }
     LaunchedEffect(Unit){
         sheets.pendingCount=state.pendingSync.size+state.collectionPending.size
-        DeviceFeatures.refresh(context,state)
+        if (!readBlocked) DeviceFeatures.refresh(context,state)
         BackgroundSync.schedule(context)
         if(sheets.autoRefresh && sheets.configured && !readBlocked)refreshSheets()
     }
     // Sync only in the foreground composition. A failed request uses bounded backoff.
-    LaunchedEffect(state.pendingSync,state.collectionPending,collectionConflicts,catalogSupported,sheets.twoWay,sheets.autoRefresh,sheets.busy,sheets.endpoint,sheets.failureCount,saveFailed,readBlocked,foreground){
-        if(!foreground||!sheets.configured||sheets.busy||saveFailed||readBlocked)return@LaunchedEffect
+    LaunchedEffect(state.pendingSync,state.collectionPending,collectionConflicts,catalogSupported,sheets.twoWay,sheets.autoRefresh,sheets.busy,sheets.endpoint,sheets.failureCount,saveFailed,readBlocked,foreground,importCandidate){
+        if(!foreground||!sheets.configured||sheets.busy||saveFailed||readBlocked||importCandidate!=null)return@LaunchedEffect
         val hasPending=sheets.twoWay && (state.pendingSync.keys.any{id->syncConflicts.none{it.id==id}} || (catalogSupported!=false&&state.collectionPending.any{id->collectionConflicts.none{it.id==id}}))
         if(hasPending||sheets.autoRefresh){
             val wait=if(sheets.failureCount>0)(15000L shl (sheets.failureCount-1).coerceIn(0,3)) else if(hasPending)5000L else 60000L
@@ -319,13 +329,38 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
         }
     }
     val export = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
-        if (uri != null) runCatching { context.contentResolver.openOutputStream(uri)?.use { it.write(Store.encode(state).toByteArray(Charsets.UTF_8)) } ?: throw IllegalStateException(tr("Could not open file","ファイルを開けませんでした")) }.onFailure { error = tr("Could not export backup.","バックアップを保存できませんでした。") }
+        if (uri != null) scope.launch {
+            val snapshot = state
+            try {
+                withContext(Dispatchers.IO) {
+                    requireNotNull(context.contentResolver.openOutputStream(uri, "wt")).use {
+                        it.write(Store.encode(snapshot).toByteArray(Charsets.UTF_8))
+                    }
+                }
+                snackbar.showSnackbar(tr("Backup saved","バックアップを保存しました"))
+            } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+            catch (e: Exception) { error = tr("Could not export backup.","バックアップを保存できませんでした。") }
+        }
     }
     val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) runCatching { context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { Store.decode(it.readText()) } ?: throw IllegalStateException(tr("Could not open file","ファイルを開けませんでした")) }.onSuccess { importCandidate = it }.onFailure { error = tr("Could not import backup.","バックアップを読み込めませんでした。") }
+        if (uri != null) scope.launch {
+            try {
+                importCandidate = withContext(Dispatchers.IO) {
+                    requireNotNull(context.contentResolver.openInputStream(uri)).bufferedReader().use { Store.decode(it.readText()) }
+                }
+            } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+            catch (e: Exception) { error = tr("Could not import backup.","バックアップを読み込めませんでした。") }
+        }
     }
     val sheetLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if(uri != null) runCatching { context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { SheetImport.decode(it.readText()) } ?: error(tr("Could not open CSV","CSVを開けませんでした")) }.onSuccess { sheetCandidate = it }.onFailure { error = tr("Could not import CSV. Check the format.","CSVの形式を確認してください。") }
+        if (uri != null) scope.launch {
+            try {
+                sheetCandidate = withContext(Dispatchers.IO) {
+                    requireNotNull(context.contentResolver.openInputStream(uri)).bufferedReader().use { SheetImport.decode(it.readText()) }
+                }
+            } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+            catch (e: Exception) { error = tr("Could not import CSV. Check the format.","CSVの形式を確認してください。") }
+        }
     }
     val actionable=remember(state.tasks){state.tasks.filter{it.isActionable()}}
     val referenceItems=remember(state.tasks){state.tasks.filterNot{it.isActionable()}}
@@ -393,7 +428,7 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
                 val indicatorWidth=minOf(56.dp,(cell-6.dp).coerceAtLeast(24.dp))
                 val selectedIndex=destinations.indexOfFirst{it.tab==flowSelected(tab)}.coerceAtLeast(0)
                 val indicatorX by animateDpAsState(cell*selectedIndex+(cell-indicatorWidth)/2,secretarySpring(),label="navigation indicator")
-                Box(Modifier.offset(x=indicatorX,y=3.dp).size(width=indicatorWidth,height=34.dp).clip(CircleShape).background(lavender))
+                Box(Modifier.offset { androidx.compose.ui.unit.IntOffset(indicatorX.roundToPx(),3.dp.roundToPx()) }.size(width=indicatorWidth,height=34.dp).clip(CircleShape).background(lavender))
                 Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
                     destinations.forEach{d->
                         val selected=flowSelected(tab)==d.tab
@@ -417,7 +452,17 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
     }, floatingActionButton = { AnimatedVisibility(visible=!aiSettings&&(tab in 1..2 || tab==6 || (tab==0 && day!=LocalDate.now())),enter=scaleIn(secretarySpring(),initialScale=.72f)+fadeIn(secretaryTween(180)),exit=scaleOut(secretaryTween(170),targetScale=.78f)+fadeOut(secretaryTween(130))){ FloatingActionButton(onClick = { if(tab == 2) { goalEdit = null; goalOpen = true } else { editor = null; editOpen = true } }, containerColor = lavender, contentColor = secretaryColorScheme.onPrimary,shape=CircleShape) { Icon(Icons.Default.Add,contentDescription=tr("Add","追加")) } } }) { padding ->
         if(tab==7&&!aiSettings) ReferenceLists(referenceItems,CollectionCatalog.visibleRecords(state),state.listOrder,state.pendingSync.keys,state.collectionPending,collectionConflicts,catalogSupported,Modifier.padding(padding).secretaryArrival(tab),onExit={tab=8},saveOrder={order->commit(state.copy(listOrder=order))},save={t->commit(state.copy(tasks=state.tasks.filterNot{it.id==t.id}+t),track=true)},remove={remove=it},changeCollection={record->commit(CollectionCatalog.change(state,record))},resolveCollection={conflict,keep->commit(CollectionCatalog.resolve(state,conflict,keep));collectionConflicts=collectionConflicts.filterNot{it.id==conflict.id}})
         else if(tab==5||aiSettings) Box(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).imePadding().padding(horizontal=16.dp)){ChatGptConnectionPanel(state,timer,dayFocus,protectedFocusIds(),lastAiChanges.isNotEmpty(),settingsOnly=aiSettings,onOpenSettings={aiSettingsFromChat=true;settingsPage="ai";settings=true},sharedSession=sharedAiSession,undo={val next=AiPlanner.undo(state,lastAiChanges,protectedFocusIds());if(next!=null&&commit(next,track=true,origin="AI undo")){lastAiChanges=emptyList();true}else false}){proposal,selected->val next=AiPlanner.apply(state,proposal,selected,protectedFocusIds());if(next!=null&&commit(next,track=true,origin="AI")){lastAiChanges=selected.sorted().map{proposal.changes[it]};true}else false}}
-        else if(tab==6) TaskLibrary(actionable,state.pendingSync.keys,Modifier.padding(padding).secretaryArrival(tab),edit={editor=it;editOpen=true},openDay={task->day=if(task.repeat!=Repeat.NONE&&task.occurs(LocalDate.now()))LocalDate.now()else task.date;month=YearMonth.from(day);tab=1},remove={remove=it})
+        else if(tab==6) TaskLibrary(
+            actionable, state.pendingSync.keys, Modifier.padding(padding).secretaryArrival(tab),
+            edit={editor=it;editOpen=true},
+            openDay={task->
+                day=if(task.repeat!=Repeat.NONE&&task.occurs(LocalDate.now())) LocalDate.now() else task.date
+                month=YearMonth.from(day)
+                tab=1
+            },
+            remove={remove=it},
+            toggle={task->toggleTask(task.id,task.date)}
+        )
         else {
         key(tab){
         val screen=tab
@@ -492,7 +537,7 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
                         AdaptiveCard(adaptiveLoad,adaptivePlan,focusBusy,{adaptivePreview=adaptivePlan},{checkOpen=true},{dayFocus.choose(displayDay,adaptivePlan.priorities);dayFocus.setEnabled(displayDay,true)})
                     }
                     if(screen==0&&displayDay==LocalDate.now()&&proactive.enabled)item{
-                        val tracked=Analytics.build(state,displayDay,1,timer.records(),timer::minutes,dayFocus::enabled).days.single()
+                        val tracked=Analytics.build(state,displayDay,1,adaptiveRecords,timer::minutes,dayFocus::enabled).days.single()
                         val nudges=Proactive.review(state,displayDay,priorityIds,focusRequested,tracked.work,tracked.recordedRest).filterNot{proactive.hidden(displayDay,it.kind)}
                         ProactiveCard(nudges,{kind->when(kind){
                             NudgeKind.CHECK_IN->checkOpen=true
@@ -572,14 +617,53 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
         }
     }
     if(androidOpen) AndroidControls(context,{androidOpen=false},{DeviceFeatures.refresh(context,state);BackgroundSync.schedule(context)})
-    if(editOpen) TaskEditor(editor, day, { editOpen = false }, { t -> if(commit(state.copy(tasks = state.tasks.filterNot { it.id == t.id } + t),track=true))editOpen = false })
+    fun taskStillCurrent(original: Task): Boolean {
+        if (state.tasks.find { it.id == original.id } == original) return true
+        error = tr("This task changed. Open it again to see the latest version.","タスクが変更されました。開き直して最新版を確認してください。")
+        return false
+    }
+    if(editOpen) TaskEditor(editor, day, { editOpen = false }, { t ->
+        val original = editor
+        if (original != null && !taskStillCurrent(original)) editOpen = false
+        else if(commit(state.copy(tasks = state.tasks.filterNot { it.id == t.id } + t),track=true)) editOpen = false
+    })
     if(checkOpen) CheckEditor(day,state.checkins.find { it.date == day }, { checkOpen = false }, { c -> commit(state.copy(checkins = state.checkins.filterNot { it.date == c.date } + c)); checkOpen = false })
     if(goalOpen) GoalEditor(goalEdit,{ goalOpen = false }, { g -> if(commit(state.copy(goals = state.goals.filterNot { it.id == g.id } + g)))goalOpen = false })
     linkGoal?.let{id->state.goals.find{it.id==id}?.let{g->GoalTaskLinks(g,state.tasks,{linkGoal=null},{ids->if(commit(state.copy(goals=state.goals.map{if(it.id==id)it.copy(taskIds=ids)else it})))linkGoal=null})}}
     removeGoal?.let { g -> AlertDialog(onDismissRequest = { removeGoal = null }, title = { Text(tr("Delete goal?","目標を削除しますか？")) }, text = { Text(g.title+"\n"+tr("Linked tasks will not be deleted.","連携タスクは削除されません。")) }, confirmButton = { TextButton(onClick = { commit(state.copy(goals = state.goals.filterNot { it.id == g.id })); removeGoal = null }) { Text(tr("Delete","削除")) } }, dismissButton = { TextButton(onClick = { removeGoal = null }) { Text(tr("Cancel","キャンセル")) } }) }
-    move?.let { t -> val occurrence = if(t.occurs(day)) day else t.date; MoveDialog(occurrence, { move = null }, { target -> commit(state.copy(tasks = state.tasks.filterNot { it.id == t.id } + reschedule(t,occurrence,target)),track=true); move = null }) }
-    remove?.let { t -> AlertDialog(onDismissRequest = { remove = null }, title = { Text(if(t.isActionable())tr("Delete task?","タスクを削除しますか？")else tr("Delete list item?","項目を削除しますか？")) }, text = { Text(if(t.repeat == Repeat.NONE) t.displayTitle() else t.displayTitle()+"\n"+tr("The entire series and its history will be deleted.","シリーズと履歴がすべて削除されます。")) }, confirmButton = { TextButton(onClick = { commit(state.copy(tasks = state.tasks.filterNot { it.id == t.id },deletedSheetIds=if(t.id.startsWith("sheet:"))state.deletedSheetIds+t.id else state.deletedSheetIds),track=true); remove = null }) { Text(tr("Delete","削除")) } }, dismissButton = { TextButton(onClick = { remove = null }) { Text(tr("Cancel","キャンセル")) } }) }
-    LaunchedEffect(timer,foreground) { while(foreground) { timer.tick();openFocus.tick();adaptiveMinute=LocalTime.now().withSecond(0).withNano(0); kotlinx.coroutines.delay(500L) } }
+    move?.let { t ->
+        val occurrence = if(t.occurs(day)) day else t.date
+        MoveDialog(maxOf(LocalDate.now(), occurrence), { move = null }, { target ->
+            if (taskStillCurrent(t)) commit(state.copy(tasks = state.tasks.filterNot { it.id == t.id } + reschedule(t,occurrence,target)),track=true)
+            move = null
+        })
+    }
+    remove?.let { t ->
+        AlertDialog(onDismissRequest = { remove = null },
+            title = { Text(if(t.isActionable())tr("Delete task?","タスクを削除しますか？")else tr("Delete list item?","項目を削除しますか？")) },
+            text = { Text(if(t.repeat == Repeat.NONE) t.displayTitle() else t.displayTitle()+"\n"+tr("The entire series and its history will be deleted.","シリーズと履歴がすべて削除されます。")) },
+            confirmButton = { TextButton(onClick = {
+                if (taskStillCurrent(t)) commit(state.removeTask(t), track=true)
+                remove = null
+            }) { Text(tr("Delete","削除")) } },
+            dismissButton = { TextButton(onClick = { remove = null }) { Text(tr("Cancel","キャンセル")) } })
+    }
+    LaunchedEffect(timer,foreground) {
+        while(foreground) {
+            timer.tick()
+            openFocus.tick()
+            val now = java.time.LocalDateTime.now()
+            adaptiveMinute = now.toLocalTime().withSecond(0).withNano(0)
+            if (currentDate != now.toLocalDate() && !editOpen && !checkOpen && move == null && !planOpen && !weekPlanOpen) {
+                if (tab == 0 && day == currentDate) {
+                    day = now.toLocalDate()
+                    month = YearMonth.from(day)
+                }
+                currentDate = now.toLocalDate()
+            }
+            delay(500L)
+        }
+    }
     if(settings&&!aiSettings){
         val closeSettings={if(settingsPage=="hub")settings=false else settingsPage="hub"}
         when(settingsPage){
@@ -640,7 +724,14 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
             }
         },confirmButton={TextButton(enabled=plan.added+plan.updated>0,onClick={if(commit(state.copy(tasks=plan.tasks)))sheetCandidate=null}){Text(tr("Apply refresh","更新を適用"))}},dismissButton={TextButton(onClick={sheetCandidate=null}){Text(tr("Close","閉じる"))}})
     }
-    importCandidate?.let { candidate -> AlertDialog(onDismissRequest = { importCandidate = null }, title = { Text(tr("Restore backup?","バックアップを復元しますか？")) }, text = { Text(tr("Current data will be replaced.","現在のデータが置き換えられます。")+" "+tr("Tasks","タスク")+": ${candidate.tasks.size} · "+tr("Goals","目標")+": ${candidate.goals.size} · "+tr("Check-ins","振り返り")+": ${candidate.checkins.size}") }, confirmButton = { TextButton(onClick = { commit(candidate,true); importCandidate = null }) { Text(tr("Replace","置き換える")) } }, dismissButton = { TextButton(onClick = { importCandidate = null }) { Text(tr("Cancel","キャンセル")) } }) }
+    importCandidate?.let { candidate -> AlertDialog(onDismissRequest = { importCandidate = null }, title = { Text(tr("Restore backup?","バックアップを復元しますか？")) }, text = { Text(tr("Current data will be replaced.","現在のデータが置き換えられます。")+" "+tr("Tasks","タスク")+": ${candidate.tasks.size} · "+tr("Goals","目標")+": ${candidate.goals.size} · "+tr("Check-ins","振り返り")+": ${candidate.checkins.size}") }, confirmButton = { TextButton(enabled = !sheets.busy, onClick = {
+            if (commit(candidate, recovery=true)) {
+                syncConflicts = emptyList()
+                collectionConflicts = emptyList()
+                lastAiChanges = emptyList()
+                importCandidate = null
+            }
+        }) { Text(tr("Replace","置き換える")) } }, dismissButton = { TextButton(onClick = { importCandidate = null }) { Text(tr("Cancel","キャンセル")) } }) }
     error?.let { e -> AlertDialog(onDismissRequest = { error = null }, title = { Text(tr("Error","エラー")) }, text = { Text(e) }, confirmButton = { TextButton(onClick = { error = null; if(saveFailed)commit(state,true) }) { Text(if(saveFailed)tr("Retry saving","保存を再試行") else "OK") } }) }
 }
 
@@ -693,7 +784,28 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
 
 @Composable private fun Field(value: String, change: (String)->Unit, label: String, numeric: Boolean=false) { OutlinedTextField(value=value,onValueChange=change,label={Text(label)},shape=RoundedCornerShape(18.dp),modifier=Modifier.fillMaxWidth(),singleLine=true,keyboardOptions=KeyboardOptions(keyboardType=if(numeric) KeyboardType.Number else KeyboardType.Text)) }
 @Composable private fun <T> Choice(label: String, options: List<T>, current: T, show: (T)->String, change: (T)->Unit) { var open by remember { mutableStateOf(false) }; Box { OutlinedButton(onClick={open=true},modifier=Modifier.fillMaxWidth()) { Text("$label: ${show(current)}") }; DropdownMenu(expanded=open,onDismissRequest={open=false}) { options.forEach { value -> DropdownMenuItem(text={Text(show(value))},onClick={change(value);open=false}) } } } }
-@Composable private fun MoveDialog(day: LocalDate, dismiss: ()->Unit, save: (LocalDate)->Unit) { var target by remember { mutableStateOf(day.plusDays(1).toString()) }; var err by remember { mutableStateOf("") }; AlertDialog(onDismissRequest=dismiss,title={Text(tr("Reschedule task","タスクの日付を変更"))},text={Column { Text(tr("Only the selected occurrence is moved.","選択した回のみ変更します。")); Field(target,{target=it},tr("Date YYYY-MM-DD","日付 YYYY-MM-DD")); if(err.isNotBlank()) Text(err,color=secretaryColorScheme.error) }},confirmButton={TextButton(onClick={runCatching{LocalDate.parse(target.trim())}.onSuccess(save).onFailure{err=tr("Invalid date","無効な日付")}}){Text(tr("Reschedule","日付を変更"))}},dismissButton={TextButton(onClick=dismiss){Text(tr("Cancel","キャンセル"))}}) }
+@Composable private fun MoveDialog(day: LocalDate, dismiss: ()->Unit, save: (LocalDate)->Unit) {
+    val today = LocalDate.now()
+    var target by remember(day) { mutableStateOf(day.plusDays(1).toString()) }
+    val parsed = runCatching { LocalDate.parse(target.trim()) }.getOrNull()
+    AlertDialog(
+        onDismissRequest = dismiss,
+        title = { Text(tr("Reschedule task","タスクの日付を変更")) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(tr("Only the selected occurrence is moved.","選択した回のみ変更します。"))
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    FilterChip(parsed == today, { target = today.toString() }, label = { Text(tr("Today","今日")) })
+                    FilterChip(parsed == today.plusDays(1), { target = today.plusDays(1).toString() }, label = { Text(tr("Tomorrow","明日")) })
+                }
+                Field(target, { target = it }, tr("Date YYYY-MM-DD","日付 YYYY-MM-DD"))
+                if (parsed == null) Text(tr("Invalid date","無効な日付"), color=secretaryColorScheme.error)
+            }
+        },
+        confirmButton = { TextButton(enabled=parsed != null, onClick={ parsed?.let(save) }) { Text(tr("Reschedule","日付を変更")) } },
+        dismissButton = { TextButton(onClick=dismiss) { Text(tr("Cancel","キャンセル")) } }
+    )
+}
 @Composable private fun GoalEditor(goal:Goal?,dismiss:()->Unit,save:(Goal)->Unit){
     var title by remember{mutableStateOf(goal?.title.orEmpty())}
     var target by remember{mutableStateOf((goal?.target?:600).toString())}
