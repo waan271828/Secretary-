@@ -32,31 +32,57 @@ import java.time.format.FormatStyle
 import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class,ExperimentalLayoutApi::class)
-@Composable internal fun TaskEditor(task:Task?,day:LocalDate,dismiss:()->Unit,save:(Task)->Unit){
+@Composable internal fun TaskEditor(task:Task?,day:LocalDate,seed:String,dismiss:()->Unit,save:(Task)->Unit){
     var reminder by rememberSaveable{mutableStateOf(task?.reminder?:false)}
-    var title by rememberSaveable{mutableStateOf(task?.title.orEmpty())}
-    var english by rememberSaveable{mutableStateOf(task?.english.orEmpty())}
+    var title by rememberSaveable{mutableStateOf(task?.title ?: seed)}
+    val context = LocalContext.current
+    val prefs = remember { context.getSharedPreferences("secretary-settings",android.content.Context.MODE_PRIVATE) }
+    val presets = durationChoices(prefs.getString("times",DEFAULT_TIMES).orEmpty()).orEmpty()
+    val hidden = prefs.getStringSet("hiddenCategories",emptySet()).orEmpty()
+    val defaults = task?.details ?: TaskDetails()
+    var habit by rememberSaveable { mutableStateOf(task?.dailyHabit()==true) }
+    var category by rememberSaveable { mutableStateOf(defaults.category) }
+    var description by rememberSaveable { mutableStateOf(defaults.description) }
+    var difficulty by rememberSaveable { mutableIntStateOf(defaults.difficulty) }
+    var exclude by rememberSaveable { mutableStateOf(defaults.exclude) }
+    var editedDescription by rememberSaveable { mutableStateOf(false) }
+    val extras = categories(prefs.getString("categories","").orEmpty()+ "\n" + defaults.category)
+    val fallback = offlineAdvice(title,reminder,habit)
+    var online by remember(title,habit,reminder) { mutableStateOf<TaskAdvice?>(null) }
+    var loading by remember { mutableStateOf(false) }
+    val advice = online ?: fallback
     var date by rememberSaveable{mutableStateOf(if(task?.unscheduled==true)null else task?.date?:day)}
     var time by rememberSaveable{mutableStateOf(task?.time)}
-    var mins by rememberSaveable{mutableStateOf((task?.minutes?:30).toString())}
+    var mins by rememberSaveable{mutableStateOf(task?.minutes?.takeIf{it>0}?.toString().orEmpty())}
     var area by rememberSaveable{mutableStateOf(task?.area?:Area.OTHER)}
     var repeat by rememberSaveable{mutableStateOf(task?.repeat?:Repeat.NONE)}
     var priority by rememberSaveable{mutableIntStateOf(task?.priority?:2)}
     var interval by rememberSaveable{mutableStateOf((task?.interval?:1).toString())}
     var weekdays by rememberSaveable{mutableStateOf(task?.weekdays?:emptySet())}
     var picker by remember{mutableStateOf("")}
-    var showTranslation by rememberSaveable{mutableStateOf(english.isNotBlank())}
+    LaunchedEffect(title,habit,reminder,appLanguage) {
+        loading=false
+        if (title.isBlank() || !prefs.getBoolean("taskAi",false)) return@LaunchedEffect
+        if (description.isNotBlank() && (reminder || (mins.isNotBlank() && difficulty>0))) return@LaunchedEffect
+        kotlinx.coroutines.delay(if(task?.title==title) 100L else 1200L)
+        loading=true
+        val type=if(habit) "habit" else if(reminder) "reminder" else "task"
+        online=taskAdvice(context,title,type,appLanguage)
+        loading=false
+    }
+    val proposedText=if (title.isBlank() || editedDescription || description.isNotEmpty()) description else advice.description
     val history=task?.completed?.isNotEmpty()==true
     val locale=Locale.forLanguageTag(appLanguage)
     val today=LocalDate.now()
-    val duration=if(reminder)0 else mins.toIntOrNull()
+    val duration=if(reminder)0 else if(mins.isBlank()) advice.minutes else mins.toIntOrNull()
     val every=interval.toIntOrNull()
     val valid=title.isNotBlank()&&duration!=null&&duration in 0..1440&&(repeat==Repeat.NONE||(date!=null&&every!=null&&every in 1..10000))
     fun submit(){
         val anchor=date?:LocalDate.of(1970,1,1)
         val preserve=task!=null&&task.repeat==repeat
         save((task?:Task(title=title,date=anchor)).copy(
-            title=title.trim(),english=english.trim(),date=anchor,time=time.takeIf { date != null },minutes=duration?:0,reminder=reminder,area=area,repeat=repeat,priority=priority,
+            details=TaskDetails(habit,proposedText.trim(),if(reminder) 0 else difficulty.takeIf{it>0} ?: advice.difficulty,category,exclude),
+            title=title.trim(),date=anchor,time=time.takeIf { date != null },minutes=duration?:0,reminder=reminder,area=area,repeat=repeat,priority=priority,
             unscheduled=date==null,interval=if(history)task?.interval?:1 else if(repeat==Repeat.NONE)1 else every?:1,
             weekdays=if(history)task?.weekdays?:emptySet() else if(repeat==Repeat.WEEKLY)weekdays else emptySet(),
             until=if(preserve)task?.until else null,maxOccurrences=if(preserve)task?.maxOccurrences else null,
@@ -64,9 +90,11 @@ import java.util.Locale
         ))
     }
     val initialDate = if(task?.unscheduled==true) null else task?.date ?: day
-    val dirty = title != task?.title.orEmpty() || english != task?.english.orEmpty() ||
+    val dirty = title != (task?.title ?: seed) || description != defaults.description ||
+        habit != (task?.dailyHabit()==true) || category != defaults.category ||
+        difficulty != defaults.difficulty || exclude != defaults.exclude ||
         reminder != (task?.reminder ?: false) || date != initialDate || time != task?.time ||
-        mins != (task?.minutes ?: 30).toString() || area != (task?.area ?: Area.OTHER) ||
+        mins != task?.minutes?.takeIf{it>0}?.toString().orEmpty() || area != (task?.area ?: Area.OTHER) ||
         repeat != (task?.repeat ?: Repeat.NONE) || priority != (task?.priority ?: 2) ||
         interval != (task?.interval ?: 1).toString() || weekdays != task?.weekdays.orEmpty()
     var discard by remember { mutableStateOf(false) }
@@ -84,14 +112,38 @@ import java.util.Locale
                     TextField(value=title,onValueChange={title=it},placeholder={Text(tr("What needs to be done?","何をしますか？"))},label={Text(tr("Task name","タスク名"))},
                         modifier=Modifier.fillMaxWidth().focusRequester(focus),shape=RoundedCornerShape(20.dp),textStyle=MaterialTheme.typography.titleLarge,
                         colors=TextFieldDefaults.colors(focusedIndicatorColor=androidx.compose.ui.graphics.Color.Transparent,unfocusedIndicatorColor=androidx.compose.ui.graphics.Color.Transparent),maxLines=3)
-                    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
-                        Icon(Icons.Default.NotificationsNone,null,Modifier.size(22.dp));Spacer(Modifier.width(12.dp));Column(Modifier.weight(1f)){Text(tr("Reminder","リマインダー"),style=MaterialTheme.typography.titleMedium);Text(tr("Exclude from planned work time","作業時間に含めない"),style=MaterialTheme.typography.bodySmall)};Switch(reminder,{reminder=it})
+                    FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                        FilterChip(!reminder && !habit,{reminder=false;habit=false},label={Text(tr("Task","タスク"))})
+                        FilterChip(reminder,{reminder=true;habit=false},label={Text(tr("Reminder","リマインダー"))})
+                        FilterChip(habit,{
+                            habit=true
+                            reminder=false
+                            if(date==null) date=today
+                            repeat=Repeat.DAILY
+                            interval="1"
+                        },enabled=!history || (repeat==Repeat.DAILY && interval=="1"),label={Text(tr("Habit","習慣"))})
                     }
+                    if (habit) {
+                        val streak=task?.streak(today) ?: Streak(0,0)
+                        Text(tr("Daily streak","連続日数")+" · "+streak.current+"   "+tr("Best","最高")+" · "+streak.best,
+                            style=MaterialTheme.typography.titleMedium,color=MaterialTheme.colorScheme.primary)
+                    }
+                    OutlinedTextField(proposedText,{
+                        description=it
+                        editedDescription=true
+                    },label={Text(tr("Description","説明"))},modifier=Modifier.fillMaxWidth(),minLines=2,maxLines=6,
+                        supportingText={if (!editedDescription && defaults.description.isBlank() && title.isNotBlank()) {
+                            Text(when {
+                                loading -> tr("Getting suggestions…","提案を取得中…")
+                                online!=null -> tr("ChatGPT suggestion","ChatGPTの提案")
+                                else -> tr("Offline suggestion","オフラインの提案")
+                            })
+                        }})
                     EditorGroup(tr("Schedule","スケジュール"),Icons.Default.DateRange){
                         FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp)){
                             FilterChip(selected=date==today,onClick={date=today},enabled=!history,label={Text(tr("Today","今日"))})
                             FilterChip(selected=date==today.plusDays(1),onClick={date=today.plusDays(1)},enabled=!history,label={Text(tr("Tomorrow","明日"))})
-                            FilterChip(selected=date==null,onClick={date=null;time=null;repeat=Repeat.NONE},enabled=!history,label={Text(tr("No date","日付なし"))})
+                            FilterChip(selected=date==null,onClick={date=null;time=null;repeat=Repeat.NONE},enabled=!history&&!habit,label={Text(tr("No date","日付なし"))})
                         }
                         EditorRow(Icons.Default.CalendarMonth,tr("Date","日付"),date?.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale))?:tr("Not scheduled","未設定"),enabled=!history){picker="date"}
                         EditorRow(Icons.Default.AccessTime,tr("Time","時刻"),time?.format(DateTimeFormatter.ofPattern("HH:mm"))?:tr("Any time","指定なし"),enabled=date!=null){picker="time"}
@@ -99,15 +151,32 @@ import java.util.Locale
                     }
                     if(!reminder) EditorGroup(tr("Duration","所要時間"),Icons.Default.Timer){
                         FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                            listOf(15,25,30,45,60,90).forEach{m->FilterChip(selected=duration==m,onClick={mins=m.toString()},label={Text(minutesLabel(m))})}
+                            presets.forEach{m->FilterChip(selected=duration==m,onClick={mins=m.toString()},label={Text(minutesLabel(m))})}
                         }
-                        OutlinedTextField(mins,{mins=it.filter(Char::isDigit).take(4)},label={Text(tr("Custom minutes","分数を指定"))},singleLine=true,keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number),isError=duration==null||duration !in 0..1440,modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(16.dp))
+                        OutlinedTextField(mins,{mins=it.filter(Char::isDigit).take(4)},placeholder={Text(minutesLabel(advice.minutes))},label={Text(if(mins.isBlank())tr("Estimated minutes","推定時間（分）")else tr("Custom minutes","分数を指定"))},singleLine=true,keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number),isError=duration==null||duration !in 0..1440,modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(16.dp))
                     }
-                    if(showTranslation)OutlinedTextField(english,{english=it},label={Text(tr("English translation (optional)","英語訳（任意）"))},modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(16.dp))
-                    else TextButton(onClick={showTranslation=true}){Icon(Icons.Default.Translate,null,Modifier.size(18.dp));Spacer(Modifier.width(8.dp));Text(tr("Add English translation","英語訳を追加"))}
+                    if (!reminder) {
+                        Text(tr("Difficulty","難易度"),style=MaterialTheme.typography.titleMedium)
+                        FlowRow(horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+                            listOf(tr("Easy","簡単"),tr("Moderate","普通"),tr("Hard","難しい")).forEachIndexed { i,label ->
+                                FilterChip((difficulty.takeIf{it>0} ?: advice.difficulty)==i+1,
+                                    {difficulty=if(difficulty==i+1) 0 else i+1},
+                                    label={Text(label + if(difficulty==0 && advice.difficulty==i+1) " · "+tr("Auto","自動") else "")})
+                            }
+                        }
+                        Row(verticalAlignment=Alignment.CenterVertically) {
+                            Text(tr("Exclude from suggestions","提案から除外"),Modifier.weight(1f))
+                            Switch(exclude,{exclude=it})
+                        }
+                    }
                     EditorGroup(tr("Category","カテゴリ"),Icons.Default.Label){
                         FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                            Area.entries.forEach{item->FilterChip(selected=area==item,onClick={area=item},label={Text(item.display())})}
+                            Area.entries.filter{it.name !in hidden || it==area}.forEach{item->
+                                FilterChip(selected=category.isBlank() && area==item,onClick={area=item;category=""},label={Text(item.display())})
+                            }
+                            extras.forEach { name ->
+                                FilterChip(category==name,{category=name;area=Area.OTHER},label={Text(name)})
+                            }
                         }
                     }
                     EditorGroup(tr("Priority","優先度"),Icons.Default.Flag){
@@ -115,7 +184,7 @@ import java.util.Locale
                             listOf(tr("Low","低"),tr("Medium","中"),tr("High","高")).forEachIndexed{i,label->FilterChip(selected=priority==i+1,onClick={priority=i+1},label={Text(label)},modifier=Modifier.weight(1f))}
                         }
                     }
-                    EditorGroup(tr("Repeat","繰り返し"),Icons.Default.Repeat){
+                    if(!habit) EditorGroup(tr("Repeat","繰り返し"),Icons.Default.Repeat){
                         FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp)){
                             Repeat.entries.forEach{r->FilterChip(selected=repeat==r,enabled=!history,onClick={repeat=r;if(r!=Repeat.NONE&&date==null)date=today},label={Text(r.label())})}
                         }

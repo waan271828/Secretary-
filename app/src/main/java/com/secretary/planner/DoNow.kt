@@ -6,10 +6,10 @@ import java.time.LocalTime
 internal data class NowTask(val task: Task, val occurrence: LocalDate, val upcoming: Boolean)
 
 internal fun suggestedTasks(
-    tasks: List<Task>, today: LocalDate, now: LocalTime, priorities: List<String>
+    tasks: List<Task>, today: LocalDate, now: LocalTime, priorities: List<String>, check: Checkin? = null
 ): List<NowTask> {
     val choices = tasks.mapNotNull { task ->
-        if (!task.isActionable() || task.reminder || task.area == Area.REST) return@mapNotNull null
+        if (!task.suggestible()) return@mapNotNull null
         val occurrence = when {
             task.unscheduled -> task.date
             task.occurs(today) -> today
@@ -41,6 +41,7 @@ internal fun suggestedTasks(
     return available.sortedWith(compareBy<NowTask> { rank(it) }
         .thenBy { priorities.indexOf(it.task.id).takeIf { i -> i >= 0 } ?: Int.MAX_VALUE }
         .thenBy { DailyPlanner.deadline(it.task) ?: LocalDate.MAX }
+        .thenBy { it.task.effortPenalty(check) }
         .thenByDescending { it.task.priority }
         .thenBy { it.occurrence }
         .thenBy { it.task.time ?: LocalTime.MAX })

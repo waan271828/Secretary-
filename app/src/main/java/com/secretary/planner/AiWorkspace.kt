@@ -141,7 +141,7 @@ private fun AiScope.label()=when(this){
         val sentAttachments=attachments.toList()
         val transcriptQuestion=if(sentAttachments.isEmpty())question else {val suffix="\n"+tr("Attachments: ","添付：")+sentAttachments.joinToString(", "){it.name};question.take((4000-suffix.length).coerceAtLeast(0))+suffix}
         val input=AiPlanner.input(question,data,if(selection.includeHistory)chat.turns else emptyList(),appLanguage)
-        val language=if(appLanguage=="ja")"Japanese" else "English"
+        val language=appLanguage
         pendingQuestion=transcriptQuestion;setAsking(true);status="";error=false;proposal=null;approved=emptySet();prompt=""
         scope.launch{
             try{
@@ -364,7 +364,7 @@ private fun AiScope.label()=when(this){
 }
 private fun describeAiTask(t:Task):String{
     val schedule=if(t.unscheduled)tr("Unscheduled","日付なし")else t.date.toString()+(t.time?.let{" "+it.toString()}?:"")
-    return listOf(t.title,t.english.takeIf{it.isNotBlank()}?: "",schedule,minutesLabel(t.minutes),t.area.display(),tr("Priority","優先度")+" "+t.priority).filter{it.isNotBlank()}.joinToString(" · ")
+    return listOf(t.title,schedule,minutesLabel(t.minutes),t.area.display(),tr("Priority","優先度")+" "+t.priority).filter{it.isNotBlank()}.joinToString(" · ")
 }
 
 @Composable private fun PersonalProfileDialog(profile:PersonalProfile,dismiss:()->Unit,save:(PersonalProfile)->Unit){

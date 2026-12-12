@@ -26,17 +26,17 @@ internal const val DEFAULT_ICON=1
 internal var iconChoice by mutableIntStateOf(DEFAULT_ICON)
 internal val secretaryIcons=intArrayOf(R.drawable.secretary_icon_0,R.drawable.secretary_icon_1,R.drawable.secretary_icon_2,R.drawable.secretary_icon_3,R.drawable.secretary_icon_4,R.drawable.secretary_icon_5,R.drawable.secretary_icon_6,R.drawable.secretary_icon_7,R.drawable.secretary_icon_8,R.drawable.secretary_icon_9,R.drawable.secretary_icon_10,R.drawable.secretary_icon_11)
 internal var compactTasks by mutableStateOf(true)
-internal fun tr(en:String,ja:String)=if(appLanguage=="ja")ja else en
-internal fun minutesLabel(n:Int)=if(appLanguage=="ja")"$n 分" else "$n min"
+internal fun tr(en:String,ja:String)=localized(appLanguage,en,ja)
+internal fun minutesLabel(n:Int)="$n "+tr("min","分")
 internal fun Area.display()=when(this){Area.STUDY->tr("Study","学業");Area.JAPANESE->tr("Japanese","日本語");Area.PROJECT->tr("Projects","プロジェクト");Area.JAPAN->tr("Relocation","移住");Area.REST->tr("Rest","休憩");Area.OTHER->tr("Other","その他")}
-internal fun Task.displayTitle()=if(appLanguage=="en" && english.isNotBlank()) english else title
+internal fun Task.displayTitle()=title
 internal fun localizedSuggestions(state:State,day:LocalDate):List<String>{
  val pending=tasksOn(state.tasks,day).filterNot{it.isDone(day)}
  val check=state.checkins.find{it.date==day}
  return buildList {
   if(check!=null && (check.energy<=4||check.sleep<6)) add(tr("Low energy: prioritize essentials and recovery.","活力が低めです。必須タスクと休養を優先しましょう。"))
   if(pending.filter{it.area!=Area.REST}.sumOf{it.minutes}>=180 && pending.filter{it.area==Area.REST}.sumOf{it.minutes}<30) add(tr("Plan at least 30 minutes of rest.","少なくとも30分の休憩を予定しましょう。"))
-  pending.filter{it.area!=Area.REST}.maxByOrNull{it.priority}?.let{add(tr("Next priority: ","次の優先タスク：")+it.displayTitle())}
+  pending.filter{it.suggestible()}.maxByOrNull{it.priority}?.let{add(tr("Next priority: ","次の優先タスク：")+it.displayTitle())}
   if(pending.isEmpty())add(tr("No pending tasks today.","今日の未完了タスクはありません。"))
  }
 }
@@ -75,11 +75,13 @@ internal fun selectSecretaryIcon(context:android.content.Context,prefs:SharedPre
         false
     }
 }
+@OptIn(ExperimentalLayoutApi::class)
 @Composable internal fun PreferenceControls(prefs:SharedPreferences){
  Text(tr("Language","言語"),style=MaterialTheme.typography.titleMedium)
- Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
-  FilterChip(selected=appLanguage=="en",onClick={appLanguage="en";prefs.edit().putString("language","en").apply()},label={Text("English")})
-  FilterChip(selected=appLanguage=="ja",onClick={appLanguage="ja";prefs.edit().putString("language","ja").apply()},label={Text("日本語")})
+ FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp)){
+  languageNames.forEach { (code,name) ->
+   FilterChip(selected=appLanguage==code,onClick={appLanguage=code;prefs.edit().putString("language",code).apply()},label={Text(name)})
+  }
  }
  Text(tr("Appearance","外観"),style=MaterialTheme.typography.titleMedium)
  GlassTonalButton(onClick={appTheme="dark";dynamicPalette=false;accentChoice="blue";prefs.edit().putString("theme","dark").putBoolean("dynamic",false).putString("accent","blue").apply()},modifier=Modifier.fillMaxWidth()){Text(tr("Ocean glass · reference theme","Ocean glass・参考テーマ"))}

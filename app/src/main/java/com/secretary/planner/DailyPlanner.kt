@@ -42,8 +42,8 @@ internal object DailyPlanner{
         val limit=workLimit(budget,energy)
         var remaining=(limit-fixedWork).coerceAtLeast(0)
         val need=if(goalAware)GoalProjects.needByTask(state,day)else emptyMap()
-        val candidates=tasks.filter{it.id !in protectedIds&&it.repeat==Repeat.NONE&&it.area!=Area.REST&&!it.isDone(it.date)&&!it.isDone(day)&&(it.unscheduled||(it.time==null&&it.occurs(it.date)&&it.date<=day))}
-            .sortedWith(compareBy<Task>{deadline(it)?:LocalDate.MAX}.thenByDescending{it.priority}.thenByDescending{need[it.id]?:0.0}.thenBy{if(it.unscheduled)LocalDate.MAX else it.date}.thenBy{it.id})
+        val candidates=tasks.filter{it.suggestible()&&it.id !in protectedIds&&it.repeat==Repeat.NONE&&it.area!=Area.REST&&!it.isDone(it.date)&&!it.isDone(day)&&(it.unscheduled||(it.time==null&&it.occurs(it.date)&&it.date<=day))}
+            .sortedWith(compareBy<Task>{deadline(it)?:LocalDate.MAX}.thenBy{it.effortPenalty(state.checkins.find{c->c.date==day})}.thenByDescending{it.priority}.thenByDescending{need[it.id]?:0.0}.thenBy{if(it.unscheduled)LocalDate.MAX else it.date}.thenBy{it.id})
         val slots=mutableListOf<PlanSlot>()
         val deferred=mutableListOf<Task>()
         var cursor=start.coerceIn(0,1439)
@@ -71,7 +71,7 @@ internal object DailyPlanner{
     fun apply(state:State,plan:DailyPlan):State?{
         if(state.tasks!=plan.snapshot||(plan.goalAware&&state.goals!=plan.goalSnapshot))return null
         val changes=plan.slots.mapNotNull{s->s.task?.let{it.id to it.copy(date=plan.day,time=at(s.start),minutes=s.minutes,unscheduled=false)}}.toMap()
-        val rest=plan.slots.filter{it.task==null}.map{Task(title="休憩",english="Rest",date=plan.day,time=at(it.start),minutes=it.minutes,area=Area.REST)}
+        val rest=plan.slots.filter{it.task==null}.map{Task(title=tr("Rest","休憩"),date=plan.day,time=at(it.start),minutes=it.minutes,area=Area.REST)}
         return state.copy(tasks=state.tasks.map{changes[it.id]?:it}+rest)
     }
     fun label(n:Int)=String.format(java.util.Locale.ROOT,"%02d:%02d",n/60,n%60)
@@ -84,7 +84,7 @@ internal object DailyPlanner{
     var end by remember{mutableStateOf("22:00")}
     var budget by remember{mutableFloatStateOf(240f)}
     val check=state.checkins.find{it.date==day}
-    var energy by remember{mutableFloatStateOf((check?.energy?:6).toFloat())}
+    var energy by remember{mutableFloatStateOf((check?.capacity()?:6).toFloat())}
     var preview by remember{mutableStateOf<DailyPlan?>(null)}
     var showDeferred by remember{mutableStateOf(true)}
     var goalAware by remember{mutableStateOf(true)}

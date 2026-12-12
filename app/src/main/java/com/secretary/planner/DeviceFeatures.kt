@@ -33,8 +33,8 @@ internal object DeviceFeatures{
     private const val BRIEFING="secretary.briefing"
     private const val ADAPTIVE="secretary.adaptive"
     fun prefs(c:Context)=c.getSharedPreferences("secretary-settings",Context.MODE_PRIVATE)
-    internal fun language(c:Context,en:String,ja:String)=if(prefs(c).getString("language","en")=="ja")ja else en
-    internal fun title(c:Context,t:Task)=if(prefs(c).getString("language","en")=="en"&&t.english.isNotBlank())t.english else t.title
+    internal fun language(c:Context,en:String,ja:String)=localized(prefs(c).getString("language","en")?:"en",en,ja)
+    internal fun title(c:Context,t:Task)=t.title
     private fun manager(c:Context)=c.getSystemService(NotificationManager::class.java)
     fun allowed(c:Context)=Build.VERSION.SDK_INT<33||c.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)==PackageManager.PERMISSION_GRANTED
     fun exact(c:Context)=Build.VERSION.SDK_INT<31||c.getSystemService(AlarmManager::class.java).canScheduleExactAlarms()
@@ -60,7 +60,7 @@ internal object DeviceFeatures{
     }
     fun adaptiveAlert(c:Context,reason:String,count:Int){
         val body=when(reason){
-            "deadline"->language(c,"$count unfinished tasks due by tomorrow. Review your plan.","明日までの未完了タスク $count 件。計画を確認しましょう。")
+            "deadline"->"$count "+language(c,"unfinished tasks due by tomorrow. Review your plan.","件の明日までの未完了タスク。計画を確認しましょう。")
             "recovery"->language(c,"Recorded workload is high. Consider a recovery break.","記録負荷が高くなっています。休憩を検討しましょう。")
             else->language(c,"Update today's check-in to refine your plan.","今日の振り返りを更新しましょう。")
         }
@@ -136,7 +136,7 @@ internal object DeviceFeatures{
             val pending=tasksOn(state.tasks,day).count{!it.reminder&&it.area!=Area.REST&&!it.isDone(day)}
             val overdue=state.tasks.count{it.isActionable()&&!it.reminder&&it.repeat==Repeat.NONE&&!it.unscheduled&&it.date<day&&!it.isDone(it.date)&&it.area!=Area.REST}
             sent.edit().putString("briefingDay",day.toString()).apply()
-            notify(c,106,BRIEFING,language(c,"Your daily briefing","今日の概要"),language(c,"$pending tasks today · $overdue overdue. Review your priorities.","今日 $pending 件・期限超過 $overdue 件。優先事項を確認しましょう。"))
+            notify(c,106,BRIEFING,language(c,"Your daily briefing","今日の概要"),"$pending "+language(c,"tasks today","今日の予定")+" · $overdue "+language(c,"overdue","期限超過"))
         }
         scheduleBriefing(c)
     }

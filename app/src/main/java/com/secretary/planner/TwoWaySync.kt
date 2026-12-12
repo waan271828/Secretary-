@@ -10,7 +10,7 @@ internal object TwoWaySync {
         val next=after.tasks.associateBy{it.id}
         val pending=before.pendingSync.toMutableMap()
         for(id in old.keys+next.keys){
-            if(old[id]!=next[id] && id !in pending)pending[id]=old[id]?.source?.takeIf{!it["ID"].isNullOrBlank()}?:emptyMap()
+            if(old[id]?.copy(details=TaskDetails())!=next[id]?.copy(details=TaskDetails()) && id !in pending)pending[id]=old[id]?.source?.takeIf{!it["ID"].isNullOrBlank()}?:emptyMap()
         }
         return after.copy(pendingSync=pending)
     }
@@ -20,7 +20,7 @@ internal object TwoWaySync {
         val keys=source.keys.toList()
         return runCatching{SheetImport.decode(keys.joinToString(","){quote(it)}+"\n"+keys.joinToString(","){quote(source[it].orEmpty())}).tasks.single()}.getOrNull()
     }
-    private fun semantic(task:Task)=task.copy(id="",source=mapOf("Список" to task.listName()))
+    private fun semantic(task:Task)=task.copy(id="",details=TaskDetails(),source=mapOf("Список" to task.listName()))
     private fun rowFields(t:Task):Map<String,String>{
         val area=when(t.area){Area.STUDY->"Учёба";Area.JAPANESE->"Японский";Area.PROJECT->"Проекты";Area.JAPAN->"Переезд";Area.REST->"Отдых";Area.OTHER->"Другое"}
         return linkedMapOf("Задача" to t.title,"English / заметки" to t.english,"Статус" to if(t.repeat == Repeat.NONE && t.isDone(t.date))"Выполнено" else "Открыто",
@@ -65,7 +65,7 @@ internal object TwoWaySync {
         val queue=state.pendingSync.toMutableMap()
         val baseline=remote?.source?:emptyMap()
         if(current==sent){queue.remove(id)}else{queue[id]=baseline}
-        val tasks=if(current==null||remote==null)state.tasks else state.tasks.map{if(it.id!=id)it else if(current==sent)remote.copy(id=id,reminder=if(hasReminderMetadata(remote))remote.reminder else current.reminder) else it.copy(source=baseline)}
+        val tasks=if(current==null||remote==null)state.tasks else state.tasks.map{if(it.id!=id)it else if(current==sent)remote.copy(id=id,details=current.details,reminder=if(hasReminderMetadata(remote))remote.reminder else current.reminder) else it.copy(source=baseline)}
         return state.copy(tasks=tasks,pendingSync=queue,deletedSheetIds=if(deleted&&current==null)state.deletedSheetIds+("sheet:"+id.removePrefix("sheet:")) else state.deletedSheetIds)
     }
     fun resolve(state:State,id:String,remote:Task?,remoteDeleted:Boolean,keepLocal:Boolean):State{
@@ -79,7 +79,7 @@ internal object TwoWaySync {
         }
         if(remote==null&&!remoteDeleted)return state
         queue.remove(id)
-        val tasks=state.tasks.filterNot{it.id==id}+(remote?.copy(id=id)?.let{listOf(it)}?:emptyList())
+        val tasks=state.tasks.filterNot{it.id==id}+(remote?.copy(id=id,details=state.tasks.find{it.id==id}?.details?:TaskDetails())?.let{listOf(it)}?:emptyList())
         return state.copy(tasks=tasks,pendingSync=queue,deletedSheetIds=if(remoteDeleted)state.deletedSheetIds+("sheet:"+rawId) else state.deletedSheetIds-("sheet:"+rawId))
     }
     fun pull(state:State,incoming:SheetImportResult):RefreshPlan{

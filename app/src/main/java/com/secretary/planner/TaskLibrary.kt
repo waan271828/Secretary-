@@ -21,7 +21,7 @@ import java.time.LocalDate
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 
-internal enum class LibraryFilter { ACTIVE, ALL, COMPLETED, RECURRING }
+internal enum class LibraryFilter { ACTIVE, ALL, COMPLETED, RECURRING, HABITS }
 internal fun libraryList(task:Task)=task.listName()
 internal fun libraryCompleted(task:Task)=task.repeat==Repeat.NONE&&task.isDone(task.date)
 internal fun libraryResults(tasks:List<Task>,query:String,list:String?,filter:LibraryFilter):List<Task>{
@@ -33,6 +33,7 @@ internal fun libraryResults(tasks:List<Task>,query:String,list:String?,filter:Li
             LibraryFilter.ALL->true
             LibraryFilter.COMPLETED->libraryCompleted(task)
             LibraryFilter.RECURRING->task.repeat!=Repeat.NONE
+            LibraryFilter.HABITS->task.dailyHabit()
         }
     }.sortedWith(compareBy<Task>{libraryCompleted(it)}.thenBy{if(it.unscheduled)LocalDate.MAX else it.date}.thenBy{it.time?:LocalTime.MAX}.thenBy{it.title.lowercase()})
 }
@@ -77,6 +78,7 @@ internal fun libraryResults(tasks:List<Task>,query:String,list:String?,filter:Li
                 FilterChip(filter==LibraryFilter.ACTIVE,{filter=LibraryFilter.ACTIVE},label={Text(tr("Active","未完了"))})
                 FilterChip(filter==LibraryFilter.ALL,{filter=LibraryFilter.ALL},label={Text(tr("All","すべて"))})
                 FilterChip(filter==LibraryFilter.COMPLETED,{filter=LibraryFilter.COMPLETED},label={Text(tr("Done","完了"))})
+                FilterChip(filter==LibraryFilter.HABITS,{filter=LibraryFilter.HABITS},label={Text(tr("Habits","習慣"))})
                 FilterChip(filter==LibraryFilter.RECURRING,{filter=LibraryFilter.RECURRING},label={Text(tr("Repeat","繰り返し"))})
             }
         }
@@ -93,6 +95,11 @@ internal fun libraryResults(tasks:List<Task>,query:String,list:String?,filter:Li
                         Icon(if(libraryCompleted(task))Icons.Default.CheckCircle else if(task.reminder)Icons.Default.NotificationsNone else if(task.repeat!=Repeat.NONE)Icons.Default.Repeat else Icons.Default.RadioButtonUnchecked,null,tint=MaterialTheme.colorScheme.primary)
                         Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)){
                             Text(task.displayTitle(),fontWeight=FontWeight.Medium,textDecoration=if(libraryCompleted(task))TextDecoration.LineThrough else null)
+                            if(task.dailyHabit()) {
+                                val streak=task.streak(LocalDate.now())
+                                Text(tr("Streak","連続日数")+" "+streak.current+" · "+tr("Best","最高")+" "+streak.best,
+                                    style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.primary)
+                            }
                             val schedule=if(task.unscheduled)tr("Unscheduled","日付なし")else task.date.toString()+(task.time?.format(DateTimeFormatter.ofPattern(" HH:mm"))?:"")
                             Text(listOf(when(val name=libraryList(task)) { "タスク" -> tr("Tasks","タスク"); "宿題" -> tr("Homework","宿題"); else -> name },schedule,if(task.repeat!=Repeat.NONE)task.repeat.label()else "").filter{it.isNotBlank()}.joinToString(" · "),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
                             if(task.id in pending)Text(tr("Pending sync","同期待ち"),style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.primary)

@@ -17,7 +17,7 @@ internal data class Nudge(val kind:NudgeKind,val count:Int=0,val title:String=""
 /** Deterministic, local rules. No task changes or network requests. */
 internal object Proactive{
     fun review(state:State,day:LocalDate,priorityIds:List<String>,focused:Boolean,workMinutes:Int,recoveryMinutes:Int):List<Nudge>{
-        val tasks=state.tasks.filter{it.isActionable()&&!it.reminder&&it.area!=Area.REST}
+        val tasks=state.tasks.filter{it.suggestible()}
         val pending=tasks.filter{!it.isDone(day)&&it.occurs(day)}
         val open=tasks.filter{it.repeat==Repeat.NONE&&!it.isDone(it.date)}
         val deadlines=open.mapNotNull{t->DailyPlanner.deadline(t)?.let{t to it}}.filter{it.second<=day.plusDays(1)}.sortedBy{it.second}
@@ -56,8 +56,8 @@ internal class ProactivePreferences(private val p:SharedPreferences){
             }
             nudges.take(2).forEach{n->
                 val (title,action)=when(n.kind){
-                    NudgeKind.DEADLINE->tr("${n.count} deadlines due by tomorrow: ${n.title}","明日までの期限 ${n.count}件：${n.title}") to tr("Review tasks","タスクを確認")
-                    NudgeKind.OVERDUE->tr("${n.count} overdue tasks. Review what still matters.","期限超過 ${n.count}件。必要なタスクを確認しましょう。") to tr("Review tasks","タスクを確認")
+                    NudgeKind.DEADLINE->(tr("Due by tomorrow","明日までの期限")+" · ${n.count} · ${n.title}") to tr("Review tasks","タスクを確認")
+                    NudgeKind.OVERDUE->(tr("Overdue","期限超過")+" · ${n.count}") to tr("Review tasks","タスクを確認")
                     NudgeKind.PRIORITIES->tr("Choose one or two main priorities before starting.","始める前に1〜2件の優先事項を選びましょう。") to tr("Choose priorities","優先事項を選択")
                     NudgeKind.RECOVERY->tr("Consider a recovery break before adding more work.","作業を増やす前に休憩を検討しましょう。") to tr("Review plan","計画を確認")
                     NudgeKind.LOAD->tr("Your estimated workload exceeds today's energy-adjusted reference budget.","予定作業量が今日の活力に応じた目安を超えています。") to tr("Review plan","計画を確認")
