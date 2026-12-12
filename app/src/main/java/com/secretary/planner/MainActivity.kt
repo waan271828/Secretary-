@@ -513,9 +513,13 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
                             .semantics{this.selected=selected;role=Role.Tab},
                             horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Top){
                             Box(Modifier.height(40.dp).fillMaxWidth(),contentAlignment=Alignment.Center){Icon(d.icon,null,Modifier.size(23.dp),tint=iconColor)}
+                            val labelStyle=MaterialTheme.typography.labelSmall.copy(fontSize=11.sp,letterSpacing=0.sp,fontWeight=FontWeight.SemiBold)
+                            val naturalWidth=androidx.compose.ui.text.rememberTextMeasurer().measure(d.title,labelStyle).size.width
+                            val available=with(androidx.compose.ui.platform.LocalDensity.current){(cell-3.dp).toPx()}
+                            val scale=(available/naturalWidth.coerceAtLeast(1)).coerceIn(.85f,1f)
                             Text(d.title,modifier=Modifier.fillMaxWidth().padding(horizontal=1.dp),maxLines=1,softWrap=false,
                                 overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis,textAlign=androidx.compose.ui.text.style.TextAlign.Center,
-                                style=MaterialTheme.typography.labelSmall.copy(fontSize=11.sp),color=labelColor,
+                                style=labelStyle.copy(fontSize=11.sp*scale),color=labelColor,
                                 fontWeight=if(selected)FontWeight.SemiBold else FontWeight.Medium)
                         }
                     }
