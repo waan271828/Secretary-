@@ -58,8 +58,8 @@ class ScreenReviewTest {
             ActivityScenario.launch<MainActivity>(launch).use { scenario ->
                 assertTrue(device.wait(Until.hasObject(By.text("More")), 15_000))
                 picture("today")
-                fun topTitle(): String = tasks.mapNotNull { task ->
-                    device.findObject(By.text(task.title))?.let { it.visibleBounds.top to task.title }
+                fun topTitle(): String = tasks.flatMap { task ->
+                    device.findObjects(By.text(task.title)).map { it.visibleBounds.top to task.title }
                 }.minByOrNull { it.first }!!.second
                 val first = topTitle()
                 icon("Suggest another task")
@@ -118,9 +118,19 @@ class ScreenReviewTest {
                 scenario.onActivity { appTheme="dark" }
                 picture("today-dark")
                 scenario.onActivity { appTheme="system" }
+                val selected = topTitle()
+                tab("Done")
+                expect("Undo")
+                assertNotEquals(selected,topTitle())
+                tab("Undo")
+                assertTrue(device.wait(Until.gone(By.text("Undo")), 10_000))
+                device.waitForIdle()
+                assertEquals(selected,topTitle())
             }
         } finally {
-            assertNotNull(store.updateInactive(seeded,original))
+            val restored = store.load()
+            assertNotNull(store.updateInactive(restored,original))
+            assertEquals(seeded.tasks, restored.tasks)
         }
     }
 }

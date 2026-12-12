@@ -161,7 +161,7 @@ internal fun ActiveSession(timer: FocusTimer, session: OpenFocus, tasks: List<Ta
         Row(Modifier.fillMaxWidth().padding(start=14.dp,end=4.dp,top=4.dp,bottom=4.dp),
             verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
             Icon(Icons.Outlined.Timer,tr("Open timer","タイマーを開く"))
-            Text(label,Modifier.weight(1f),maxLines=1,overflow=TextOverflow.Ellipsis)
+            Text(label,Modifier.weight(1f),maxLines=3,overflow=TextOverflow.Ellipsis)
             Text(String.format(Locale.ROOT,"%02d:%02d",seconds/60,seconds%60),fontWeight=FontWeight.Bold)
             IconButton(onClick={ if (session.active) session.toggle() else timer.startPause() }) {
                 Icon(if (running) Icons.Outlined.Pause else Icons.Outlined.PlayArrow,

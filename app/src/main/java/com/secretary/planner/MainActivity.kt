@@ -415,7 +415,10 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
         if (tab==0) suggestedTasks(actionable,currentDate,adaptiveMinute,nowPriorities) else emptyList()
     }
     var skipped by rememberSaveable(currentDate) { mutableStateOf(emptyList<String>()) }
-    val suggestion = choices.firstOrNull { it.task.id !in skipped } ?: choices.firstOrNull()
+    // Cycle through the remaining tasks even if the last unskipped task
+    // was completed or moved while the user was looking at it.
+    val suggestion = choices.firstOrNull { it.task.id !in skipped }
+        ?: choices.minByOrNull { skipped.indexOf(it.task.id) }
     val config = androidx.compose.ui.platform.LocalConfiguration.current
     val pinTask = config.screenHeightDp >= 580 && config.fontScale <= 1.3f
     val nowCard: @Composable () -> Unit = {
@@ -430,8 +433,7 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
                     else timer.startForTask(task.id)
                 },
                 skip=if (choices.size<2) null else ({
-                    val passed = skipped + task.id
-                    skipped = if (choices.all { it.task.id in passed }) emptyList() else passed
+                    skipped = (skipped - task.id) + task.id
                 }))
         }
     }
