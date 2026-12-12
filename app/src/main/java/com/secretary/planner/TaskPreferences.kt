@@ -16,10 +16,8 @@ internal fun durationChoices(raw:String): List<Int>? {
 internal fun categories(raw:String) = raw.lines().map { it.trim() }.filter { it.isNotBlank() }.distinct()
 
 @OptIn(ExperimentalLayoutApi::class)
-@Composable internal fun TaskPreferences(prefs:SharedPreferences) {
+@Composable internal fun TaskPreferences(prefs:SharedPreferences,manage:()->Unit) {
     var times by remember { mutableStateOf(prefs.getString("times",DEFAULT_TIMES).orEmpty()) }
-    var names by remember { mutableStateOf(prefs.getString("categories","").orEmpty()) }
-    var hidden by remember { mutableStateOf(prefs.getStringSet("hiddenCategories",emptySet()).orEmpty()) }
     var assist by remember { mutableStateOf(prefs.getBoolean("taskAi",false)) }
     Text(tr("Task defaults","タスクの設定"),style=MaterialTheme.typography.titleLarge)
     OutlinedTextField(times,{ times=it
@@ -28,18 +26,7 @@ internal fun categories(raw:String) = raw.lines().map { it.trim() }.filter { it.
         isError=durationChoices(times)==null,
         supportingText={Text(tr("Enter 1–16 minute values separated by commas. Valid changes save automatically.","分数をカンマ区切りで1～16個入力。有効な変更は自動保存されます。"))})
     TextButton(onClick={times=DEFAULT_TIMES;prefs.edit().remove("times").apply()}) { Text(tr("Reset durations","時間をリセット")) }
-    Text(tr("Visible categories","表示するカテゴリ"))
-    FlowRow(horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-        Area.entries.filter { it!=Area.OTHER }.forEach { area ->
-            FilterChip(area.name !in hidden,{
-                hidden=if(area.name in hidden) hidden-area.name else hidden+area.name
-                prefs.edit().putStringSet("hiddenCategories",hidden).apply()
-            },label={Text(area.display())})
-        }
-    }
-    OutlinedTextField(names,{names=it;prefs.edit().putString("categories",it).apply()},
-        Modifier.fillMaxWidth(),label={Text(tr("Custom categories","カスタムカテゴリ"))},
-        supportingText={Text(tr("One per line. Removing a category keeps existing tasks labeled.","1行に1件。削除しても既存のタスクのラベルは保持されます。"))},minLines=2)
+    OutlinedButton(manage,Modifier.fillMaxWidth()) { Text(tr("Task categories","タスクのカテゴリ")) }
     Row(verticalAlignment=androidx.compose.ui.Alignment.CenterVertically) {
         Text(tr("Automatic ChatGPT task details","ChatGPTによるタスク詳細の自動作成"),Modifier.weight(1f))
         Switch(assist,{assist=it;prefs.edit().putBoolean("taskAi",it).apply()})

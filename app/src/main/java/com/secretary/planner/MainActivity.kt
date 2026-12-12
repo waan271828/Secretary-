@@ -391,6 +391,7 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
             catch (e: Exception) { error = tr("Could not import CSV. Check the format.","CSVの形式を確認してください。") }
         }
     }
+    val taskOptions=remember(state.tasks,state.taskCategories){state.taskOptions(prefs)}
     val actionable=remember(state.tasks){state.tasks.filter{it.isActionable()}}
     val referenceItems=remember(state.tasks){state.tasks.filterNot{it.isActionable()}}
     BackHandler(enabled=tab!=0 && tab!=7){back()}
@@ -623,16 +624,16 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
                     }
                     if(focused){
                         item{FlowSectionTitle(tr("Main priorities","主な優先事項"),priorities.size)}
-                        items(priorities,key={it.id}){task->TaskCard(task,displayDay,{toggleTask(task.id,displayDay)},{editor=task;editOpen=true},{move=task},{remove=task},Modifier.animateItem(fadeInSpec=null,placementSpec=secretarySpring(),fadeOutSpec=secretaryTween(155)),highlight=true,start=if(focusBusy)null else ({startFocus(task)}))}
+                        items(priorities,key={it.id}){task->TaskCard(taskOptions,task,displayDay,{toggleTask(task.id,displayDay)},{editor=task;editOpen=true},{move=task},{remove=task},Modifier.animateItem(fadeInSpec=null,placementSpec=secretarySpring(),fadeOutSpec=secretaryTween(155)),highlight=true,start=if(focusBusy)null else ({startFocus(task)}))}
                         val other=unfinished.filter{it.id !in priorities.map{p->p.id}}
                         val scheduled=other.filter{it.reminder||it.time!=null}
                         val flexible=other.filter{it !in scheduled}
-                        if(scheduled.isNotEmpty()){item{FlowSectionTitle(tr("Scheduled & reminders","予定・リマインダー"),scheduled.size)};items(scheduled,key={it.id}){task->TaskCard(task,displayDay,{toggleTask(task.id,displayDay)},{editor=task;editOpen=true},{move=task},{remove=task},Modifier.animateItem(fadeInSpec=null,placementSpec=secretarySpring(),fadeOutSpec=secretaryTween(155)))}}
+                        if(scheduled.isNotEmpty()){item{FlowSectionTitle(tr("Scheduled & reminders","予定・リマインダー"),scheduled.size)};items(scheduled,key={it.id}){task->TaskCard(taskOptions,task,displayDay,{toggleTask(task.id,displayDay)},{editor=task;editOpen=true},{move=task},{remove=task},Modifier.animateItem(fadeInSpec=null,placementSpec=secretarySpring(),fadeOutSpec=secretaryTween(155)))}}
                         if(flexible.isNotEmpty()){
                             item{FlowSectionTitle(tr("Other tasks","その他のタスク"),flexible.size,showOtherFocusTasks,{showOtherFocusTasks=!showOtherFocusTasks})}
-                            if(showOtherFocusTasks)items(flexible,key={it.id}){task->TaskCard(task,displayDay,{toggleTask(task.id,displayDay)},{editor=task;editOpen=true},{move=task},{remove=task},Modifier.animateItem(fadeInSpec=null,placementSpec=secretarySpring(),fadeOutSpec=secretaryTween(155)))}
+                            if(showOtherFocusTasks)items(flexible,key={it.id}){task->TaskCard(taskOptions,task,displayDay,{toggleTask(task.id,displayDay)},{editor=task;editOpen=true},{move=task},{remove=task},Modifier.animateItem(fadeInSpec=null,placementSpec=secretarySpring(),fadeOutSpec=secretaryTween(155)))}
                         }
-                    }else{items(unfinished,key={it.id}){task->TaskCard(task,displayDay,{toggleTask(task.id,displayDay)},{editor=task;editOpen=true},{move=task},{remove=task},Modifier.animateItem(fadeInSpec=null,placementSpec=secretarySpring(),fadeOutSpec=secretaryTween(155)),highlight=screen==0&&task.id==next?.id,start=if(screen==0 && !focusBusy && !task.reminder && !task.isDone(displayDay)) ({startFocus(task)}) else null)}}
+                    }else{items(unfinished,key={it.id}){task->TaskCard(taskOptions,task,displayDay,{toggleTask(task.id,displayDay)},{editor=task;editOpen=true},{move=task},{remove=task},Modifier.animateItem(fadeInSpec=null,placementSpec=secretarySpring(),fadeOutSpec=secretaryTween(155)),highlight=screen==0&&task.id==next?.id,start=if(screen==0 && !focusBusy && !task.reminder && !task.isDone(displayDay)) ({startFocus(task)}) else null)}}
                     if(screen==1) item {
                         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceEvenly) {
                             if(displayDay>=currentDate) TextButton(onClick={planOpen=true}) { Text(tr("Plan day","一日の計画")) }
@@ -641,13 +642,13 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
                     }
                     if(completed.isNotEmpty()){
                         item{FlowSectionTitle(tr("Completed","完了"),completed.size,showDone,{showDone=!showDone})}
-                        if(showDone)items(completed,key={it.id}){task->TaskCard(task,displayDay,{toggleTask(task.id,displayDay)},{editor=task;editOpen=true},{move=task},{remove=task},Modifier.animateItem(fadeInSpec=secretaryTween(170),placementSpec=secretarySpring(),fadeOutSpec=secretaryTween(155)))}
+                        if(showDone)items(completed,key={it.id}){task->TaskCard(taskOptions,task,displayDay,{toggleTask(task.id,displayDay)},{editor=task;editOpen=true},{move=task},{remove=task},Modifier.animateItem(fadeInSpec=secretaryTween(170),placementSpec=secretarySpring(),fadeOutSpec=secretaryTween(155)))}
                     }
-                    if(screen == 0 && overdue.isNotEmpty()) { item { FlowSectionTitle(tr("Overdue","期限超過"),overdue.size) }; items(overdue, key = { "overdue-${it.id}" }) { task -> TaskCard(task, task.date, { toggleTask(task.id,task.date) }, { editor = task; editOpen = true }, { move = task }, { remove = task },Modifier.animateItem(fadeInSpec=null,placementSpec=secretarySpring(),fadeOutSpec=secretaryTween(155))) } }
+                    if(screen == 0 && overdue.isNotEmpty()) { item { FlowSectionTitle(tr("Overdue","期限超過"),overdue.size) }; items(overdue, key = { "overdue-${it.id}" }) { task -> TaskCard(taskOptions,task, task.date, { toggleTask(task.id,task.date) }, { editor = task; editOpen = true }, { move = task }, { remove = task },Modifier.animateItem(fadeInSpec=null,placementSpec=secretarySpring(),fadeOutSpec=secretaryTween(155))) } }
                     if(screen == 0) {
                         if(backlog.isNotEmpty()) {
                             item { FlowSectionTitle(tr("Unscheduled","日付なし"),backlog.size,showBacklog,{showBacklog=!showBacklog}) }
-                            if(showBacklog)items(backlog,key={"backlog-${it.id}"}) { task -> TaskCard(task,task.date,{toggleTask(task.id,task.date)},{editor=task;editOpen=true},{move=task},{remove=task},Modifier.animateItem(fadeInSpec=null,placementSpec=secretarySpring(),fadeOutSpec=secretaryTween(155))) }
+                            if(showBacklog)items(backlog,key={"backlog-${it.id}"}) { task -> TaskCard(taskOptions,task,task.date,{toggleTask(task.id,task.date)},{editor=task;editOpen=true},{move=task},{remove=task},Modifier.animateItem(fadeInSpec=null,placementSpec=secretarySpring(),fadeOutSpec=secretaryTween(155))) }
                         }
                     }
                     if(screen==0&&displayDay==adaptiveDay&&adaptive.enabled)item{
@@ -728,7 +729,7 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
             }
         }
     }
-    if(editOpen) TaskEditor(editor, day, seed, actionable, { seed=""; editOpen = false }, { t ->
+    if(editOpen) TaskEditor(editor, day, seed, actionable, taskOptions, { seed=""; editOpen = false }, { t ->
         val original = editor
         seed=""
         if (original != null && !taskStillCurrent(original)) editOpen = false
@@ -778,8 +779,9 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
         when(settingsPage){
             "notifications"->AndroidControls(context,{settingsPage="hub"},{DeviceFeatures.refresh(context,state);BackgroundSync.schedule(context)})
             "appearance"->SecretaryPanel(onDismissRequest=closeSettings,title={Text(tr("Appearance & language","外観・言語"))},confirmButton={TextButton(onClick=closeSettings){Text(tr("Done","完了"))}},text={Column(verticalArrangement=Arrangement.spacedBy(10.dp)){PreferenceControls(prefs)}})
+            "categories","planningCategories"->CategoryManager(state,taskOptions,{settingsPage=if(settingsPage=="categories")"hub" else "planning"}){next->commit(next,track=true,origin="Categories")}
             "planning"->SecretaryPanel(onDismissRequest=closeSettings,title={Text(tr("Planning & focus","計画・集中"))},confirmButton={TextButton(onClick=closeSettings){Text(tr("Done","完了"))}},text={Column(verticalArrangement=Arrangement.spacedBy(12.dp)){
-                TaskPreferences(prefs)
+                TaskPreferences(prefs){settingsPage="planningCategories"}
                 SettingToggle(tr("Adaptive day","適応型の一日"),tr("Recalculate priorities and workload as activity changes.","活動に応じて優先事項と負荷の目安を更新します。"),adaptive.enabled,{adaptive.enable(it);AdaptiveAlerts.schedule(context)})
                 SettingToggle(tr("Automatically move flexible tasks","柔軟なタスクを自動移動"),tr("Optional overload adjustments, at most once per day. Off by default.","任意：過負荷の調整を一日一回まで自動適用します。"),adaptive.autoMove,{adaptive.move(it)})
                 SettingToggle(tr("Proactive alerts","先回り通知"),tr("Optional local alerts outside the app. Quiet during focus.","任意：アプリ外で通知します。集中中は通知しません。"),adaptive.alerts,{adaptive.notify(it);AdaptiveAlerts.schedule(context)})
@@ -848,7 +850,7 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
 
 @Composable private fun Section(content: @Composable ColumnScope.() -> Unit) { Surface(color = panel, shape = RoundedCornerShape(28.dp), modifier = Modifier.fillMaxWidth()) { Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp), content = content) } }
 
-@Composable private fun TaskCard(t:Task,day:LocalDate,toggle:()->Unit,edit:()->Unit,move:()->Unit,remove:()->Unit,modifier:Modifier=Modifier,highlight:Boolean=false,start:(()->Unit)?=null) {
+@Composable private fun TaskCard(taskOptions:List<TaskCategory>,t:Task,day:LocalDate,toggle:()->Unit,edit:()->Unit,move:()->Unit,remove:()->Unit,modifier:Modifier=Modifier,highlight:Boolean=false,start:(()->Unit)?=null) {
     val done=t.isDone(day)
     val colorScheme=MaterialTheme.colorScheme
     val cardColor by animateColorAsState(if(done)colorScheme.secondaryContainer else if(t.reminder)colorScheme.surfaceContainerHighest.copy(alpha=.65f) else colorScheme.surfaceContainerLow,secretaryTween(),label="task surface")
@@ -876,7 +878,7 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
                     if (t.minutes>0 && !t.reminder) minutesLabel(t.minutes) else null,
                     if (t.repeat!=Repeat.NONE) t.repeat.label() + if(t.interval>1)" · "+tr("Interval","間隔")+" "+t.interval else "" else null,
                     if (t.dailyHabit()) tr("Streak","連続日数")+" "+t.streak(LocalDate.now()).current else null,
-                    if (!compactTasks || t.area!=Area.OTHER || t.details.category.isNotBlank()) t.categoryLabel() else null
+                    if (!compactTasks || taskOptions.any { it.key==Area.OTHER.name && it.name.isNotEmpty() } || t.area!=Area.OTHER || t.details.category.isNotBlank()) t.categoryLabel(taskOptions) else null
                 ).joinToString("  ·  ")
                 if (details.isNotBlank()) Text(details,color=if(late)colorScheme.error else if(highlight&&!done)colorScheme.primary else colorScheme.onSurfaceVariant,style=MaterialTheme.typography.bodySmall)
                 if(t.source["Дедлайн"].orEmpty().isNotBlank())Text(tr("Deadline","期限")+": "+t.source["Дедлайн"].orEmpty(),color=colorScheme.onSurfaceVariant,style=MaterialTheme.typography.labelSmall)

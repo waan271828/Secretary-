@@ -97,11 +97,16 @@ import java.util.Locale
             Text(tr("Long timer sessions are possible sustained-focus signals, not proof of hyperfocus or uninterrupted work.","長いタイマー記録は持続的集中の目安であり、過集中や中断のない作業を証明しません。"),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
         }
         AnalyticsCard(tr("Goal areas","目標分野")){
-            val grouped=report.records.filter{it.kind.work}.groupBy{entry->entry.area?:tasks[entry.taskId]?.area}
+            val options=state.taskCategories.orEmpty()
+            val grouped=report.records.filter{it.kind.work}.groupBy{entry->
+                tasks[entry.taskId]?.categoryLabel(options) ?: entry.area?.let { area ->
+                    options.find { it.key==area.name }?.label() ?: area.display()
+                }
+            }
             val unknown=(grouped[null].orEmpty().sumOf{it.minutes}+report.legacyFocus)
-            Area.entries.filter{it!=Area.REST}.forEach{area->
-                val mins=grouped[area].orEmpty().sumOf{it.minutes}
-                Row{Text(area.display(),Modifier.weight(1f));Text(minutesLabel(mins))}
+            grouped.keys.filterNotNull().sorted().forEach{label->
+                val mins=grouped[label].orEmpty().sumOf{it.minutes}
+                Row{Text(label,Modifier.weight(1f));Text(minutesLabel(mins))}
                 LinearProgressIndicator(progress={(mins.toFloat()/report.work.coerceAtLeast(1)).coerceIn(0f,1f)},modifier=Modifier.fillMaxWidth())
             }
             if(unknown>0)Text(tr("Unattributed work: ","未分類作業：")+minutesLabel(unknown),style=MaterialTheme.typography.bodySmall)
@@ -133,7 +138,7 @@ import java.util.Locale
                     Row(verticalAlignment=Alignment.CenterVertically){
                         Column(Modifier.weight(1f)){
                             Text(entry.kind.label()+" · "+minutesLabel(entry.minutes),style=MaterialTheme.typography.titleSmall)
-                            Text(listOfNotNull(entry.day.toString(),tasks[entry.taskId]?.displayTitle(),entry.area?.display()).joinToString(" · "),style=MaterialTheme.typography.bodySmall)
+                            Text(listOfNotNull(entry.day.toString(),tasks[entry.taskId]?.displayTitle(),tasks[entry.taskId]?.categoryLabel(state.taskCategories.orEmpty()) ?: entry.area?.display()).joinToString(" · "),style=MaterialTheme.typography.bodySmall)
                         }
                         if(entry.kind.manual)IconButton(onClick={remove=entry}){Icon(Icons.Outlined.Delete,tr("Delete manual entry","手動記録を削除"))}
                     }

@@ -82,7 +82,7 @@ internal suspend fun taskAdvice(context:Context,title:String,type:String,languag
                 Give 1–3 concrete, useful preparation or execution steps specific to the title in the requested language.
                 Never invent personal facts, contacts, appointments, or links. Estimate active minutes from 1 to 1440
                 and difficulty from 1 (easy) to 3 (demanding)."""
-            parseAdvice(ChatProtocol.respond(account,model,input,instructions))
+            parseAdvice(ChatProtocol.respond(account,model,input,instructions,context.getSharedPreferences("secretary-chat-models",Context.MODE_PRIVATE).savedEffort(key.removeSuffix(":selected"),model)))
         } catch (e:CancellationException) { throw e }
         catch (_:Exception) { null }
     }

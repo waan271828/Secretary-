@@ -84,7 +84,7 @@ internal data class ChatAccount(
         fun from(o:JSONObject)=ChatAccount(o.getString("clientId"),o.getString("subject"),o.optString("email"),o.optString("idToken"),o.optString("accessToken"),o.optString("refreshToken"),o.optString("scopes"),o.optLong("expiresAt"))
     }
 }
-internal data class ChatModel(val slug:String,val name:String)
+internal data class ChatModel(val slug:String,val name:String,val efforts:List<String>)
 internal data class ChatProfiles(val accounts:List<ChatAccount>,val activeId:String?){
     val active:ChatAccount? get()=accounts.find{it.clientId==activeId}
 }
@@ -328,16 +328,14 @@ internal object ChatProtocol{
         requireAuth(account.planAllowed,"ChatGPT plan access was not granted.")
         val models=stage("Model discovery","api.openai.com"){json("$RESOURCE/models",token=account.accessToken).getJSONArray("models")}
         return (0 until models.length()).map{models.getJSONObject(it)}.filter{it.optString("visibility")=="list"}.mapNotNull{
-            val slug=it.optString("slug");if(slug.isBlank())null else ChatModel(slug,it.optString("display_name").ifBlank{slug})
+            val slug=it.optString("slug");if(slug.isBlank())null else ChatModel(slug,it.optString("display_name").ifBlank{slug},modelEfforts(it))
         }.distinctBy{it.slug}
     }
-    fun test(account:ChatAccount,model:String):String=respond(account,model,JSONArray().put(JSONObject().put("role","user").put("content","Say exactly: Secretary connection successful.")))
-    fun respond(account:ChatAccount,model:String,input:JSONArray,instructions:String?=null):String=stage("Inference","api.openai.com"){responseRequest(account,model,input,instructions)}
-    private fun responseRequest(account:ChatAccount,model:String,input:JSONArray,instructions:String?):String{
+    fun test(account:ChatAccount,model:String,effort:String?=null):String=respond(account,model,JSONArray().put(JSONObject().put("role","user").put("content","Say exactly: Secretary connection successful.")),effort=effort)
+    fun respond(account:ChatAccount,model:String,input:JSONArray,instructions:String?=null,effort:String?=null):String=stage("Inference","api.openai.com"){responseRequest(account,model,input,instructions,effort)}
+    private fun responseRequest(account:ChatAccount,model:String,input:JSONArray,instructions:String?,effort:String?):String{
         requireAuth(account.planAllowed,"ChatGPT plan access was not granted.")
-        val body=JSONObject().put("model",model).put("store",false).put("stream",true)
-            .put("input",input)
-        if(instructions!=null)body.put("instructions",instructions)
+        val body=responseBody(model,input,instructions,effort)
         val c=connect("$RESOURCE/responses",body.toString(),account.accessToken,"application/json","text/event-stream")
         try{
             checkStatus(c)

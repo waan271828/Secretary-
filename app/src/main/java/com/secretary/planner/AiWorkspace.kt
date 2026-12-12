@@ -344,8 +344,8 @@ private fun AiScope.label()=when(this){
                     Checkbox(index in approved,{on->approved=if(on)approved+index else approved-index},enabled=!stale)
                     Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(4.dp)){
                         Text(if(existing==null)tr("Create task","タスク作成")else tr("Update task","タスク更新"),color=MaterialTheme.colorScheme.primary,style=MaterialTheme.typography.labelMedium)
-                        if(existing!=null)Text(tr("Before: ","変更前：")+describeAiTask(existing),style=MaterialTheme.typography.bodySmall)
-                        Text(tr("After: ","変更後：")+describeAiTask(change.after))
+                        if(existing!=null)Text(tr("Before: ","変更前：")+describeAiTask(existing,state.taskCategories.orEmpty()),style=MaterialTheme.typography.bodySmall)
+                        Text(tr("After: ","変更後：")+describeAiTask(change.after,state.taskCategories.orEmpty()))
                         if(change.reason.isNotBlank())Text(change.reason,style=MaterialTheme.typography.bodySmall)
                         if(stale)Text(tr("Task changed. Generate a new proposal.","タスクが変更されました。再提案してください。"),color=MaterialTheme.colorScheme.error)
                     }
@@ -362,9 +362,9 @@ private fun AiScope.label()=when(this){
         approved=emptySet()
     }){Text(tr("Apply selected","選択した変更を適用"))}},dismissButton={TextButton(onClick={review=false}){Text(tr("Cancel","キャンセル"))}})
 }
-private fun describeAiTask(t:Task):String{
+private fun describeAiTask(t:Task,options:List<TaskCategory>):String{
     val schedule=if(t.unscheduled)tr("Unscheduled","日付なし")else t.date.toString()+(t.time?.let{" "+it.toString()}?:"")
-    return listOf(t.title,schedule,minutesLabel(t.minutes),t.area.display(),tr("Priority","優先度")+" "+t.priority).filter{it.isNotBlank()}.joinToString(" · ")
+    return listOf(t.title,schedule,minutesLabel(t.minutes),t.categoryLabel(options),tr("Priority","優先度")+" "+t.priority).filter{it.isNotBlank()}.joinToString(" · ")
 }
 
 @Composable private fun PersonalProfileDialog(profile:PersonalProfile,dismiss:()->Unit,save:(PersonalProfile)->Unit){

@@ -46,6 +46,7 @@ class Store(context: Context) {
             .put("collections",JSONArray(s.collections.values.map{it.json()}))
             .put("collectionBase",JSONArray(s.collectionBase.values.map{it.json()}))
             .put("collectionPending",JSONArray(s.collectionPending.toList()))
+            .put("taskCategories",s.taskCategories?.let { JSONArray(it.map(TaskCategory::json)) })
             .put("listOrder",JSONArray(s.listOrder))
             .put("taskAudit",JSONArray(s.taskAudit.map{it.json()}))
             .put("goals",JSONArray(s.goals.map { g -> GoalProjects.encode(g) }))
@@ -57,7 +58,7 @@ class Store(context: Context) {
             val checkins = o.getJSONArray("checkins").objects().map { c -> Checkin(LocalDate.parse(c.getString("date")),c.getInt("energy"),c.getInt("motivation"),c.getDouble("sleep"),c.getString("notes"),c.optInt("concentration",0).takeIf{it in 1..10},c.optInt("stress").coerceIn(0,10)).also { require(it.energy in 1..10 && it.motivation in 1..10 && it.sleep in 0.0..24.0) } }
             require(tasks.map { it.id }.distinct().size == tasks.size && goals.map { it.id }.distinct().size == goals.size && checkins.map { it.date }.distinct().size == checkins.size)
             fun catalog(key:String)=o.optJSONArray(key)?.objects()?.map{CollectionRecord.fromJson(it)}?.associateBy{it.id}?:emptyMap()
-            return State(tasks,goals,checkins,o.optJSONArray("deletedSheetIds")?.let{a->(0 until a.length()).map{a.getString(it)}.toSet()}?:emptySet(),o.optJSONObject("pendingSync")?.let{q->q.keys().asSequence().associateWith{id->val row=q.getJSONObject(id);row.keys().asSequence().associateWith{row.getString(it)}}}?:emptyMap(),catalog("collections"),catalog("collectionBase"),o.optJSONArray("collectionPending")?.let{a->(0 until a.length()).map{a.getString(it)}.toSet()}?:emptySet(),o.optJSONArray("listOrder")?.let{a->(0 until a.length()).map{a.getString(it)}.distinct()}?:emptyList(),o.optJSONArray("taskAudit")?.objects()?.map{TaskAudit.from(it)}?:emptyList())
+            return State(tasks,goals,checkins,o.optJSONArray("deletedSheetIds")?.let{a->(0 until a.length()).map{a.getString(it)}.toSet()}?:emptySet(),o.optJSONObject("pendingSync")?.let{q->q.keys().asSequence().associateWith{id->val row=q.getJSONObject(id);row.keys().asSequence().associateWith{row.getString(it)}}}?:emptyMap(),catalog("collections"),catalog("collectionBase"),o.optJSONArray("collectionPending")?.let{a->(0 until a.length()).map{a.getString(it)}.toSet()}?:emptySet(),o.optJSONArray("listOrder")?.let{a->(0 until a.length()).map{a.getString(it)}.distinct()}?:emptyList(),o.optJSONArray("taskAudit")?.objects()?.map{TaskAudit.from(it)}?:emptyList(),o.optJSONArray("taskCategories")?.objects()?.map{TaskCategory.read(it)}?.distinctBy{it.key}?.takeIf { items -> items.any { !it.hidden && it.area!=Area.REST } })
         }
     }
 }
