@@ -410,6 +410,31 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
         AdaptiveEngine.plan(state,adaptiveDay,adaptiveMinute,adaptiveLoad,preferredIds,activeIds,tracked)
     }
     val focusBusy=openFocus.active||timer.running||timer.remaining!=timer.duration
+    val nowPriorities = preferredIds.ifEmpty { if (adaptive.enabled) adaptivePlan.priorities else emptyList() }
+    val choices = remember(actionable,currentDate,adaptiveMinute,nowPriorities,tab) {
+        if (tab==0) suggestedTasks(actionable,currentDate,adaptiveMinute,nowPriorities) else emptyList()
+    }
+    var skipped by rememberSaveable(currentDate) { mutableStateOf(emptyList<String>()) }
+    val suggestion = choices.firstOrNull { it.task.id !in skipped } ?: choices.firstOrNull()
+    val config = androidx.compose.ui.platform.LocalConfiguration.current
+    val pinTask = config.screenHeightDp >= 580 && config.fontScale <= 1.3f
+    val nowCard: @Composable () -> Unit = {
+        if (focusBusy) ActiveSession(timer,openFocus,actionable) { homeTab(4) }
+        else if (suggestion != null) {
+            val task = suggestion.task
+            DoNowCard(suggestion,
+                edit={editor=task;editOpen=true},
+                complete={toggleTask(task.id,suggestion.occurrence)},
+                start={
+                    if (dayFocus.enabled(currentDate)) openFocus.start(task.id,currentDate)
+                    else timer.startForTask(task.id)
+                },
+                skip=if (choices.size<2) null else ({
+                    val passed = skipped + task.id
+                    skipped = if (choices.all { it.task.id in passed }) emptyList() else passed
+                }))
+        }
+    }
     LaunchedEffect(foreground,adaptive.enabled,adaptive.autoMove,adaptivePlan,focusBusy,readBlocked,saveFailed,sheets.busy,editOpen,checkOpen,settings,planOpen,weekPlanOpen,adaptivePreview){
         if(!foreground||!adaptive.enabled||focusBusy||readBlocked||saveFailed||sheets.busy||editOpen||checkOpen||settings||planOpen||weekPlanOpen||adaptivePreview!=null)return@LaunchedEffect
         if(adaptive.autoMove&&adaptivePlan.moves.isNotEmpty()&&!adaptive.lastMoved(adaptiveDay)){
@@ -443,7 +468,10 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
     },protectedIds=setOfNotNull(openFocus.taskId.takeIf{openFocus.active},timer.taskId.takeIf{timer.running||timer.remaining!=timer.duration}).filter{it.isNotBlank()}.toSet())
     else Scaffold(containerColor = bg, snackbarHost={SnackbarHost(snackbar)}, modifier=Modifier.background(bg).statusBarsPadding(), topBar = {
         if(aiSettings) Row(Modifier.fillMaxWidth().padding(8.dp),verticalAlignment=Alignment.CenterVertically){IconButton(onClick={closeAiSettings()}){Icon(Icons.Outlined.ArrowBack,tr("Back","戻る"))};Text(tr("Secretary AI","Secretary AI"),style=MaterialTheme.typography.titleLarge)}
-        else if(tab==0) GlassHeader(currentDate, onSearch={openChild(6)},onAdd={addTask()},onSettings={aiSettingsFromChat=false;settingsPage="hub";settings=true})
+        else if(tab==0) Column {
+            GlassHeader(currentDate, onSearch={openChild(6)},onAdd={addTask()},onSettings={aiSettingsFromChat=false;settingsPage="hub";settings=true})
+            if (pinTask) Box(Modifier.padding(horizontal=18.dp)) { nowCard() }
+        }
         else if(tab==1) MonthHeader(day,currentDate,select={calendarDate=it},add={addTask()})
         else if(tab in setOf(2,3,6)) Row(Modifier.fillMaxWidth().padding(horizontal=8.dp,vertical=4.dp),verticalAlignment=Alignment.CenterVertically){
             IconButton(onClick={back()}){Icon(Icons.Outlined.ArrowBack,tr("Back","戻る"))}
@@ -545,17 +573,17 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
                         adaptivePlan.priorities else dayFocus.priorities(displayDay)
                     val eligible = unfinished.filter { !it.reminder && !it.isDone(displayDay) }
                     val priorities = priorityIds.mapNotNull { id -> eligible.find { it.id==id } }
-                    val next = priorities.firstOrNull() ?: eligible.firstOrNull()
+                    val next = suggestion?.task
                     val startFocus: (Task) -> Unit = { task ->
                         if (focused) openFocus.start(task.id,displayDay) else timer.startForTask(task.id)
                     }
                     if (screen==0) {
+                        if (!pinTask && (focusBusy || suggestion!=null)) item { nowCard() }
                         item {
                             DaySummary(displayDay,onDay,focusRequested,state.checkins.any{it.date==displayDay},
                                 plan={if(focusRequested){weekOpenedFromDay=false;weekPlanOpen=true}else planOpen=true},
                                 checkIn={checkOpen=true},statistics={openChild(3)})
                         }
-                        if (focusBusy) item { ActiveSession(timer,openFocus,actionable) { homeTab(4) } }
                         item {
                             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
                                 Text(tr("Agenda","予定"),Modifier.weight(1f),style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold)
