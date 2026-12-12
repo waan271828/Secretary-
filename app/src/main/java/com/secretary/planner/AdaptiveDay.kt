@@ -42,6 +42,8 @@ internal class AdaptivePreferences(context:Context){
                 "energy"->tr("Low energy","低い活力")
                 "sleep"->tr("Short sleep","短い睡眠")
                 "concentration"->tr("Low concentration","低い集中力")
+                "motivation"->tr("Low motivation","意欲が低い")
+                "stress"->tr("High stress","ストレスが高い")
                 "budget"->tr("Work budget reached","作業の目安に到達")
                 else->tr("Extended focus","長い集中")
             }},style=MaterialTheme.typography.bodySmall)
@@ -89,7 +91,7 @@ class AdaptiveAlertWorker(context:Context,params:WorkerParameters):Worker(contex
             val state=Store(c).load()
             val records=ActivityLog(c).entries()
             val load=AdaptiveEngine.estimate(state,day,records,timer.getInt("minutes:"+day,0))
-            val pending=state.tasks.count{it.isActionable()&&!it.reminder&&it.area!=Area.REST&&it.repeat==Repeat.NONE&&!it.isDone(it.date)&&DailyPlanner.deadline(it)?.let{d->d<=day.plusDays(1)}==true}
+            val pending=state.tasks.count{it.suggestible()&&it.repeat==Repeat.NONE&&!it.isDone(it.date)&&DailyPlanner.deadline(it)?.let{d->d<=day.plusDays(1)}==true}
             val sent=c.getSharedPreferences("secretary-adaptive-alerts",Context.MODE_PRIVATE)
             val reasons=buildList{
                 if(pending>0)add("deadline")

@@ -26,11 +26,11 @@ internal object Proactive{
         val estimate=pending.sumOf{it.minutes.takeIf{m->m>0}?:30}
         return buildList{
             if(deadlines.isNotEmpty())add(Nudge(NudgeKind.DEADLINE,deadlines.size,deadlines.first().first.displayTitle()))
-            if(check!=null&&(check.energy<=4||check.sleep<6))add(Nudge(NudgeKind.RECOVERY))
+            if(check!=null&&check.capacity()<=5)add(Nudge(NudgeKind.RECOVERY))
             else if(workMinutes>=120&&recoveryMinutes<20)add(Nudge(NudgeKind.RECOVERY))
             if(focused&&pending.isNotEmpty()&&pending.none{it.id in priorityIds})add(Nudge(NudgeKind.PRIORITIES))
             if(overdue>0)add(Nudge(NudgeKind.OVERDUE,overdue))
-            if(check!=null&&estimate>DailyPlanner.workLimit(240,check.energy))add(Nudge(NudgeKind.LOAD,estimate))
+            if(check!=null&&estimate>DailyPlanner.workLimit(240,check.capacity()))add(Nudge(NudgeKind.LOAD,estimate))
             if(check==null)add(Nudge(NudgeKind.CHECK_IN))
         }
     }

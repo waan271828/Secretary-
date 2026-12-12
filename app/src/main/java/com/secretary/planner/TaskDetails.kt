@@ -8,15 +8,21 @@ data class TaskDetails(
     val description: String = "",
     val difficulty: Int = 0,
     val category: String = "",
-    val exclude: Boolean = false
+    val exclude: Boolean = false,
+    val offlineDescription: Boolean = false,
+    val offlineMinutes: Boolean = false,
+    val offlineDifficulty: Boolean = false
 ) {
     fun json() = JSONObject().put("habit",habit).put("description",description)
         .put("difficulty",difficulty).put("category",category).put("exclude",exclude)
+        .put("offlineDescription",offlineDescription).put("offlineMinutes",offlineMinutes)
+        .put("offlineDifficulty",offlineDifficulty)
 
     companion object {
         fun read(o: JSONObject?) = if (o==null) TaskDetails() else TaskDetails(
             o.optBoolean("habit"),o.optString("description"),o.optInt("difficulty").coerceIn(0,3),
-            o.optString("category"),o.optBoolean("exclude"))
+            o.optString("category"),o.optBoolean("exclude"),o.optBoolean("offlineDescription"),
+            o.optBoolean("offlineMinutes"),o.optBoolean("offlineDifficulty"))
     }
 }
 

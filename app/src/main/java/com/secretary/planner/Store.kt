@@ -36,7 +36,7 @@ class Store(context: Context) {
     }
     companion object {
         private val io=Executors.newSingleThreadExecutor()
-        private val main=Handler(Looper.getMainLooper())
+        private val main by lazy { Handler(Looper.getMainLooper()) }
         private fun JSONArray.objects() = (0 until length()).map { getJSONObject(it) }
         private fun JSONArray.dates() = (0 until length()).map { LocalDate.parse(getString(it)) }.toSet()
         fun encode(s: State, pretty:Boolean=true): String = JSONObject().put("version",1)

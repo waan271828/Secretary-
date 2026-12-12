@@ -24,11 +24,13 @@ internal object AdaptiveEngine {
             if(check!=null&&check.energy<=4)add("energy")
             if(check!=null&&check.sleep<6)add("sleep")
             if(check?.concentration?.let{it<=4}==true)add("concentration")
+            if(check!=null && check.motivation<=3)add("motivation")
+            if(check!=null && check.stress>=8)add("stress")
             if(work>=budget)add("budget")
             if(sinceRest>=120)add("session")
         }
         val level=when{
-            work>=budget||check?.energy?.let{it<=3}==true||check?.sleep?.let{it<5}==true||sinceRest>=150->LoadLevel.HIGH
+            work>=budget||energy<=3||check?.sleep?.let{it<5}==true||sinceRest>=150->LoadLevel.HIGH
             reasons.isNotEmpty()||work>=budget*3/4->LoadLevel.MODERATE
             check==null&&today.isEmpty()&&activeMinutes==0&&legacyFocus==0->LoadLevel.UNKNOWN
             else->LoadLevel.LIGHT

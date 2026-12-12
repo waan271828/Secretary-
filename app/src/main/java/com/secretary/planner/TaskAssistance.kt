@@ -9,6 +9,28 @@ import kotlinx.coroutines.CancellationException
 
 internal data class TaskAdvice(val minutes: Int, val difficulty: Int, val description: String)
 
+private val wordBreak = Regex("""[^\p{L}\p{N}]+""")
+private fun keywords(title:String) = title.lowercase().split(wordBreak)
+    .filter { it.length>1 && it.any(Char::isLetter) }.toSet()
+
+// Nearest-neighbor estimates use only completed actionable work on this device.
+// An example contributes numeric estimates, never its text or description.
+internal fun personalAdvice(title:String,habit:Boolean,history:List<Task>):TaskAdvice {
+    val fallback=offlineAdvice(title,false,habit)
+    val query=keywords(title)
+    if(query.isEmpty()) return fallback
+    val samples=history.asSequence().filter { it.minutes>0 && it.completed.isNotEmpty() && it.suggestible() }
+        .map { task ->
+            val words=keywords(task.title)
+            val similarity=query.intersect(words).size.toDouble()/query.union(words).size
+            task to similarity
+        }.filter { it.second>=0.6 }.sortedByDescending { it.second }.take(5).map { it.first }.toList()
+    if (samples.isEmpty()) return fallback
+    val times=samples.map { it.minutes }.sorted()
+    val levels=samples.map { it.details.difficulty }.filter { it>0 }.sorted()
+    return fallback.copy(minutes=times[times.size/2],difficulty=levels.getOrNull(levels.size/2) ?: fallback.difficulty)
+}
+
 internal fun offlineAdvice(title: String, reminder: Boolean, habit: Boolean): TaskAdvice {
     val text = title.lowercase()
     fun matches(vararg words:String) = words.any { it in text }

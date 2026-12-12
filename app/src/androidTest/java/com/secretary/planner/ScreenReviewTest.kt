@@ -126,11 +126,30 @@ class ScreenReviewTest {
                 assertTrue(device.wait(Until.gone(By.text("Undo")), 10_000))
                 device.waitForIdle()
                 assertEquals(selected,topTitle())
+                for ((language,label) in mapOf("ru" to "Сегодня","zh-Hans" to "今天","zh-Hant" to "今天",
+                    "fr" to "Aujourd’hui","es" to "Hoy","pt" to "Hoje")) {
+                    scenario.onActivity { appLanguage=language }
+                    expect(label)
+                    picture("today-$language")
+                }
+                scenario.onActivity { appLanguage="en" }
+                icon("Add task")
+                requireNotNull(device.wait(Until.findObject(By.clazz("android.widget.EditText")),10_000)).text="Shower"
+                tab("Habit")
+                picture("habit")
+                tab("Save")
+                assertTrue(device.wait(Until.gone(By.text("New item")),10_000))
+                expect("Agenda")
+                val saved=store.load().tasks.single { it.title=="Shower" }
+                assertTrue(saved.dailyHabit())
+                assertEquals(10,saved.minutes)
+                assertTrue(saved.details.description.isNotBlank())
+                assertFalse(device.hasObject(By.text(saved.details.description)))
             }
         } finally {
             val restored = store.load()
             assertNotNull(store.updateInactive(restored,original))
-            assertEquals(seeded.tasks, restored.tasks)
+            assertEquals(seeded.tasks, restored.tasks.filterNot{it.title=="Shower"})
         }
     }
 }

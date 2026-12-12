@@ -724,7 +724,7 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
             }
         }
     }
-    if(editOpen) TaskEditor(editor, day, seed, { seed=""; editOpen = false }, { t ->
+    if(editOpen) TaskEditor(editor, day, seed, actionable, { seed=""; editOpen = false }, { t ->
         val original = editor
         seed=""
         if (original != null && !taskStillCurrent(original)) editOpen = false

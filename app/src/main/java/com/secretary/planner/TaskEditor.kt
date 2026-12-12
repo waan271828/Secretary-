@@ -32,7 +32,7 @@ import java.time.format.FormatStyle
 import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class,ExperimentalLayoutApi::class)
-@Composable internal fun TaskEditor(task:Task?,day:LocalDate,seed:String,dismiss:()->Unit,save:(Task)->Unit){
+@Composable internal fun TaskEditor(task:Task?,day:LocalDate,seed:String,examples:List<Task>,dismiss:()->Unit,save:(Task)->Unit){
     var reminder by rememberSaveable{mutableStateOf(task?.reminder?:false)}
     var title by rememberSaveable{mutableStateOf(task?.title ?: seed)}
     val context = LocalContext.current
@@ -40,20 +40,26 @@ import java.util.Locale
     val presets = durationChoices(prefs.getString("times",DEFAULT_TIMES).orEmpty()).orEmpty()
     val hidden = prefs.getStringSet("hiddenCategories",emptySet()).orEmpty()
     val defaults = task?.details ?: TaskDetails()
+    val useChat = prefs.getBoolean("taskAi",false)
+    val originalText = if (defaults.offlineDescription) "" else defaults.description
+    val originalDifficulty = if (defaults.offlineDifficulty) 0 else defaults.difficulty
+    val originalMinutes = task?.minutes?.takeIf { it>0 && !defaults.offlineMinutes }?.toString().orEmpty()
     var habit by rememberSaveable { mutableStateOf(task?.dailyHabit()==true) }
     var category by rememberSaveable { mutableStateOf(defaults.category) }
-    var description by rememberSaveable { mutableStateOf(defaults.description) }
-    var difficulty by rememberSaveable { mutableIntStateOf(defaults.difficulty) }
+    var description by rememberSaveable { mutableStateOf(originalText) }
+    var difficulty by rememberSaveable { mutableIntStateOf(originalDifficulty) }
     var exclude by rememberSaveable { mutableStateOf(defaults.exclude) }
     var editedDescription by rememberSaveable { mutableStateOf(false) }
     val extras = categories(prefs.getString("categories","").orEmpty()+ "\n" + defaults.category)
-    val fallback = offlineAdvice(title,reminder,habit)
+    val fallback = remember(title,reminder,habit,examples,appLanguage) {
+        if(reminder) offlineAdvice(title,true,false) else personalAdvice(title,habit,examples)
+    }
     var online by remember(title,habit,reminder) { mutableStateOf<TaskAdvice?>(null) }
     var loading by remember { mutableStateOf(false) }
     val advice = online ?: fallback
     var date by rememberSaveable{mutableStateOf(if(task?.unscheduled==true)null else task?.date?:day)}
     var time by rememberSaveable{mutableStateOf(task?.time)}
-    var mins by rememberSaveable{mutableStateOf(task?.minutes?.takeIf{it>0}?.toString().orEmpty())}
+    var mins by rememberSaveable{mutableStateOf(originalMinutes)}
     var area by rememberSaveable{mutableStateOf(task?.area?:Area.OTHER)}
     var repeat by rememberSaveable{mutableStateOf(task?.repeat?:Repeat.NONE)}
     var priority by rememberSaveable{mutableIntStateOf(task?.priority?:2)}
@@ -62,7 +68,7 @@ import java.util.Locale
     var picker by remember{mutableStateOf("")}
     LaunchedEffect(title,habit,reminder,appLanguage) {
         loading=false
-        if (title.isBlank() || !prefs.getBoolean("taskAi",false)) return@LaunchedEffect
+        if (title.isBlank() || !useChat) return@LaunchedEffect
         if (description.isNotBlank() && (reminder || (mins.isNotBlank() && difficulty>0))) return@LaunchedEffect
         kotlinx.coroutines.delay(if(task?.title==title) 100L else 1200L)
         loading=true
@@ -81,7 +87,12 @@ import java.util.Locale
         val anchor=date?:LocalDate.of(1970,1,1)
         val preserve=task!=null&&task.repeat==repeat
         save((task?:Task(title=title,date=anchor)).copy(
-            details=TaskDetails(habit,proposedText.trim(),if(reminder) 0 else difficulty.takeIf{it>0} ?: advice.difficulty,category,exclude),
+            details=TaskDetails(
+                habit,proposedText.trim(),if(reminder) 0 else difficulty.takeIf{it>0} ?: advice.difficulty,category,exclude,
+                offlineDescription=online==null && description.isBlank() && !editedDescription,
+                offlineMinutes=online==null && mins.isBlank() && !reminder,
+                offlineDifficulty=online==null && difficulty==0 && !reminder
+            ),
             title=title.trim(),date=anchor,time=time.takeIf { date != null },minutes=duration?:0,reminder=reminder,area=area,repeat=repeat,priority=priority,
             unscheduled=date==null,interval=if(history)task?.interval?:1 else if(repeat==Repeat.NONE)1 else every?:1,
             weekdays=if(history)task?.weekdays?:emptySet() else if(repeat==Repeat.WEEKLY)weekdays else emptySet(),
@@ -90,11 +101,11 @@ import java.util.Locale
         ))
     }
     val initialDate = if(task?.unscheduled==true) null else task?.date ?: day
-    val dirty = title != (task?.title ?: seed) || description != defaults.description ||
+    val dirty = title != (task?.title ?: seed) || description != originalText ||
         habit != (task?.dailyHabit()==true) || category != defaults.category ||
-        difficulty != defaults.difficulty || exclude != defaults.exclude ||
+        difficulty != originalDifficulty || exclude != defaults.exclude ||
         reminder != (task?.reminder ?: false) || date != initialDate || time != task?.time ||
-        mins != task?.minutes?.takeIf{it>0}?.toString().orEmpty() || area != (task?.area ?: Area.OTHER) ||
+        mins != originalMinutes || area != (task?.area ?: Area.OTHER) ||
         repeat != (task?.repeat ?: Repeat.NONE) || priority != (task?.priority ?: 2) ||
         interval != (task?.interval ?: 1).toString() || weekdays != task?.weekdays.orEmpty()
     var discard by remember { mutableStateOf(false) }
@@ -132,7 +143,7 @@ import java.util.Locale
                         description=it
                         editedDescription=true
                     },label={Text(tr("Description","説明"))},modifier=Modifier.fillMaxWidth(),minLines=2,maxLines=6,
-                        supportingText={if (!editedDescription && defaults.description.isBlank() && title.isNotBlank()) {
+                        supportingText={if (!editedDescription && originalText.isBlank() && title.isNotBlank()) {
                             Text(when {
                                 loading -> tr("Getting suggestions…","提案を取得中…")
                                 online!=null -> tr("ChatGPT suggestion","ChatGPTの提案")

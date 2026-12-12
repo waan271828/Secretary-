@@ -95,7 +95,7 @@ fun suggestions(state: State, date: LocalDate): List<String> {
     return buildList {
         if (check != null && (check.energy <= 4 || check.sleep < 6)) add("Низкий запас энергии: сначала обязательные задачи, затем восстановление.")
         if (work >= 180 && rest < 30) add("В плане от трёх часов работы. Добавь хотя бы 30 минут отдыха.")
-        pending.filter { it.area != Area.REST && !it.reminder }.maxByOrNull { it.priority }?.let { add("Следующий приоритет: ${it.title}") }
+        pending.filter { it.suggestible() }.maxByOrNull { it.priority }?.let { add("Следующий приоритет: ${it.title}") }
         if (pending.isEmpty()) add("Нет незавершённых задач на этот день.")
         if (isEmpty()) add("План составлен. Сверь нагрузку с самочувствием.")
     }

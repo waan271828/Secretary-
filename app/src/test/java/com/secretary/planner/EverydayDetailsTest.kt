@@ -44,6 +44,9 @@ class EverydayDetailsTest {
         assertNull(durationChoices("10,0"))
         assertEquals(listOf("Home","Gym"),categories("Home\nGym\nHome"))
         assertEquals(10,offlineAdvice("Shower",false,true).minutes)
+        val example=habit.copy(minutes=17,completed=setOf(today))
+        val note=example.copy(source=mapOf("Список" to "買い物"),minutes=99)
+        assertEquals(17,personalAdvice("Shower",true,listOf(note,example)).minutes)
         assertEquals(2,parseAdvice("""{"minutes":12,"difficulty":2,"description":"Pack a towel"}""").difficulty)
         assertTrue(runCatching {parseAdvice("""{"minutes":-5,"difficulty":4,"description":""}""")}.isFailure)
     }
