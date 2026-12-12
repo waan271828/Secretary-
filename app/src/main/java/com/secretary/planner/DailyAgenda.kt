@@ -51,6 +51,66 @@ internal fun DaySummary(
         if (work > 0) durationText(work) + tr(" work"," 作業") else null,
         if (rest > 0) durationText(rest) + tr(" rest"," 休憩") else null
     ).joinToString("  ·  ")
+
+    val colors = MaterialTheme.colorScheme
+    Column(Modifier.fillMaxWidth().secretaryGlass(RoundedCornerShape(20.dp)).padding(horizontal=12.dp,vertical=6.dp)) {
+        Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+            Column(Modifier.weight(1f)) {
+                val count = remaining.size
+                Text(when {
+                    tasks.isEmpty() -> tr("Open day","予定なし")
+                    count==0 -> tr("All done","すべて完了")
+                    count==1 -> tr("1 task left","残り1件")
+                    else -> tr("$count tasks left","残り${count}件")
+                },style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold)
+                Text(detail.ifBlank {
+                    if(tasks.isEmpty()) tr("Tap + to add a task","＋でタスクを追加")
+                    else tr("$done of ${tasks.size} completed","${tasks.size}件中${done}件完了")
+                },style=MaterialTheme.typography.bodySmall,color=colors.onSurfaceVariant)
+            }
+            val ink = colors.primary
+            Box(Modifier.size(52.dp).clip(CircleShape).clickable(role=Role.Button,onClick=statistics)
+                .semantics {
+                    contentDescription=tr("Statistics","統計")
+                    stateDescription=tr("$done of ${tasks.size} completed","${tasks.size}件中${done}件完了")
+                },contentAlignment=Alignment.Center) {
+                Canvas(Modifier.fillMaxSize().padding(4.dp)) {
+                    val stroke = Stroke(width=4.dp.toPx(), cap=StrokeCap.Round)
+                    drawCircle(ink.copy(alpha=.23f),style=stroke)
+                    if (progress > 0f) drawArc(ink,-90f,360f*progress,false,style=stroke)
+                }
+                Text("${(fraction*100).roundToInt()}%",style=MaterialTheme.typography.labelMedium,color=ink,
+                    modifier=Modifier.clearAndSetSemantics { })
+            }
+        }
+        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceAround) {
+            TextButton(onClick=plan) {
+                Icon(Icons.Outlined.AutoAwesome,null,Modifier.size(16.dp))
+                Spacer(Modifier.width(6.dp))
+                Text(if (weekly) tr("Plan week","週間計画") else tr("Plan day","一日の計画"))
+            }
+            TextButton(onClick=checkIn) {
+                Icon(if (checkedIn) Icons.Outlined.CheckCircle else Icons.Outlined.Bolt,null,Modifier.size(18.dp))
+                Spacer(Modifier.width(4.dp))
+                Text(if (checkedIn) tr("Edit check-in","振り返りを編集") else tr("Check-in","振り返り"))
+            }
+        }
+    }
+}
+
+@Composable
+internal fun DoNowCard(
+    choice: NowTask, edit: () -> Unit, complete: () -> Unit, start: () -> Unit, skip: (() -> Unit)?
+) {
+    val task = choice.task
+    val whenLabel = when {
+        choice.upcoming -> tr("Up next","次の予定")
+        task.unscheduled -> tr("Do now · Unscheduled","今やること・日付なし")
+        choice.occurrence < LocalDate.now() -> tr("Do now · Overdue","今やること・期限超過")
+        else -> tr("Do now","今やること")
+    }
+    val detail = listOfNotNull(whenLabel,task.time?.toString(),task.minutes.takeIf { it>0 }?.let(::durationText))
+        .joinToString("  ·  ")
     val primary = MaterialTheme.colorScheme.primary
     val base = if (primary.luminance() > .2f) lerp(primary, Color(0xFF10203D), .52f) else primary
     val ink = Color.White
@@ -62,47 +122,28 @@ internal fun DaySummary(
                 drawCircle(ink.copy(alpha=.085f), size.height * (.7f + .094f*i), origin, style=Stroke(1.dp.toPx()))
             }
         }
-        Column(Modifier.padding(horizontal=18.dp, vertical=14.dp), verticalArrangement=Arrangement.spacedBy(12.dp)) {
-            Row(verticalAlignment=Alignment.CenterVertically, horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                Column(Modifier.weight(1f), verticalArrangement=Arrangement.spacedBy(4.dp)) {
-                    val count = remaining.size
-                    Text(when {
-                        tasks.isEmpty() -> tr("Open day","予定なし")
-                        count == 0 -> tr("All done","すべて完了")
-                        count == 1 -> tr("1 task left","残り1件")
-                        else -> tr("$count tasks left","残り${count}件")
-                    }, style=MaterialTheme.typography.headlineSmall, fontWeight=FontWeight.Bold, color=ink)
-                    Text(detail.ifBlank {
-                        if (tasks.isEmpty()) tr("Tap + to add a task","＋でタスクを追加")
-                        else tr("$done of ${tasks.size} completed","${tasks.size}件中${done}件完了")
-                    }, style=MaterialTheme.typography.bodyMedium, color=ink.copy(alpha=.92f))
+        Column(Modifier.padding(horizontal=16.dp,vertical=10.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
+            Row(verticalAlignment=Alignment.CenterVertically) {
+                Column(Modifier.weight(1f).clickable(onClick=edit).heightIn(min=48.dp)) {
+                    Text(detail,color=ink.copy(alpha=.88f),style=MaterialTheme.typography.labelLarge)
+                    Text(task.displayTitle(),color=ink,style=MaterialTheme.typography.titleLarge,
+                        maxLines=3,overflow=TextOverflow.Ellipsis,fontWeight=FontWeight.Bold)
                 }
-                Box(Modifier.size(68.dp).clip(CircleShape).clickable(role=Role.Button,onClick=statistics)
-                    .semantics {
-                        contentDescription=tr("Statistics","統計")
-                        stateDescription=tr("$done of ${tasks.size} completed","${tasks.size}件中${done}件完了")
-                    },contentAlignment=Alignment.Center) {
-                    Canvas(Modifier.fillMaxSize().padding(4.dp)) {
-                        val stroke = Stroke(width=6.dp.toPx(), cap=StrokeCap.Round)
-                        drawCircle(ink.copy(alpha=.23f),style=stroke)
-                        if (progress > 0f) drawArc(ink,-90f,360f*progress,false,style=stroke)
-                    }
-                    Text("${(fraction*100).roundToInt()}%",style=MaterialTheme.typography.titleSmall,color=ink,
-                        modifier=Modifier.clearAndSetSemantics { })
+                if (skip!=null) IconButton(onClick=skip) {
+                    Icon(Icons.Outlined.SkipNext,tr("Suggest another task","別のタスクを提案"),tint=ink)
                 }
             }
-            Row(horizontalArrangement=Arrangement.spacedBy(10.dp)) {
-                Button(onClick=plan, modifier=Modifier.weight(1f), contentPadding=PaddingValues(horizontal=6.dp, vertical=8.dp),
+            Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                Button(onClick=start,modifier=Modifier.weight(1.25f),contentPadding=PaddingValues(6.dp),
                     colors=ButtonDefaults.buttonColors(containerColor=ink,contentColor=lerp(base,Color.Black,.22f))) {
-                    Icon(Icons.Outlined.AutoAwesome,null,Modifier.size(17.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text(if (weekly) tr("Plan week","週間計画") else tr("Plan day","一日の計画"))
+                    Icon(Icons.Outlined.PlayArrow,null,Modifier.size(20.dp))
+                    Text(tr("Start focus","集中を開始"))
                 }
-                Button(onClick=checkIn, modifier=Modifier.weight(1f), contentPadding=PaddingValues(horizontal=6.dp, vertical=8.dp),
-                    colors=ButtonDefaults.buttonColors(containerColor=ink.copy(alpha=.13f),contentColor=ink)) {
-                    Icon(if (checkedIn) Icons.Outlined.CheckCircle else Icons.Outlined.Bolt,null,Modifier.size(18.dp))
+                Button(onClick=complete,modifier=Modifier.weight(1f),contentPadding=PaddingValues(6.dp),
+                    colors=ButtonDefaults.buttonColors(containerColor=ink.copy(alpha=.15f),contentColor=ink)) {
+                    Icon(Icons.Outlined.Check,null,Modifier.size(18.dp))
                     Spacer(Modifier.width(4.dp))
-                    Text(if (checkedIn) tr("Edit check-in","振り返りを編集") else tr("Check-in","振り返り"))
+                    Text(tr("Done","完了"))
                 }
             }
         }
@@ -120,7 +161,7 @@ internal fun ActiveSession(timer: FocusTimer, session: OpenFocus, tasks: List<Ta
         Row(Modifier.fillMaxWidth().padding(start=14.dp,end=4.dp,top=4.dp,bottom=4.dp),
             verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
             Icon(Icons.Outlined.Timer,tr("Open timer","タイマーを開く"))
-            Text(label,Modifier.weight(1f),maxLines=1,overflow=TextOverflow.Ellipsis)
+            Text(label,Modifier.weight(1f),maxLines=3,overflow=TextOverflow.Ellipsis)
             Text(String.format(Locale.ROOT,"%02d:%02d",seconds/60,seconds%60),fontWeight=FontWeight.Bold)
             IconButton(onClick={ if (session.active) session.toggle() else timer.startPause() }) {
                 Icon(if (running) Icons.Outlined.Pause else Icons.Outlined.PlayArrow,
