@@ -50,7 +50,7 @@ import org.json.JSONObject
         val key=catalogKey(account)
         models=runCatching{
             val array=JSONArray(modelPrefs.getString(key,"[]")?: "[]")
-            (0 until array.length()).map{index->val item=array.getJSONObject(index);ChatModel(item.getString("slug"),item.getString("name"))}
+            (0 until array.length()).map{index->val item=array.getJSONObject(index);ChatModel(item.getString("slug"),item.getString("name"),modelEfforts(item))}
         }.getOrDefault(emptyList())
         selected=modelPrefs.getString(key+":selected",null)?.takeIf{slug->models.any{it.slug==slug}}?:models.firstOrNull()?.slug
         return modelPrefs.getLong(key+":timestamp",0)
@@ -61,7 +61,7 @@ import org.json.JSONObject
         models=items
         selected=preferred?.takeIf{slug->items.any{it.slug==slug}}?:items.firstOrNull()?.slug
         val array=JSONArray()
-        items.forEach{array.put(JSONObject().put("slug",it.slug).put("name",it.name))}
+        items.forEach{array.put(JSONObject().put("slug",it.slug).put("name",it.name).put("efforts",JSONArray(it.efforts)))}
         modelPrefs.edit().putString(key,array.toString()).putString(key+":selected",selected).putLong(key+":timestamp",System.currentTimeMillis()).apply()
     }
     fun report(e:Exception){
@@ -149,7 +149,7 @@ import org.json.JSONObject
                 }},
                 infer={model,input,instructions->
                     val account=freshAccount()
-                    withContext(Dispatchers.IO){ChatProtocol.respond(account,model,input,instructions)}
+                    withContext(Dispatchers.IO){ChatProtocol.respond(account,model,input,instructions,modelPrefs.savedEffort(catalogKey(account),model))}
                 },
                 applyProposal=applyProposal,onAccountSettings={connectionExpanded=true},timer=timer,dayFocus=dayFocus,protectedIds=protectedIds,canUndo=canUndo,undo=undo,settingsOnly=settingsOnly,onOpenSettings=onOpenSettings,sharedSession=sharedSession)
         }
@@ -195,9 +195,32 @@ import org.json.JSONObject
                             models.forEach{model->DropdownMenuItem(text={Text(model.name)},onClick={selectModel(model.slug);menu=false})}
                         }
                     }
+                    models.find { it.slug==selected }?.let { model ->
+                        val catalog=catalogKey(active)
+                        val key=effortKey(catalog,model.slug)
+                        var effort by remember(key,model.efforts){mutableStateOf(modelPrefs.savedEffort(catalog,model.slug).orEmpty())}
+                        var expanded by remember(key){mutableStateOf(false)}
+                        Text(tr("Thinking effort","思考の深さ"),style=MaterialTheme.typography.titleMedium)
+                        Box {
+                            OutlinedButton({expanded=true},Modifier.fillMaxWidth(),enabled=!busy&&!asking&&model.efforts.isNotEmpty()){
+                                Text(effortLabel(effort),Modifier.weight(1f))
+                                Icon(Icons.Default.ArrowDropDown,null)
+                            }
+                            DropdownMenu(expanded,{expanded=false}){
+                                (listOf("")+model.efforts).forEach { value ->
+                                    DropdownMenuItem(text={Text(effortLabel(value))},onClick={
+                                        effort=value
+                                        modelPrefs.edit().putString(key,value.ifEmpty { null }).apply()
+                                        expanded=false
+                                    })
+                                }
+                            }
+                        }
+                        Text(tr("Saved per model. Choose Model default if unsupported.","モデル別に保存されます。未対応の場合は既定値を選択してください。"),style=MaterialTheme.typography.bodySmall)
+                    }
                     Button(onClick={launchWork{
                         val account=freshAccount();val slug=selected?:throw ChatAuthError("Select a model.")
-                        val response=withContext(Dispatchers.IO){ChatProtocol.test(account,slug)}
+                        val response=withContext(Dispatchers.IO){ChatProtocol.test(account,slug,modelPrefs.savedEffort(catalogKey(account),slug))}
                         message=tr("Inference completed: ","推論完了：")+response
                     }},enabled=!busy&&!asking&&selected!=null,modifier=Modifier.fillMaxWidth()){Text(tr("Test AI connection","AI接続をテスト"))}
                     Text(tr("This test uses your ChatGPT allowance and sends no planner data.","このテストはChatGPTの利用枠を使用し、予定データを送信しません。"),style=MaterialTheme.typography.bodySmall)

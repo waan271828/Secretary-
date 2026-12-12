@@ -18,7 +18,7 @@ internal object AiPlanner{
     private fun integer(o:JSONObject,k:String,min:Int,max:Int):Int{
         val v=o.get(k);require(v is Number&&v.toDouble()==v.toInt().toDouble()&&v.toInt() in min..max);return v.toInt()
     }
-    private fun taskJson(t:Task,day:LocalDate)=JSONObject().put("id",t.id).put("title",t.title.take(240)).put("english",t.english.take(240))
+    private fun taskJson(t:Task,day:LocalDate,state:State)=JSONObject().put("category",t.categoryLabel(state.taskCategories.orEmpty())).put("id",t.id).put("title",t.title.take(240)).put("english",t.english.take(240))
         .put("date",if(t.unscheduled)JSONObject.NULL else t.date.toString()).put("time",t.time?.toString()?:JSONObject.NULL)
         .put("excluded",!t.suggestible()).put("difficulty",t.details.difficulty).put("habit",t.dailyHabit()).put("reminder",t.reminder).put("minutes",if(t.reminder)0 else t.minutes).put("area",t.area.name).put("priority",t.priority).put("repeat",t.repeat.name)
         .put("done",t.isDone(if(t.occurs(day))day else t.date)).put("deadline",DailyPlanner.deadline(t)?.toString()?:JSONObject.NULL)
@@ -29,7 +29,7 @@ internal object AiPlanner{
         fun addTasks(key:String,all:List<Task>,limit:Int){
             val included=all.take(limit)
             included.filter{it.id !in protectedIds}.forEach{editable[it.id]=it}
-            data.put(key,JSONArray(included.map{taskJson(it,day)})).put(key+"_total",all.size).put(key+"_included",included.size)
+            data.put(key,JSONArray(included.map{taskJson(it,day,state)})).put(key+"_total",all.size).put(key+"_included",included.size)
         }
         if(AiScope.TODAY in scopes)addTasks("today_tasks",tasksOn(actionable,day),100)
         if(AiScope.BACKLOG in scopes){
@@ -46,7 +46,7 @@ internal object AiPlanner{
                 val visible=all.take(40)
                 visible.filter{it.id !in protectedIds}.forEach{editable[it.id]=it}
                 JSONObject().put("date",d.toString()).put("total",all.size).put("included",visible.size)
-                    .put("tasks",JSONArray(visible.map{taskJson(it,d)}))
+                    .put("tasks",JSONArray(visible.map{taskJson(it,d,state)}))
             }))
         }
         if(AiScope.GOALS in scopes)data.put("goals",JSONArray(state.goals.filter{!it.archived}.take(50).map{g->val progress=GoalProjects.progress(g,state.tasks,day);JSONObject().put("title",g.title.take(240)).put("area",g.area.name).put("kind",g.kind.name).put("target_date",g.due?.toString()?:JSONObject.NULL).put("target_minutes",if(g.kind==GoalKind.TIME)g.target else JSONObject.NULL).put("completed_minutes",if(g.kind==GoalKind.TIME)progress.done else JSONObject.NULL).put("completed_steps",if(g.kind==GoalKind.PROJECT)progress.done else JSONObject.NULL).put("total_steps",if(g.kind==GoalKind.PROJECT)progress.total else JSONObject.NULL).put("missing_links",progress.missing).put("linked_tasks",JSONArray(GoalProjects.linked(g,state.tasks).take(40).map{t->JSONObject().put("id",t.id).put("title",t.title.take(240))})).put("milestones",JSONArray(g.milestones.take(30).map{JSONObject().put("title",it.title.take(240)).put("done",it.done)}))}))

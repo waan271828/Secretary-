@@ -32,14 +32,16 @@ import java.time.format.FormatStyle
 import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class,ExperimentalLayoutApi::class)
-@Composable internal fun TaskEditor(task:Task?,day:LocalDate,seed:String,examples:List<Task>,dismiss:()->Unit,save:(Task)->Unit){
+@Composable internal fun TaskEditor(task:Task?,day:LocalDate,seed:String,examples:List<Task>,options:List<TaskCategory>,dismiss:()->Unit,save:(Task)->Unit){
     var reminder by rememberSaveable{mutableStateOf(task?.reminder?:false)}
     var title by rememberSaveable{mutableStateOf(task?.title ?: seed)}
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("secretary-settings",android.content.Context.MODE_PRIVATE) }
     val presets = durationChoices(prefs.getString("times",DEFAULT_TIMES).orEmpty()).orEmpty()
-    val hidden = prefs.getStringSet("hiddenCategories",emptySet()).orEmpty()
-    val defaults = task?.details ?: TaskDetails()
+    val initial=options.firstOrNull { it.key==task?.categoryKey() }
+        ?: options.firstOrNull { !it.hidden && it.key==Area.OTHER.name }
+        ?: options.first { !it.hidden && it.area!=Area.REST }
+    val defaults = task?.details ?: TaskDetails(category=initial.custom)
     val useChat = prefs.getBoolean("taskAi",false)
     val originalText = if (defaults.offlineDescription) "" else defaults.description
     val originalDifficulty = if (defaults.offlineDifficulty) 0 else defaults.difficulty
@@ -50,7 +52,6 @@ import java.util.Locale
     var difficulty by rememberSaveable { mutableIntStateOf(originalDifficulty) }
     var exclude by rememberSaveable { mutableStateOf(defaults.exclude) }
     var editedDescription by rememberSaveable { mutableStateOf(false) }
-    val extras = categories(prefs.getString("categories","").orEmpty()+ "\n" + defaults.category)
     val fallback = remember(title,reminder,habit,examples,appLanguage) {
         if(reminder) offlineAdvice(title,true,false) else personalAdvice(title,habit,examples)
     }
@@ -60,7 +61,7 @@ import java.util.Locale
     var date by rememberSaveable{mutableStateOf(if(task?.unscheduled==true)null else task?.date?:day)}
     var time by rememberSaveable{mutableStateOf(task?.time)}
     var mins by rememberSaveable{mutableStateOf(originalMinutes)}
-    var area by rememberSaveable{mutableStateOf(task?.area?:Area.OTHER)}
+    var area by rememberSaveable{mutableStateOf(task?.area?:initial.area)}
     var repeat by rememberSaveable{mutableStateOf(task?.repeat?:Repeat.NONE)}
     var priority by rememberSaveable{mutableIntStateOf(task?.priority?:2)}
     var interval by rememberSaveable{mutableStateOf((task?.interval?:1).toString())}
@@ -105,7 +106,7 @@ import java.util.Locale
         habit != (task?.dailyHabit()==true) || category != defaults.category ||
         difficulty != originalDifficulty || exclude != defaults.exclude ||
         reminder != (task?.reminder ?: false) || date != initialDate || time != task?.time ||
-        mins != originalMinutes || area != (task?.area ?: Area.OTHER) ||
+        mins != originalMinutes || area != (task?.area ?: initial.area) ||
         repeat != (task?.repeat ?: Repeat.NONE) || priority != (task?.priority ?: 2) ||
         interval != (task?.interval ?: 1).toString() || weekdays != task?.weekdays.orEmpty()
     var discard by remember { mutableStateOf(false) }
@@ -182,11 +183,8 @@ import java.util.Locale
                     }
                     EditorGroup(tr("Category","カテゴリ"),Icons.Default.Label){
                         FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                            Area.entries.filter{it.name !in hidden || it==area}.forEach{item->
-                                FilterChip(selected=category.isBlank() && area==item,onClick={area=item;category=""},label={Text(item.display())})
-                            }
-                            extras.forEach { name ->
-                                FilterChip(category==name,{category=name;area=Area.OTHER},label={Text(name)})
+                            options.filter{!it.hidden || it.key==task?.categoryKey()}.forEach{item->
+                                FilterChip(categoryKey(area,category)==item.key,{area=item.area;category=item.custom},label={Text(item.label())})
                             }
                         }
                     }

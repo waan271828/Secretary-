@@ -145,6 +145,22 @@ class ScreenReviewTest {
                 assertEquals(10,saved.minutes)
                 assertTrue(saved.details.description.isNotBlank())
                 assertFalse(device.hasObject(By.text(saved.details.description)))
+                icon("Settings")
+                tab("Task categories")
+                expect("Add category")
+                picture("categories")
+                icon("Rename")
+                requireNotNull(device.wait(Until.findObject(By.clazz("android.widget.EditText")),10_000)).text="University"
+                tab("Save")
+                expect("University")
+                tab("Add category")
+                requireNotNull(device.wait(Until.findObject(By.clazz("android.widget.EditText")),10_000)).text="Errands"
+                tab("Save")
+                assertTrue(device.wait(Until.gone(By.text("Save")),10_000))
+                device.waitForIdle()
+                val options=requireNotNull(store.load().taskCategories)
+                assertEquals("University",options.first().label())
+                assertEquals("Errands",options.last().label())
             }
         } finally {
             val restored = store.load()
