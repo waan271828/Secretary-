@@ -108,8 +108,6 @@ internal class AiSharedSession{
             }
             Text(tr("Personalize","カスタマイズ"),style=MaterialTheme.typography.labelLarge,color=MaterialTheme.colorScheme.onSurfaceVariant)
             MenuGroup{
-                CompactMenuRow(Icons.Outlined.Label,tr("Task categories","タスクのカテゴリ"),tr("Rename, reorder or delete","名前変更・並べ替え・削除"),{open("categories")})
-                MenuDivider()
                 CompactMenuRow(Icons.Outlined.Palette,tr("Appearance & language","外観・言語"),tr("Theme, colors, icon and layout","テーマ・配色・アイコン・表示"),{open("appearance")})
                 MenuDivider()
                 CompactMenuRow(Icons.Outlined.CenterFocusStrong,tr("Planning & focus","計画・集中"),tr("Suggestions, briefing and timer","先回りの提案・概要通知・タイマー"),{open("planning")})
