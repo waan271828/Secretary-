@@ -21,33 +21,33 @@ import java.time.LocalDate
 
 // Stable source names are used for sync. English labels are presentation only.
 internal fun referenceLabel(name:String):String=if(appLanguage=="ja")name else when(name){
-    "買い物"->"Shopping"
-    "アイデア"->"Ideas"
-    "思考"->"Thoughts"
-    "ゲーム"->"Games"
-    "本"->"Books"
-    "日本語を知ったら"->"When I know Japanese"
-    "日本に居たら"->"When I'm in Japan"
-    "ライブで聞きたい歌手"->"Artists to see live"
-    "映画"->"Movies"
-    "色々メディア"->"Other media"
-    "VN"->"Visual novels"
-    "可能な買い物"->"Potential purchases"
-    "方向"->"Directions"
-    "学ぶ"->"Things to learn"
-    "歌いたい曲"->"Songs to sing"
-    "料理したい物"->"Things to cook"
-    "英語映画"->"English movies"
-    "描きたいキャラ"->"Characters to draw"
-    "中国の作品"->"Chinese works"
-    "ドラマ"->"TV series"
+    "買い物"->tr("Shopping","買い物")
+    "アイデア"->tr("Ideas","アイデア")
+    "思考"->tr("Thoughts","思考")
+    "ゲーム"->tr("Games","ゲーム")
+    "本"->tr("Books","本")
+    "日本語を知ったら"->tr("When I know Japanese","日本語を知ったら")
+    "日本に居たら"->tr("When I'm in Japan","日本に居たら")
+    "ライブで聞きたい歌手"->tr("Artists to see live","ライブで聞きたい歌手")
+    "映画"->tr("Movies","映画")
+    "色々メディア"->tr("Other media","色々メディア")
+    "VN"->tr("Visual novels","VN")
+    "可能な買い物"->tr("Potential purchases","可能な買い物")
+    "方向"->tr("Directions","方向")
+    "学ぶ"->tr("Things to learn","学ぶ")
+    "歌いたい曲"->tr("Songs to sing","歌いたい曲")
+    "料理したい物"->tr("Things to cook","料理したい物")
+    "英語映画"->tr("English movies","英語映画")
+    "描きたいキャラ"->tr("Characters to draw","描きたいキャラ")
+    "中国の作品"->tr("Chinese works","中国の作品")
+    "ドラマ"->tr("TV series","ドラマ")
     else->name
 }
 internal fun newReferenceItem(list:String,listId:String,title:String,english:String=""):Task{
     require(list !in setOf("タスク","宿題")&&title.isNotBlank())
     return Task(title=title.trim(),english=english.trim(),date=LocalDate.of(1970,1,1),minutes=0,unscheduled=true,source=mapOf("Список" to list,"ID списка (источник)" to listId))
 }
-@Composable internal fun ReferenceLists(entries:List<Task>,catalog:Map<String,CollectionRecord>,order:List<String>,pending:Set<String>,pendingLists:Set<String>,conflicts:List<CollectionConflict>,catalogSupported:Boolean?,modifier:Modifier=Modifier,onExit:()->Unit,saveOrder:(List<String>)->Unit,save:(Task)->Unit,remove:(Task)->Unit,changeCollection:(CollectionRecord)->Unit,resolveCollection:(CollectionConflict,Boolean)->Unit){
+@Composable internal fun ReferenceLists(entries:List<Task>,catalog:Map<String,CollectionRecord>,order:List<String>,pending:Set<String>,pendingLists:Set<String>,conflicts:List<CollectionConflict>,catalogSupported:Boolean?,modifier:Modifier=Modifier,onExit:()->Unit,createTask:(Task)->Unit,saveOrder:(List<String>)->Unit,save:(Task)->Unit,remove:(Task)->Unit,changeCollection:(CollectionRecord)->Unit,resolveCollection:(CollectionConflict,Boolean)->Unit){
     var selected by remember{mutableStateOf<String?>(null)}
     var query by remember{mutableStateOf("")}
     var showDone by remember{mutableStateOf(false)}
@@ -133,6 +133,7 @@ internal fun newReferenceItem(list:String,listId:String,title:String,english:Str
                             Box{
                                 IconButton(onClick={menu=true}){Icon(Icons.Outlined.MoreHoriz,tr("Item actions","項目の操作"))}
                                 DropdownMenu(menu,{menu=false}){
+                                    DropdownMenuItem(text={Text(tr("Create task","タスクを作成"))},onClick={menu=false;createTask(entry)})
                                     DropdownMenuItem(text={Text(tr("Edit","編集"))},onClick={menu=false;editing=entry;editorOpen=true})
                                     DropdownMenuItem(text={Text(tr("Delete","削除"))},onClick={menu=false;remove(entry)})
                                 }
@@ -154,7 +155,7 @@ internal fun newReferenceItem(list:String,listId:String,title:String,english:Str
                 Text(record.displayName(),style=MaterialTheme.typography.labelLarge)
                 if (changed) Text(tr("This item changed. Reopen it to edit the latest version.","項目が変更されました。開き直して最新版を編集してください。"),color=MaterialTheme.colorScheme.error)
                 OutlinedTextField(title,{title=it},label={Text(tr("Name","名前"))},modifier=Modifier.fillMaxWidth())
-                OutlinedTextField(english,{english=it},label={Text(tr("English translation / notes","英語訳・メモ"))},modifier=Modifier.fillMaxWidth())
+                OutlinedTextField(english,{english=it},label={Text(tr("Notes","英語訳・メモ"))},modifier=Modifier.fillMaxWidth())
             }
         },confirmButton={TextButton(enabled=title.isNotBlank() && !changed,onClick={
             val row=editing?.copy(title=title.trim(),english=english.trim())?:newReferenceItem(name,record.sourceId(),title,english)

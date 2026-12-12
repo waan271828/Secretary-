@@ -7,7 +7,7 @@ import java.util.UUID
 
 enum class Repeat { NONE, DAILY, WEEKLY, MONTHLY, YEARLY }
 enum class Area(val label: String) { STUDY("Учёба"), JAPANESE("Японский"), PROJECT("Проекты"), JAPAN("Переезд"), REST("Отдых"), OTHER("Другое") }
-data class Task(val id: String = UUID.randomUUID().toString(), val title: String, val english: String = "", val date: LocalDate, val time: LocalTime? = null, val minutes: Int = 30, val area: Area = Area.OTHER, val repeat: Repeat = Repeat.NONE, val priority: Int = 2, val completed: Set<LocalDate> = emptySet(), val skipped: Set<LocalDate> = emptySet(), val unscheduled: Boolean = false, val interval: Int = 1, val weekdays: Set<Int> = emptySet(), val until: LocalDate? = null, val maxOccurrences: Int? = null, val monthDay: Int? = null, val monthWeek: Int? = null, val monthWeekday: Int? = null, val source: Map<String,String> = emptyMap(), val reminder: Boolean = false) {
+data class Task(val id: String = UUID.randomUUID().toString(), val title: String, val english: String = "", val date: LocalDate, val time: LocalTime? = null, val minutes: Int = 30, val area: Area = Area.OTHER, val repeat: Repeat = Repeat.NONE, val priority: Int = 2, val completed: Set<LocalDate> = emptySet(), val skipped: Set<LocalDate> = emptySet(), val unscheduled: Boolean = false, val interval: Int = 1, val weekdays: Set<Int> = emptySet(), val until: LocalDate? = null, val maxOccurrences: Int? = null, val monthDay: Int? = null, val monthWeek: Int? = null, val monthWeekday: Int? = null, val source: Map<String,String> = emptyMap(), val reminder: Boolean = false, val details: TaskDetails = TaskDetails()) {
     private fun pattern(day: LocalDate): Boolean {
         if (day < date) return false
         val step = interval.coerceAtLeast(1).toLong()
@@ -61,7 +61,7 @@ data class Task(val id: String = UUID.randomUUID().toString(), val title: String
 enum class GoalKind { TIME, PROJECT }
 data class GoalMilestone(val title:String,val done:Boolean=false)
 data class Goal(val id: String = UUID.randomUUID().toString(), val title: String, val target: Int, val area: Area, val start: LocalDate = LocalDate.now(),val kind:GoalKind=GoalKind.TIME,val due:LocalDate?=null,val notes:String="",val taskIds:Set<String> = emptySet(),val milestones:List<GoalMilestone> = emptyList(),val archived:Boolean=false)
-data class Checkin(val date: LocalDate, val energy: Int, val motivation: Int, val sleep: Double, val notes: String, val concentration:Int?=null)
+data class Checkin(val date: LocalDate, val energy: Int, val motivation: Int, val sleep: Double, val notes: String, val concentration:Int?=null,val stress:Int=0)
 data class State(val tasks: List<Task> = emptyList(), val goals: List<Goal> = emptyList(), val checkins: List<Checkin> = emptyList(), val deletedSheetIds: Set<String> = emptySet(), val pendingSync: Map<String, Map<String,String>> = emptyMap(), val collections:Map<String,CollectionRecord> = emptyMap(), val collectionBase:Map<String,CollectionRecord> = emptyMap(), val collectionPending:Set<String> = emptySet(), val listOrder:List<String> = emptyList(), val taskAudit:List<TaskAudit> = emptyList())
 internal fun State.removeTask(task: Task): State {
     val rawId = task.source["ID"]?.takeIf { it.isNotBlank() }
@@ -83,7 +83,7 @@ fun reschedule(task: Task, occurrence: LocalDate, target: LocalDate): List<Task>
     if (target == occurrence) return listOf(task)
     return if (task.repeat == Repeat.NONE) listOf(task.copy(date = target)) else {
         val list = task.source.filterKeys { it == "Список" || it == "ID списка (источник)" }
-        val moved = task.copy(id = UUID.randomUUID().toString(), date = target, repeat = Repeat.NONE, completed = emptySet(), skipped = emptySet(), interval=1, weekdays=emptySet(), until=null, maxOccurrences=null, monthDay=null, monthWeek=null, monthWeekday=null, source=list)
+        val moved = task.copy(details=task.details.copy(habit=false),id = UUID.randomUUID().toString(), date = target, repeat = Repeat.NONE, completed = emptySet(), skipped = emptySet(), interval=1, weekdays=emptySet(), until=null, maxOccurrences=null, monthDay=null, monthWeek=null, monthWeekday=null, source=list)
         listOf(task.copy(skipped = task.skipped + occurrence), moved)
     }
 }
@@ -95,7 +95,7 @@ fun suggestions(state: State, date: LocalDate): List<String> {
     return buildList {
         if (check != null && (check.energy <= 4 || check.sleep < 6)) add("Низкий запас энергии: сначала обязательные задачи, затем восстановление.")
         if (work >= 180 && rest < 30) add("В плане от трёх часов работы. Добавь хотя бы 30 минут отдыха.")
-        pending.filter { it.area != Area.REST && !it.reminder }.maxByOrNull { it.priority }?.let { add("Следующий приоритет: ${it.title}") }
+        pending.filter { it.suggestible() }.maxByOrNull { it.priority }?.let { add("Следующий приоритет: ${it.title}") }
         if (pending.isEmpty()) add("Нет незавершённых задач на этот день.")
         if (isEmpty()) add("План составлен. Сверь нагрузку с самочувствием.")
     }

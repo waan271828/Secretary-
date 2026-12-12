@@ -33,7 +33,7 @@ private fun durationText(minutes: Int): String {
     if (minutes < 60) return minutesLabel(minutes)
     val hours = minutes / 60
     val rest = minutes % 60
-    return tr("${hours}h","${hours}時間") + if (rest == 0) "" else tr(" ${rest}m","${rest}分")
+    return hours.toString()+tr("h","時間") + if (rest == 0) "" else " "+minutesLabel(rest)
 }
 
 @Composable
@@ -61,18 +61,18 @@ internal fun DaySummary(
                     tasks.isEmpty() -> tr("Open day","予定なし")
                     count==0 -> tr("All done","すべて完了")
                     count==1 -> tr("1 task left","残り1件")
-                    else -> tr("$count tasks left","残り${count}件")
+                    else -> tr("Remaining","残り")+" · "+count
                 },style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold)
                 Text(detail.ifBlank {
                     if(tasks.isEmpty()) tr("Tap + to add a task","＋でタスクを追加")
-                    else tr("$done of ${tasks.size} completed","${tasks.size}件中${done}件完了")
+                    else tr("Completed","完了")+" $done / ${tasks.size}"
                 },style=MaterialTheme.typography.bodySmall,color=colors.onSurfaceVariant)
             }
             val ink = colors.primary
             Box(Modifier.size(52.dp).clip(CircleShape).clickable(role=Role.Button,onClick=statistics)
                 .semantics {
                     contentDescription=tr("Statistics","統計")
-                    stateDescription=tr("$done of ${tasks.size} completed","${tasks.size}件中${done}件完了")
+                    stateDescription=tr("Completed","完了")+" $done / ${tasks.size}"
                 },contentAlignment=Alignment.Center) {
                 Canvas(Modifier.fillMaxSize().padding(4.dp)) {
                     val stroke = Stroke(width=4.dp.toPx(), cap=StrokeCap.Round)
@@ -109,7 +109,8 @@ internal fun DoNowCard(
         choice.occurrence < LocalDate.now() -> tr("Do now · Overdue","今やること・期限超過")
         else -> tr("Do now","今やること")
     }
-    val detail = listOfNotNull(whenLabel,task.time?.toString(),task.minutes.takeIf { it>0 }?.let(::durationText))
+    val detail = listOfNotNull(whenLabel, task.time?.toString(),task.minutes.takeIf { it>0 }?.let(::durationText),
+        if(task.dailyHabit()) tr("Streak","連続日数")+" "+task.streak(LocalDate.now()).current else null)
         .joinToString("  ·  ")
     val primary = MaterialTheme.colorScheme.primary
     val base = if (primary.luminance() > .2f) lerp(primary, Color(0xFF10203D), .52f) else primary
@@ -200,7 +201,7 @@ internal fun MonthCalendar(day: LocalDate, today: LocalDate, tasks: List<Task>, 
     val colors = MaterialTheme.colorScheme
     Column(Modifier.fillMaxWidth().secretaryGlass(RoundedCornerShape(22.dp)).padding(6.dp)) {
         Row {
-            val names = if (appLanguage=="ja") listOf("月","火","水","木","金","土","日") else listOf("Mo","Tu","We","Th","Fr","Sa","Su")
+            val names = java.time.DayOfWeek.values().map { it.getDisplayName(java.time.format.TextStyle.SHORT,Locale.forLanguageTag(appLanguage)).takeLast(3) }
             names.forEach { name ->
                 Box(Modifier.weight(1f).height(28.dp),contentAlignment=Alignment.Center) {
                     Text(name,style=MaterialTheme.typography.labelSmall,color=colors.onSurfaceVariant)

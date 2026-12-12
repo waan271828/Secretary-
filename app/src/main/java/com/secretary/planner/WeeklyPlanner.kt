@@ -30,7 +30,7 @@ internal object WeeklyPlanner {
         val last=dates.last()
         val work=state.tasks.filter{it.isActionable()&&!it.reminder}
         val eligible=work.filter{t->
-            t.id !in protectedIds&&t.repeat==Repeat.NONE&&t.area!=Area.REST&&t.time==null&&
+            t.suggestible()&&t.id !in protectedIds&&t.repeat==Repeat.NONE&&t.area!=Area.REST&&t.time==null&&
                 !t.isDone(t.date)&&(t.unscheduled||(t.date<=last&&t.occurs(t.date)))
         }
         val ids=eligible.map{it.id}.toSet()
@@ -42,7 +42,7 @@ internal object WeeklyPlanner {
         val areaCount=mutableMapOf<Area,Int>()
         val days=dates.map{date->
             val check=state.checkins.find{it.date==date}
-            val dayEnergy=(check?.energy?:energy).coerceIn(1,10)
+            val dayEnergy=(check?.capacity()?:energy).coerceIn(1,10)
             val adjustedEnergy=if(check!=null&&check.sleep<6)minOf(dayEnergy,4) else dayEnergy
             val fixed=work.filter{it.id !in ids&&it.occurs(date)&&!it.isDone(date)}
             val fixedMinutes=fixed.filter{it.area!=Area.REST}.sumOf(::minutes)
@@ -57,6 +57,7 @@ internal object WeeklyPlanner {
                 val next=candidates.asSequence().filter{it.id !in chosen&&
                     (it.unscheduled||it.date<=date)&&minutes(it)<=available}
                     .sortedWith(compareBy<Task>{DailyPlanner.deadline(it)?:LocalDate.MAX}
+                        .thenBy{it.effortPenalty(check)}
                         .thenByDescending{it.priority}
                         .thenBy{if(selected.isNotEmpty()&&it.area==selected.first().area)0 else 1}
                         .thenBy{areaCount[it.area]?:0}

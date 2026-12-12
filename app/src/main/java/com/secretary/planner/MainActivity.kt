@@ -76,6 +76,7 @@ internal fun Repeat.label() = when(this) { Repeat.NONE -> tr("Does not repeat","
 internal class TaskEditorSession : androidx.lifecycle.ViewModel() {
     val original = mutableStateOf<Task?>(null)
     val visible = mutableStateOf(false)
+    val seed = mutableStateOf("")
 }
 
 class MainActivity: ComponentActivity() {
@@ -135,6 +136,7 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
     val activity=LocalContext.current as MainActivity
     var editor by activity.taskEditor.original
     var editOpen by activity.taskEditor.visible
+    var seed by activity.taskEditor.seed
     var checkOpen by rememberSaveable { mutableStateOf(false) }
     var libraryReset by rememberSaveable { mutableIntStateOf(0) }
     var goalOpen by remember { mutableStateOf(false) }
@@ -411,8 +413,8 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
     }
     val focusBusy=openFocus.active||timer.running||timer.remaining!=timer.duration
     val nowPriorities = preferredIds.ifEmpty { if (adaptive.enabled) adaptivePlan.priorities else emptyList() }
-    val choices = remember(actionable,currentDate,adaptiveMinute,nowPriorities,tab) {
-        if (tab==0) suggestedTasks(actionable,currentDate,adaptiveMinute,nowPriorities) else emptyList()
+    val choices = remember(actionable,currentDate,adaptiveMinute,nowPriorities,tab,state.checkins) {
+        if (tab==0) suggestedTasks(actionable,currentDate,adaptiveMinute,nowPriorities,state.checkins.find{it.date==currentDate}) else emptyList()
     }
     var skipped by rememberSaveable(currentDate) { mutableStateOf(emptyList<String>()) }
     // Cycle through the remaining tasks even if the last unskipped task
@@ -511,9 +513,13 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
                             .semantics{this.selected=selected;role=Role.Tab},
                             horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Top){
                             Box(Modifier.height(40.dp).fillMaxWidth(),contentAlignment=Alignment.Center){Icon(d.icon,null,Modifier.size(23.dp),tint=iconColor)}
+                            val labelStyle=MaterialTheme.typography.labelSmall.copy(fontSize=11.sp,letterSpacing=0.sp,fontWeight=FontWeight.SemiBold)
+                            val naturalWidth=androidx.compose.ui.text.rememberTextMeasurer().measure(d.title,labelStyle).size.width
+                            val available=with(androidx.compose.ui.platform.LocalDensity.current){(cell-3.dp).toPx()}
+                            val scale=(available/naturalWidth.coerceAtLeast(1)).coerceIn(.85f,1f)
                             Text(d.title,modifier=Modifier.fillMaxWidth().padding(horizontal=1.dp),maxLines=1,softWrap=false,
                                 overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis,textAlign=androidx.compose.ui.text.style.TextAlign.Center,
-                                style=MaterialTheme.typography.labelSmall.copy(fontSize=11.sp),color=labelColor,
+                                style=labelStyle.copy(fontSize=11.sp*scale),color=labelColor,
                                 fontWeight=if(selected)FontWeight.SemiBold else FontWeight.Medium)
                         }
                     }
@@ -521,7 +527,7 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
             }
         }
     }) { padding ->
-        if(tab==7&&!aiSettings) ReferenceLists(referenceItems,CollectionCatalog.visibleRecords(state),state.listOrder,state.pendingSync.keys,state.collectionPending,collectionConflicts,catalogSupported,Modifier.padding(padding).secretaryArrival(tab),onExit={back()},saveOrder={order->commit(state.copy(listOrder=order))},save={t->commit(state.copy(tasks=state.tasks.filterNot{it.id==t.id}+t),track=true)},remove={remove=it},changeCollection={record->commit(CollectionCatalog.change(state,record))},resolveCollection={conflict,keep->commit(CollectionCatalog.resolve(state,conflict,keep));collectionConflicts=collectionConflicts.filterNot{it.id==conflict.id}})
+        if(tab==7&&!aiSettings) ReferenceLists(referenceItems,CollectionCatalog.visibleRecords(state),state.listOrder,state.pendingSync.keys,state.collectionPending,collectionConflicts,catalogSupported,Modifier.padding(padding).secretaryArrival(tab),onExit={back()},createTask={entry->seed=entry.title;editor=null;editOpen=true},saveOrder={order->commit(state.copy(listOrder=order))},save={t->commit(state.copy(tasks=state.tasks.filterNot{it.id==t.id}+t),track=true)},remove={remove=it},changeCollection={record->commit(CollectionCatalog.change(state,record))},resolveCollection={conflict,keep->commit(CollectionCatalog.resolve(state,conflict,keep));collectionConflicts=collectionConflicts.filterNot{it.id==conflict.id}})
         else if(tab==5||aiSettings) Box(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).imePadding().padding(horizontal=16.dp)){ChatGptConnectionPanel(state,timer,dayFocus,protectedFocusIds(),lastAiChanges.isNotEmpty(),settingsOnly=aiSettings,onOpenSettings={aiSettingsFromChat=true;settingsPage="ai";settings=true},sharedSession=sharedAiSession,undo={val next=AiPlanner.undo(state,lastAiChanges,protectedFocusIds());if(next!=null&&commit(next,track=true,origin="AI undo")){lastAiChanges=emptyList();true}else false}){proposal,selected->val next=AiPlanner.apply(state,proposal,selected,protectedFocusIds());if(next!=null&&commit(next,track=true,origin="AI")){lastAiChanges=selected.sorted().map{proposal.changes[it]};true}else false}}
         else if(tab==6) screens.SaveableStateProvider(6) { TaskLibrary(
             actionable, state.pendingSync.keys, Modifier.padding(padding).consumeWindowInsets(padding).imePadding().secretaryArrival(tab), reset=libraryReset,
@@ -722,15 +728,16 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
             }
         }
     }
-    if(editOpen) TaskEditor(editor, day, { editOpen = false }, { t ->
+    if(editOpen) TaskEditor(editor, day, seed, actionable, { seed=""; editOpen = false }, { t ->
         val original = editor
+        seed=""
         if (original != null && !taskStillCurrent(original)) editOpen = false
         else if(commit(state.copy(tasks = state.tasks.filterNot { it.id == t.id } + t),track=true)) {
             editOpen = false
             if (original==null || original.date!=t.date || original.unscheduled!=t.unscheduled) showSavedDate(t)
         }
     })
-    if(checkOpen) CheckEditor(day,state.checkins.find { it.date == day }, { checkOpen = false }, { c -> commit(state.copy(checkins = state.checkins.filterNot { it.date == c.date } + c)); checkOpen = false })
+    if(checkOpen) CheckEditor(day,state.checkins.find { it.date == day }, { checkOpen = false }, { c -> if(commit(state.copy(checkins = state.checkins.filterNot { it.date == c.date } + c))) checkOpen = false })
     if(goalOpen) GoalEditor(goalEdit,{ goalOpen = false }, { g -> if(commit(state.copy(goals = state.goals.filterNot { it.id == g.id } + g)))goalOpen = false })
     linkGoal?.let{id->state.goals.find{it.id==id}?.let{g->GoalTaskLinks(g,state.tasks,{linkGoal=null},{ids->if(commit(state.copy(goals=state.goals.map{if(it.id==id)it.copy(taskIds=ids)else it})))linkGoal=null})}}
     removeGoal?.let { g -> AlertDialog(onDismissRequest = { removeGoal = null }, title = { Text(tr("Delete goal?","目標を削除しますか？")) }, text = { Text(g.title+"\n"+tr("Linked tasks will not be deleted.","連携タスクは削除されません。")) }, confirmButton = { TextButton(onClick = { commit(state.copy(goals = state.goals.filterNot { it.id == g.id })); removeGoal = null }) { Text(tr("Delete","削除")) } }, dismissButton = { TextButton(onClick = { removeGoal = null }) { Text(tr("Cancel","キャンセル")) } }) }
@@ -772,6 +779,7 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
             "notifications"->AndroidControls(context,{settingsPage="hub"},{DeviceFeatures.refresh(context,state);BackgroundSync.schedule(context)})
             "appearance"->SecretaryPanel(onDismissRequest=closeSettings,title={Text(tr("Appearance & language","外観・言語"))},confirmButton={TextButton(onClick=closeSettings){Text(tr("Done","完了"))}},text={Column(verticalArrangement=Arrangement.spacedBy(10.dp)){PreferenceControls(prefs)}})
             "planning"->SecretaryPanel(onDismissRequest=closeSettings,title={Text(tr("Planning & focus","計画・集中"))},confirmButton={TextButton(onClick=closeSettings){Text(tr("Done","完了"))}},text={Column(verticalArrangement=Arrangement.spacedBy(12.dp)){
+                TaskPreferences(prefs)
                 SettingToggle(tr("Adaptive day","適応型の一日"),tr("Recalculate priorities and workload as activity changes.","活動に応じて優先事項と負荷の目安を更新します。"),adaptive.enabled,{adaptive.enable(it);AdaptiveAlerts.schedule(context)})
                 SettingToggle(tr("Automatically move flexible tasks","柔軟なタスクを自動移動"),tr("Optional overload adjustments, at most once per day. Off by default.","任意：過負荷の調整を一日一回まで自動適用します。"),adaptive.autoMove,{adaptive.move(it)})
                 SettingToggle(tr("Proactive alerts","先回り通知"),tr("Optional local alerts outside the app. Quiet during focus.","任意：アプリ外で通知します。集中中は通知しません。"),adaptive.alerts,{adaptive.notify(it);AdaptiveAlerts.schedule(context)})
@@ -867,7 +875,8 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
                     t.time?.format(DateTimeFormatter.ofPattern("HH:mm")),
                     if (t.minutes>0 && !t.reminder) minutesLabel(t.minutes) else null,
                     if (t.repeat!=Repeat.NONE) t.repeat.label() + if(t.interval>1)" · "+tr("Interval","間隔")+" "+t.interval else "" else null,
-                    if (!compactTasks || t.area!=Area.OTHER) t.area.display() else null
+                    if (t.dailyHabit()) tr("Streak","連続日数")+" "+t.streak(LocalDate.now()).current else null,
+                    if (!compactTasks || t.area!=Area.OTHER || t.details.category.isNotBlank()) t.categoryLabel() else null
                 ).joinToString("  ·  ")
                 if (details.isNotBlank()) Text(details,color=if(late)colorScheme.error else if(highlight&&!done)colorScheme.primary else colorScheme.onSurfaceVariant,style=MaterialTheme.typography.bodySmall)
                 if(t.source["Дедлайн"].orEmpty().isNotBlank())Text(tr("Deadline","期限")+": "+t.source["Дедлайн"].orEmpty(),color=colorScheme.onSurfaceVariant,style=MaterialTheme.typography.labelSmall)
@@ -958,13 +967,14 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
     var energy by rememberSaveable(day){mutableFloatStateOf((check?.energy?:5).toFloat())}
     var motivation by rememberSaveable(day){mutableFloatStateOf((check?.motivation?:5).toFloat())}
     var concentration by rememberSaveable(day){mutableFloatStateOf((check?.concentration?:5).toFloat())}
+    var stress by rememberSaveable(day){mutableFloatStateOf((check?.stress?:0).toFloat())}
     var rateConcentration by rememberSaveable(day){mutableStateOf(check?.concentration!=null)}
     var sleep by rememberSaveable(day){mutableStateOf(check?.sleep?.toString().orEmpty())}
     var notes by rememberSaveable(day){mutableStateOf(check?.notes.orEmpty())}
     val hours=sleep.replace(',','.').toDoubleOrNull()
     val valid=hours!=null&&hours in 0.0..24.0
     SecretaryPanel(onDismissRequest=dismiss,title={Column{Text(tr("Daily check-in","今日の振り返り"));Text(day.toString(),style=MaterialTheme.typography.bodySmall)}},actionsAtTop=true,
-        confirmButton={Button(enabled=valid,onClick={save(Checkin(day,energy.toInt(),motivation.toInt(),hours!!,notes.trim(),concentration.toInt().takeIf{rateConcentration}))}){Text(tr("Save","保存"))}},
+        confirmButton={Button(enabled=valid,onClick={save(Checkin(day,energy.toInt(),motivation.toInt(),hours!!,notes.trim(),concentration.toInt().takeIf{rateConcentration},stress.toInt()))}){Text(tr("Save","保存"))}},
         text={Column(Modifier.fillMaxWidth().padding(top=8.dp),verticalArrangement=Arrangement.spacedBy(14.dp)){
             Text(tr("Energy","活力")+": ${energy.toInt()}/10",style=MaterialTheme.typography.titleMedium)
             Slider(energy,{energy=it},valueRange=1f..10f,steps=8)
@@ -972,6 +982,13 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
             Slider(motivation,{motivation=it},valueRange=1f..10f,steps=8)
             Row(verticalAlignment=Alignment.CenterVertically){Text(tr("Rate concentration","集中力を記録"),Modifier.weight(1f));Switch(rateConcentration,{rateConcentration=it})}
             if(rateConcentration){Text(tr("Concentration","集中力")+": ${concentration.toInt()}/10");Slider(concentration,{concentration=it},valueRange=1f..10f,steps=8)}
+            Text(tr("Stress","ストレス")+" · "+if(stress==0f)tr("Optional","任意") else stress.toInt().toString()+"/10")
+            Slider(stress,{stress=it},valueRange=0f..10f,steps=9)
+            if (valid) {
+                val level=Checkin(day,energy.toInt(),motivation.toInt(),hours!!,"",concentration.toInt().takeIf{rateConcentration},stress.toInt()).capacity()
+                Text(if(level<=5) tr("Lighter plan · shorter, easier tasks first","負担を軽くし、短く簡単なタスクを優先")
+                    else tr("Standard plan · priorities first","通常の計画・優先事項から"),color=MaterialTheme.colorScheme.primary)
+            }
             OutlinedTextField(sleep,{sleep=it.take(5)},label={Text(tr("Sleep (hours)","睡眠時間"))},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Decimal),singleLine=true,isError=sleep.isNotBlank()&&!valid,modifier=Modifier.fillMaxWidth())
             OutlinedTextField(notes,{notes=it},label={Text(tr("What went well? What got in the way?","うまくいったこと、妨げになったことは？"))},modifier=Modifier.fillMaxWidth(),minLines=3)
         }})

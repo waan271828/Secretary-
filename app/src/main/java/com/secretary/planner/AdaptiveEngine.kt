@@ -14,7 +14,7 @@ internal object AdaptiveEngine {
         val history=records.filter{it.day<day&&it.day>=day.minusDays(28)&&it.kind.work}.groupBy{it.day}.values.map{it.sumOf{e->e.minutes}}.sorted()
         val baseline=if(history.size>=5)history[history.size/2].coerceIn(150,480)else 300
         val check=state.checkins.find{it.date==day}
-        val energy=check?.energy?:6
+        val energy=check?.capacity()?:6
         val budget=DailyPlanner.workLimit(baseline,if(check!=null&&check.sleep<6)minOf(energy,4)else energy)
         val work=maxOf(legacyFocus,today.filter{it.kind.focus}.sumOf{it.minutes})+today.filter{it.kind==ActivityKind.MANUAL_WORK}.sumOf{it.minutes}+activeMinutes.coerceAtLeast(0)
         val timed=today.filter{it.endedAt>0&&!it.kind.manual}
@@ -24,11 +24,13 @@ internal object AdaptiveEngine {
             if(check!=null&&check.energy<=4)add("energy")
             if(check!=null&&check.sleep<6)add("sleep")
             if(check?.concentration?.let{it<=4}==true)add("concentration")
+            if(check!=null && check.motivation<=3)add("motivation")
+            if(check!=null && check.stress>=8)add("stress")
             if(work>=budget)add("budget")
             if(sinceRest>=120)add("session")
         }
         val level=when{
-            work>=budget||check?.energy?.let{it<=3}==true||check?.sleep?.let{it<5}==true||sinceRest>=150->LoadLevel.HIGH
+            work>=budget||energy<=3||check?.sleep?.let{it<5}==true||sinceRest>=150->LoadLevel.HIGH
             reasons.isNotEmpty()||work>=budget*3/4->LoadLevel.MODERATE
             check==null&&today.isEmpty()&&activeMinutes==0&&legacyFocus==0->LoadLevel.UNKNOWN
             else->LoadLevel.LIGHT
@@ -40,11 +42,11 @@ internal object AdaptiveEngine {
     fun plan(state:State,day:LocalDate,now:LocalTime,load:LoadEstimate,preferred:List<String>,active:Set<String>,tracked:Map<String,Int> = emptyMap()):AdaptivePlan{
         val pending=state.tasks.filter{open(it,day)}
         val need=GoalProjects.needByTask(state,day)
-        val ranked=pending.sortedWith(compareBy<Task>{if(it.id in active)0 else 1}
+        val ranked=pending.filter{it.suggestible()}.sortedWith(compareBy<Task>{if(it.id in active)0 else 1}
             .thenBy{if(DailyPlanner.deadline(it)?.let{d->d<=day}==true)0 else 1}
             .thenBy{if(it.time?.let{t->t>=now&&t.toSecondOfDay()-now.toSecondOfDay()<=1800}==true)0 else 1}
             .thenBy{preferred.indexOf(it.id).let{n->if(n<0)Int.MAX_VALUE else n}}
-            .thenBy{DailyPlanner.deadline(it)?:LocalDate.MAX}.thenByDescending{it.priority}.thenByDescending{need[it.id]?:0.0}.thenBy{it.id})
+            .thenBy{DailyPlanner.deadline(it)?:LocalDate.MAX}.thenBy{it.effortPenalty(state.checkins.find{c->c.date==day})}.thenByDescending{it.priority}.thenByDescending{need[it.id]?:0.0}.thenBy{it.id})
         val priorities=ranked.take(if(load.level==LoadLevel.HIGH)1 else if(preferred.size>=2)2 else 1).map{it.id}
         val protected=active+priorities+preferred+pending.filter{it.time!=null||it.repeat!=Repeat.NONE||DailyPlanner.deadline(it)?.let{d->d<=day}==true}.map{it.id}
         fun left(t:Task)=(WeeklyPlanner.minutes(t)-(tracked[t.id]?:0)).coerceAtLeast(0)

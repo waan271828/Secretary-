@@ -111,6 +111,8 @@ import java.util.Locale
             val checks=report.checks
             Row{Stat(tr("Energy /10","活力 /10"),number(checks.map{it.energy}.average().takeIf{checks.isNotEmpty()}),Modifier.weight(1f));Stat(tr("Motivation /10","意欲 /10"),number(checks.map{it.motivation}.average().takeIf{checks.isNotEmpty()}),Modifier.weight(1f))}
             val concentration=checks.mapNotNull{it.concentration}
+            val stress=checks.map{it.stress}.filter{it>0}
+            if(stress.isNotEmpty()) Text(tr("Stress","ストレス")+" · "+number(stress.average())+"/10")
             Row{Stat(tr("Sleep (h)","睡眠（時間）"),number(checks.map{it.sleep}.average().takeIf{checks.isNotEmpty()}),Modifier.weight(1f));Stat(tr("Concentration /10","集中力 /10"),number(concentration.average().takeIf{concentration.isNotEmpty()}),Modifier.weight(1f))}
             Text(tr("Check-ins: ","振り返り：")+checks.size+"/"+length+" · "+tr("Concentration entries: ","集中力記録：")+concentration.size,style=MaterialTheme.typography.bodySmall)
             HorizontalDivider()
@@ -141,7 +143,8 @@ import java.util.Locale
         AnalyticsCard(tr("Check-in history","振り返り履歴")){
             if(report.checks.isEmpty())Text(tr("No check-ins yet.","振り返り記録がありません。"))
             report.checks.asReversed().take(14).forEach{c->
-                Text(c.date.toString()+" · "+tr("Energy","活力")+" ${c.energy}/10 · "+tr("Sleep","睡眠")+" ${c.sleep}h",style=MaterialTheme.typography.bodyMedium)
+                Text(c.date.toString()+" · "+tr("Energy","活力")+" ${c.energy}/10 · "+tr("Sleep","睡眠")+" ${c.sleep}h"+
+                    if(c.stress>0) " · "+tr("Stress","ストレス")+" ${c.stress}/10" else "",style=MaterialTheme.typography.bodyMedium)
                 if(c.notes.isNotBlank())Text(c.notes,style=MaterialTheme.typography.bodySmall)
             }
         }

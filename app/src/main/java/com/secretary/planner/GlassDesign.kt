@@ -49,7 +49,13 @@ import java.util.Locale
 @Composable internal fun GlassHeader(day:LocalDate,onSearch:()->Unit,onAdd:()->Unit,onSettings:()->Unit){
     Row(Modifier.fillMaxWidth().padding(start=18.dp,end=8.dp,top=6.dp,bottom=6.dp),verticalAlignment=Alignment.CenterVertically){
         Column(Modifier.weight(1f)) {
-            Text(tr("Today","今日"),style=MaterialTheme.typography.headlineMedium,fontWeight=FontWeight.Bold)
+            BoxWithConstraints(Modifier.fillMaxWidth()) {
+                val heading=tr("Today","今日")
+                val style=MaterialTheme.typography.headlineMedium.copy(fontWeight=FontWeight.Bold)
+                val width=androidx.compose.ui.text.rememberTextMeasurer().measure(heading,style).size.width
+                val scale=(constraints.maxWidth.toFloat()/width.coerceAtLeast(1)).coerceIn(.72f,1f)
+                Text(heading,style=style,fontSize=style.fontSize*scale)
+            }
             Text(agendaDate(day),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
         }
         IconButton(onClick=onSearch){Icon(Icons.Outlined.Search,tr("Search tasks","タスクを検索"))}

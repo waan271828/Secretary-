@@ -21,14 +21,14 @@ object SheetRefresh {
             if ("sheet:$key" in state.deletedSheetIds) { deleted++; continue }
             val id = localIds[key] ?: received.id
             if (key in queued) { protected.add(id); continue }
-            val incomingTask = received.copy(id=id)
+            val incomingTask = received.copy(id=id,details=merged[id]?.details?:received.details)
             val remote=if(!hasReminderMetadata(incomingTask))merged[id]?.let{incomingTask.copy(reminder=it.reminder)}?:incomingTask else incomingTask
             val local=merged[remote.id]
             if(local==null){merged[remote.id]=remote;added++;continue}
             if(local==remote){unchanged++;continue}
             if(local.source==remote.source){unchanged++;continue}
             val old=baseline(local)
-            if(old!=null && old.copy(id=local.id,reminder=if(hasReminderMetadata(old))old.reminder else local.reminder)==local){
+            if(old!=null && old.copy(id=local.id,details=local.details,reminder=if(hasReminderMetadata(old))old.reminder else local.reminder)==local){
                 merged[remote.id]=remote;updated++
             }else{
                 protected.add(local.id)
