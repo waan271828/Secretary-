@@ -52,74 +52,95 @@ internal fun State.removeCategory(options:List<TaskCategory>,key:String,target:T
     })
 }
 
-@Composable internal fun CategoryManager(state:State,options:List<TaskCategory>,close:()->Unit,save:(State)->Boolean) {
+@Composable internal fun TaskCategorySettings(state:State,options:List<TaskCategory>,save:(State)->Boolean) {
     var editing by rememberSaveable { mutableStateOf<String?>(null) }
     var name by rememberSaveable { mutableStateOf("") }
-    var removing by rememberSaveable { mutableStateOf<String?>(null) }
+    var deleting by rememberSaveable { mutableStateOf(false) }
     var destination by rememberSaveable { mutableStateOf<String?>(null) }
     val counts=remember(state.tasks){state.tasks.filter { it.isActionable() }.groupingBy { it.categoryKey() }.eachCount()}
+    val current=options.find { it.key==editing }
+    fun finish() { editing=null; deleting=false; destination=null }
     fun update(items:List<TaskCategory>) = save(state.copy(taskCategories=items))
     fun move(index:Int,to:Int) {
         if(to in options.indices) update(options.toMutableList().apply { add(to,removeAt(index)) })
     }
-    SecretaryPanel(close,{Text(tr("Task categories","タスクのカテゴリ"))},text={
-        Column {
-            OutlinedButton({name="";editing=""},Modifier.fillMaxWidth()) {
-                Icon(Icons.Default.Add,null)
-                Text(tr("Add category","カテゴリを追加"))
-            }
-            options.forEachIndexed { index,item ->
-                val canRemove=options.any { it!=item && !it.hidden && it.area!=Area.REST }
-                Column(Modifier.padding(vertical=6.dp)) {
-                    Row(verticalAlignment=Alignment.CenterVertically) {
-                        Text(item.label(),Modifier.weight(1f),style=MaterialTheme.typography.titleMedium)
-                        Text((counts[item.key] ?: 0).toString())
-                        IconButton({editing=item.key;name=item.label()}) { Icon(Icons.Default.Edit,tr("Rename","名前を変更")) }
-                    }
-                    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
-                        IconButton({move(index,index-1)},enabled=index>0){Icon(Icons.Default.ArrowUpward,tr("Move up","上へ"))}
-                        IconButton({move(index,index+1)},enabled=index<options.lastIndex){Icon(Icons.Default.ArrowDownward,tr("Move down","下へ"))}
-                        IconButton({update(options.map { if(it==item) it.copy(hidden=!it.hidden) else it })},enabled=item.hidden || canRemove){
+    androidx.activity.compose.BackHandler(enabled=editing!=null) {
+        if(deleting) deleting=false else finish()
+    }
+    val editor:@Composable ()->Unit = {
+        val clean=name.trim()
+        val duplicate=options.any { it.key!=editing && it.label().equals(clean,true) }
+        Row(Modifier.fillMaxWidth().padding(vertical=6.dp),verticalAlignment=Alignment.CenterVertically) {
+            OutlinedTextField(name,{name=it},Modifier.weight(1f),singleLine=true,
+                label={Text(tr("Category","カテゴリ"))},isError=duplicate)
+            IconButton({
+                val next=if(current==null) {
+                    val id=if(options.any { it.key=="@"+clean }) "@"+UUID.randomUUID() else "@"+clean
+                    options+TaskCategory(id,clean)
+                } else options.map { if(it==current && clean!=it.label()) it.copy(name=clean) else it }
+                if(update(next)) finish()
+            },enabled=clean.isNotEmpty() && !duplicate){Icon(Icons.Default.Check,tr("Save","保存"))}
+            IconButton({finish()}){Icon(Icons.Default.Close,tr("Cancel","キャンセル"))}
+        }
+        if(duplicate) Text(tr("Name already in use","この名前は使用中です"),color=MaterialTheme.colorScheme.error)
+    }
+    Column {
+        Text(tr("Task categories","タスクのカテゴリ"),style=MaterialTheme.typography.titleLarge)
+        if(editing=="") editor() else TextButton({name="";editing=""},enabled=editing==null) {
+            Icon(Icons.Default.Add,null)
+            Text(tr("Add category","カテゴリを追加"))
+        }
+        options.forEachIndexed { index,item ->
+            val count=counts[item.key] ?: 0
+            val canRemove=options.any { it!=item && !it.hidden && it.area!=Area.REST }
+            key(item.key) {
+                HorizontalDivider()
+                if(item!=current) {
+                    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
+                        Text(item.label(),Modifier.weight(1f),style=MaterialTheme.typography.titleMedium,
+                            color=if(item.hidden) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface)
+                        Text(count.toString(),style=MaterialTheme.typography.bodySmall)
+                        IconButton({update(options.map { if(it==item) it.copy(hidden=!it.hidden) else it })},
+                            enabled=editing==null && (item.hidden || canRemove)){
                             if(item.hidden) Icon(Icons.Default.VisibilityOff,tr("Show","表示"))
                             else Icon(Icons.Default.Visibility,tr("Hide","非表示"))
                         }
-                        IconButton({removing=item.key;destination=null},enabled=canRemove){Icon(Icons.Default.Delete,tr("Delete","削除"))}
+                        IconButton({editing=item.key;name=item.label()},enabled=editing==null){
+                            Icon(Icons.Default.Edit,tr("Rename","名前を変更"))
+                        }
+                    }
+                } else if(!deleting) {
+                    editor()
+                    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
+                        IconButton({move(index,index-1)},enabled=index>0){Icon(Icons.Default.ArrowUpward,tr("Move up","上へ"))}
+                        IconButton({move(index,index+1)},enabled=index<options.lastIndex){Icon(Icons.Default.ArrowDownward,tr("Move down","下へ"))}
+                        TextButton({deleting=true;destination=null},enabled=canRemove){Text(tr("Delete","削除"))}
+                    }
+                    if(!canRemove)Text(tr("Keep at least one visible work category.","作業カテゴリを1つ以上表示してください。"),style=MaterialTheme.typography.bodySmall)
+                } else {
+                    Text(tr("Delete","削除")+" · "+item.label(),style=MaterialTheme.typography.titleMedium)
+                    val target=options.find { it.key==destination && it!=item && !it.hidden }
+                    if(count>0) {
+                        Text(tr("Move tasks to","タスクの移動先")+" ($count)")
+                        options.filter { it!=item && !it.hidden }.forEach { other ->
+                            TextButton({destination=other.key},Modifier.fillMaxWidth()) {
+                                RadioButton(destination==other.key,null)
+                                Text(other.label(),Modifier.weight(1f))
+                            }
+                        }
+                    } else Text(tr("No tasks","タスクなし"))
+                    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.End) {
+                        TextButton({deleting=false}){Text(tr("Cancel","キャンセル"))}
+                        TextButton({
+                            if(save(state.removeCategory(options,item.key,target))) finish()
+                        },enabled=canRemove && (count==0 || target!=null),
+                            colors=ButtonDefaults.textButtonColors(contentColor=MaterialTheme.colorScheme.error)){
+                            Text(tr("Delete","削除"))
+                        }
                     }
                 }
-                HorizontalDivider()
             }
-            Text(tr("Keep at least one visible work category.","作業カテゴリを1つ以上表示してください。"),style=MaterialTheme.typography.bodySmall)
         }
-    },confirmButton={TextButton(close){Text(tr("Done","完了"))}})
-    editing?.let { key ->
-        val clean=name.trim()
-        val duplicate=options.any { it.key!=key && it.label().equals(clean,true) }
-        AlertDialog(onDismissRequest={editing=null},title={Text(if(key.isEmpty())tr("Add category","カテゴリを追加") else tr("Rename","名前を変更"))},
-            text={OutlinedTextField(name,{name=it},singleLine=true,label={Text(tr("Category","カテゴリ"))},isError=duplicate,
-                supportingText={if(duplicate)Text(tr("Name already in use","この名前は使用中です"))})},
-            confirmButton={TextButton({
-                val next=if(key.isEmpty()) options+TaskCategory(if(options.any { it.key=="@"+clean }) "@"+UUID.randomUUID() else "@"+clean,clean)
-                    else options.map { if(it.key==key) it.copy(name=clean) else it }
-                if(update(next)) editing=null
-            },enabled=clean.isNotEmpty() && !duplicate){Text(tr("Save","保存"))}},
-            dismissButton={TextButton({editing=null}){Text(tr("Cancel","キャンセル"))}})
-    }
-    options.find { it.key==removing }?.let { item ->
-        val count=counts[item.key] ?: 0
-        val target=options.find { it.key==destination }
-        SecretaryPanel({removing=null},{Text(tr("Delete","削除")+" · "+item.label())},text={
-            if(count>0) Column {
-                Text(tr("Move tasks to","タスクの移動先")+" ($count)")
-                options.filter { it!=item && !it.hidden }.forEach { other ->
-                    TextButton({destination=other.key},Modifier.fillMaxWidth()) {
-                        RadioButton(destination==other.key,null)
-                        Text(other.label(),Modifier.weight(1f))
-                    }
-                }
-            } else Text(tr("No tasks","タスクなし"))
-        },confirmButton={TextButton({
-            if(save(state.removeCategory(options,item.key,target))) removing=null
-        },enabled=count==0 || target!=null){Text(tr("Delete","削除"))}},
-        dismissButton={TextButton({removing=null}){Text(tr("Cancel","キャンセル"))}})
+        HorizontalDivider()
     }
 }

@@ -16,7 +16,7 @@ internal fun durationChoices(raw:String): List<Int>? {
 internal fun categories(raw:String) = raw.lines().map { it.trim() }.filter { it.isNotBlank() }.distinct()
 
 @OptIn(ExperimentalLayoutApi::class)
-@Composable internal fun TaskPreferences(prefs:SharedPreferences,manage:()->Unit) {
+@Composable internal fun TaskPreferences(prefs:SharedPreferences) {
     var times by remember { mutableStateOf(prefs.getString("times",DEFAULT_TIMES).orEmpty()) }
     var assist by remember { mutableStateOf(prefs.getBoolean("taskAi",false)) }
     Text(tr("Task defaults","タスクの設定"),style=MaterialTheme.typography.titleLarge)
@@ -26,7 +26,6 @@ internal fun categories(raw:String) = raw.lines().map { it.trim() }.filter { it.
         isError=durationChoices(times)==null,
         supportingText={Text(tr("Enter 1–16 minute values separated by commas. Valid changes save automatically.","分数をカンマ区切りで1～16個入力。有効な変更は自動保存されます。"))})
     TextButton(onClick={times=DEFAULT_TIMES;prefs.edit().remove("times").apply()}) { Text(tr("Reset durations","時間をリセット")) }
-    OutlinedButton(manage,Modifier.fillMaxWidth()) { Text(tr("Task categories","タスクのカテゴリ")) }
     Row(verticalAlignment=androidx.compose.ui.Alignment.CenterVertically) {
         Text(tr("Automatic ChatGPT task details","ChatGPTによるタスク詳細の自動作成"),Modifier.weight(1f))
         Switch(assist,{assist=it;prefs.edit().putBoolean("taskAi",it).apply()})
