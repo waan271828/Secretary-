@@ -30,7 +30,7 @@ internal object WeeklyPlanner {
         val last=dates.last()
         val work=state.tasks.filter{it.isActionable()&&!it.reminder}
         val eligible=work.filter{t->
-            t.suggestible()&&t.id !in protectedIds&&t.repeat==Repeat.NONE&&t.area!=Area.REST&&t.time==null&&
+            t.suggestible()&&!t.blocked(work)&&t.id !in protectedIds&&t.repeat==Repeat.NONE&&t.area!=Area.REST&&t.time==null&&
                 !t.isDone(t.date)&&(t.unscheduled||(t.date<=last&&t.occurs(t.date)))
         }
         val ids=eligible.map{it.id}.toSet()

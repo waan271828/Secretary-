@@ -31,7 +31,7 @@ data class Task(val id: String = UUID.randomUUID().toString(), val title: String
         }
     }
     fun occurs(day: LocalDate): Boolean {
-        if (unscheduled || day in skipped || (until != null && day > until) || !pattern(day)) return false
+        if (extra.archived || (details.habit && extra.vacation.isNotEmpty() && day.toString() in extra.vacationFrom..extra.vacation && !isDone(day)) || unscheduled || day in skipped || (until != null && day > until) || !pattern(day)) return false
         val limit = maxOccurrences ?: return true
         val step = interval.coerceAtLeast(1).toLong()
         when (repeat) {
@@ -64,7 +64,11 @@ data class Task(val id: String = UUID.randomUUID().toString(), val title: String
         return count <= limit
     }
     fun isDone(day: LocalDate) = day in completed
-    fun toggle(day: LocalDate): Task = if (!occurs(day) && !(unscheduled && day == date)) this else copy(completed = if (isDone(day)) completed - day else completed + day)
+    fun toggle(day: LocalDate): Task {
+        if (!occurs(day) && !(unscheduled && day == date)) return this
+        if (details.habit && extra.target>1) return withCount(day,if(isDone(day))0 else extra.target)
+        return copy(completed = if (isDone(day)) completed - day else completed + day)
+    }
 }
 internal fun Task.skipOccurrence(day: LocalDate): Task? {
     if (repeat == Repeat.NONE || !occurs(day) || isDone(day)) return null
@@ -81,12 +85,13 @@ enum class GoalKind { TIME, PROJECT }
 data class GoalMilestone(val title:String,val done:Boolean=false)
 data class Goal(val id: String = UUID.randomUUID().toString(), val title: String, val target: Int, val area: Area, val start: LocalDate = LocalDate.now(),val kind:GoalKind=GoalKind.TIME,val due:LocalDate?=null,val notes:String="",val taskIds:Set<String> = emptySet(),val milestones:List<GoalMilestone> = emptyList(),val archived:Boolean=false)
 data class Checkin(val date: LocalDate, val energy: Int, val motivation: Int, val sleep: Double, val notes: String, val concentration:Int?=null,val stress:Int=0)
-data class State(val tasks: List<Task> = emptyList(), val goals: List<Goal> = emptyList(), val checkins: List<Checkin> = emptyList(), val deletedSheetIds: Set<String> = emptySet(), val pendingSync: Map<String, Map<String,String>> = emptyMap(), val collections:Map<String,CollectionRecord> = emptyMap(), val collectionBase:Map<String,CollectionRecord> = emptyMap(), val collectionPending:Set<String> = emptySet(), val listOrder:List<String> = emptyList(), val taskAudit:List<TaskAudit> = emptyList(), val taskCategories:List<TaskCategory>? = null)
+data class State(val tasks: List<Task> = emptyList(), val goals: List<Goal> = emptyList(), val checkins: List<Checkin> = emptyList(), val deletedSheetIds: Set<String> = emptySet(), val pendingSync: Map<String, Map<String,String>> = emptyMap(), val collections:Map<String,CollectionRecord> = emptyMap(), val collectionBase:Map<String,CollectionRecord> = emptyMap(), val collectionPending:Set<String> = emptySet(), val listOrder:List<String> = emptyList(), val taskAudit:List<TaskAudit> = emptyList(), val taskCategories:List<TaskCategory>? = null, val trash:List<Trashed> = emptyList())
 internal fun State.removeTask(task: Task): State {
     val rawId = task.source["ID"]?.takeIf { it.isNotBlank() }
         ?: task.id.takeIf { it.startsWith("sheet:") }?.removePrefix("sheet:")
     return copy(
         tasks = tasks.filterNot { it.id == task.id },
+        trash = trash.filter { it.task.id!=task.id && it.removed>LocalDate.now().minusDays(30) } + Trashed(task,LocalDate.now()),
         deletedSheetIds = if (rawId == null) deletedSheetIds else deletedSheetIds + "sheet:$rawId"
     )
 }

@@ -2,6 +2,16 @@
 
 Historical release notes below describe each release at its time, not current limitations.
 
+## v0.30.0 — Everyday planning
+
+- Capture tasks by typing, voice or template. Preview dates, times, duration and tags before saving.
+- Plan around busy times, drag scheduled blocks, filter suggestions by time and energy, and review actual focus time.
+- Add checklists, dependencies, file links and deadlines. Organize multiple tasks, edit one repeat, archive and recover deleted tasks.
+- Track routines and habit quantities, set period targets and pause habits for vacation.
+- Add timer controls, quiet hours, focus presets, shortcut widgets and optional device authentication.
+- Migrate the planner to transactional Room snapshots and retain up to 14 local daily backups. Export selected device settings and focus history with the planner.
+- Keep calendar integration optional and preserve the existing Google Sheets format. New local metadata travels in JSON backups.
+
 ## v0.29.2 — Daily reliability
 
 - Skip a single repeat from Today or Calendar and undo it. Search descriptions, categories and scheduled dates in the task library.

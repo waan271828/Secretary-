@@ -36,6 +36,10 @@ import kotlin.math.ceil
 enum class Phase { FOCUS, SHORT, LONG }
 internal class FocusTimer(private val context:Context) {
  private val p=context.getSharedPreferences("secretary-focus",Context.MODE_PRIVATE)
+ private val settings=DeviceFeatures.prefs(context)
+ var completedSession by mutableStateOf<String?>(null);private set
+ fun reviewedDay():LocalDate? = p.getString("reviewDay",null)?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+ fun acknowledge(){completedSession=null;p.edit().remove("reviewTask").remove("reviewDay").apply()}
  private val activityLog=ActivityLog(context)
  var focus by mutableIntStateOf(p.getInt("focus",25)); private set
  var short by mutableIntStateOf(p.getInt("short",5)); private set
@@ -49,13 +53,16 @@ internal class FocusTimer(private val context:Context) {
  var revision by mutableIntStateOf(0); private set
  val duration:Long get()=when(phase){Phase.FOCUS->focus;Phase.SHORT->short;Phase.LONG->long}*60L
  val running:Boolean get()=end>0
- fun save(){p.edit().putInt("focus",focus).putInt("short",short).putInt("long",long).putInt("cycle",cycle).putString("phase",phase.name).putLong("remaining",remaining).putLong("end",end).putInt("count",count).putString("task",taskId).apply();DeviceFeatures.scheduleFocus(context,end);SecretaryWidgets.refreshTimer(context)}
- fun reload(){focus=p.getInt("focus",25);short=p.getInt("short",5);long=p.getInt("long",15);cycle=p.getInt("cycle",4);phase=runCatching{Phase.valueOf(p.getString("phase","FOCUS")!!)}.getOrDefault(Phase.FOCUS);remaining=p.getLong("remaining",duration);end=p.getLong("end",0);count=p.getInt("count",0);taskId=p.getString("task","").orEmpty();revision++}
- fun startForTask(id:String):Boolean{tick();if(context.getSharedPreferences("secretary-open-focus",Context.MODE_PRIVATE).getString("task","").orEmpty().isNotBlank()||context.getSharedPreferences("secretary-day-focus",Context.MODE_PRIVATE).getBoolean("enabled:"+LocalDate.now(),false)||running||remaining!=duration)return false;select(Phase.FOCUS);attach(id);startPause();return true}
+ fun save(){p.edit().putInt("focus",focus).putInt("short",short).putInt("long",long).putInt("cycle",cycle).putString("phase",phase.name).putLong("remaining",remaining).putLong("end",end).putInt("count",count).putString("task",taskId).apply();DeviceFeatures.scheduleFocus(context,end);SecretaryWidgets.refreshTimer(context);runCatching{DeviceFeatures.session(context,this)}}
+ fun reload(){completedSession=p.getString("reviewTask",null);focus=p.getInt("focus",25);short=p.getInt("short",5);long=p.getInt("long",15);cycle=p.getInt("cycle",4);phase=runCatching{Phase.valueOf(p.getString("phase","FOCUS")!!)}.getOrDefault(Phase.FOCUS);remaining=p.getLong("remaining",duration);end=p.getLong("end",0);count=p.getInt("count",0);taskId=p.getString("task","").orEmpty();revision++}
+ fun startForTask(id:String,category:String=""):Boolean{tick();if(context.getSharedPreferences("secretary-open-focus",Context.MODE_PRIVATE).getString("task","").orEmpty().isNotBlank()||context.getSharedPreferences("secretary-day-focus",Context.MODE_PRIVATE).getBoolean("enabled:"+LocalDate.now(),false)||running||remaining!=duration)return false
+  select(Phase.FOCUS);attach(id,category);startPause();return true}
  fun tick(){if(end>0){remaining=ceil((end-System.currentTimeMillis())/1000.0).toLong().coerceAtLeast(0);if(remaining==0L)finish()}}
  private fun finish(){
   DeviceFeatures.focusFinished(context,end,phase.name)
   val completedAt=java.time.Instant.ofEpochMilli(end).atZone(java.time.ZoneId.systemDefault()).toLocalDate()
+  val deadline=end
+  val wasFocus=phase==Phase.FOCUS
   val kind=if(phase==Phase.FOCUS)ActivityKind.POMODORO else ActivityKind.BREAK
   activityLog.add(ActivityEntry("timer:"+end+":"+phase.name,completedAt,kind,(duration/60).toInt(),if(phase==Phase.FOCUS)taskId else "",end))
   revision++
@@ -63,14 +70,39 @@ internal class FocusTimer(private val context:Context) {
    count++
    phase=if(count%cycle==0)Phase.LONG else Phase.SHORT
   }else phase=Phase.FOCUS
-  end=0;remaining=duration;save();SecretaryWidgets.refreshProgressAsync(context)
+  val auto=(wasFocus || count % cycle != 0) && settings.getBoolean("autoBreak",false) && DeviceFeatures.allowed(context) && System.currentTimeMillis()-deadline in 0..60000
+  end=if(auto)System.currentTimeMillis()+duration*1000 else 0
+  if(wasFocus&&!auto){
+   completedSession=taskId
+   p.edit().putString("reviewTask",taskId).putString("reviewDay",completedAt.toString()).apply()
+  }
+  remaining=duration;save();SecretaryWidgets.refreshProgressAsync(context)
  }
- fun startPause(){if(running){tick();if(running)end=0}else end=System.currentTimeMillis()+remaining.coerceAtLeast(1)*1000;save()}
+ fun finishEarly(){
+  val original=phase
+  tick()
+  if(phase!=original)return
+  val minutes=((duration-remaining)/60).toInt()
+  if(minutes>0){
+   activityLog.add(ActivityEntry(java.util.UUID.randomUUID().toString(),LocalDate.now(),
+      if(phase==Phase.FOCUS)ActivityKind.POMODORO else ActivityKind.BREAK,minutes,
+      if(phase==Phase.FOCUS)taskId else "",System.currentTimeMillis()))
+   revision++
+   SecretaryWidgets.refreshProgressAsync(context)
+  }
+  skip()
+ }
+ fun startPause(){acknowledge();if(running){tick();if(running)end=0}else end=System.currentTimeMillis()+remaining.coerceAtLeast(1)*1000;save()}
  fun skip(){end=0;phase=if(phase==Phase.FOCUS)Phase.SHORT else Phase.FOCUS;remaining=duration;save()}
  fun reset(){end=0;remaining=duration;save()}
  fun select(value:Phase){if(!running){phase=value;remaining=duration;save()}}
- fun attach(id:String){if(!running&&remaining==duration){taskId=id;save()}}
- fun configure(f:Int,b:Int,l:Int,c:Int){if(!running){focus=f.coerceIn(1,180);short=b.coerceIn(1,60);long=l.coerceIn(1,120);cycle=c.coerceIn(1,12);remaining=duration;save()}}
+ fun attach(id:String,category:String=""){if(!running&&remaining==duration){
+  taskId=id
+  if(!p.contains("defaultFocus"))p.edit().putInt("defaultFocus",focus).apply()
+  focus=settings.getInt("preset:$category",p.getInt("defaultFocus",focus)).coerceIn(1,180)
+  remaining=duration;save()
+ }}
+ fun configure(f:Int,b:Int,l:Int,c:Int){if(!running){focus=f.coerceIn(1,180);p.edit().putInt("defaultFocus",focus).apply();short=b.coerceIn(1,60);long=l.coerceIn(1,120);cycle=c.coerceIn(1,12);remaining=duration;save()}}
  fun recordOpenFocus(day:LocalDate,id:String,minutes:Int,sessionId:String){if(minutes<=0)return;activityLog.add(ActivityEntry("open:"+sessionId,day,ActivityKind.OPEN_FOCUS,minutes,id,System.currentTimeMillis()));revision++;SecretaryWidgets.refreshProgressAsync(context)}
  fun records():List<ActivityEntry>{val observed=revision;return activityLog.entries()}
  fun recordManual(day:LocalDate,kind:ActivityKind,minutes:Int,area:Area){
@@ -104,7 +136,7 @@ private fun Phase.display()=when(this){Phase.FOCUS->tr("Focus","集中");Phase.S
   GlassTimerDashboard(timer,tasks.find{it.id==timer.taskId}?.displayTitle(),{timer.startPause()},onStats)
   Box(Modifier.fillMaxWidth()){
    GlassTonalButton(onClick={taskMenu=true},enabled=!timer.running&&timer.remaining==timer.duration,modifier=Modifier.fillMaxWidth()){Text(tasks.find{it.id==timer.taskId}?.displayTitle() ?: tr("Choose task (optional)","タスクを選択（任意）"),maxLines=1)}
-   if(taskMenu)FocusTaskPicker(tasks.filterNot{libraryCompleted(it)||it.isDone(LocalDate.now())},timer.taskId,{taskMenu=false},{id->timer.attach(id);taskMenu=false})
+   if(taskMenu)FocusTaskPicker(tasks.filterNot{libraryCompleted(it)||it.isDone(LocalDate.now())},timer.taskId,{taskMenu=false},{id->timer.attach(id,tasks.find{it.id==id}?.categoryKey().orEmpty());taskMenu=false})
   }
   TimerSettingsButton(timer)
   FocusSummary(timer)
@@ -204,4 +236,46 @@ private fun Phase.display()=when(this){Phase.FOCUS->tr("Focus","集中");Phase.S
    }
   }
  })
+}
+
+@Composable internal fun FocusOptions(timer:FocusTimer,categories:List<TaskCategory>,busy:Boolean){
+    val context=androidx.compose.ui.platform.LocalContext.current
+    val settings=DeviceFeatures.prefs(context)
+    var options by remember{mutableStateOf(false)}
+    var full by remember{mutableStateOf(false)}
+    Strip{
+        TextButton({options=true}){Text("Focus options")}
+        TextButton({full=true},enabled=!busy||timer.running||timer.remaining!=timer.duration){Text("Full screen")}
+        if(timer.running||timer.remaining!=timer.duration)TextButton({timer.finishEarly()}){Text("Finish & log")}
+    }
+    if(full) androidx.compose.ui.window.Dialog({full=false},properties=androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth=false)){
+        Surface(Modifier.fillMaxSize()){
+            Column(Modifier.fillMaxSize(),verticalArrangement=Arrangement.Center,horizontalAlignment=Alignment.CenterHorizontally){
+                Text(timer.phase.display(),style=MaterialTheme.typography.titleLarge)
+                Text("%02d:%02d".format(timer.remaining/60,timer.remaining%60),style=MaterialTheme.typography.displayLarge)
+                Button({timer.startPause()}){Text(if(timer.running)"Pause" else "Start")}
+                TextButton({full=false}){Text("Close")}
+            }
+        }
+    }
+    if(options) ToolPanel("Focus options",{options=false}){
+        var auto by remember{mutableStateOf(settings.getBoolean("autoBreak",false))}
+        SettingToggle("Auto-start next phase","Continue when alarms finish on time. Stop after a long break.",auto,{
+            auto=it;settings.edit().putBoolean("autoBreak",it).apply()
+        })
+        OutlinedButton({runCatching{context.startActivity(android.content.Intent("android.settings.ZEN_MODE_SETTINGS"))}
+            .onFailure{runCatching{context.startActivity(android.content.Intent(android.provider.Settings.ACTION_SOUND_SETTINGS))}}}){
+            Text("Do Not Disturb settings")
+        }
+        Text("Focus presets · minutes when starting a task")
+        categories.filterNot{it.hidden}.forEach { category->
+            val key="preset:${category.key}"
+            var n by remember(key){mutableIntStateOf(settings.getInt(key,0))}
+            NumberChoice(category.label(),n,listOf(0,5,10,15,25,45,50,60,90)){
+                n=it
+                if(it==0)settings.edit().remove(key).apply()else settings.edit().putInt(key,it).apply()
+            }
+        }
+        Text("0 uses the standard focus duration.")
+    }
 }

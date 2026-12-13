@@ -5,6 +5,8 @@ import androidx.work.*
 import java.util.concurrent.TimeUnit
 
 internal object AppPresence{
+    var timer:java.lang.ref.WeakReference<FocusTimer>?=null
+    var action:((android.content.Intent)->Boolean)?=null
     val lock=Any()
     @Volatile var active=false
 }

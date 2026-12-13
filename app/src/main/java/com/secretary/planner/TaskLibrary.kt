@@ -29,7 +29,7 @@ internal fun libraryResults(tasks:List<Task>,query:String,list:String?,filter:Li
     return tasks.filter{task->
         val text = if (words.isEmpty()) "" else listOf(
             task.title, task.english, libraryList(task), task.details.description,
-            task.details.category, task.categoryLabel(categories),
+            task.details.category, task.categoryLabel(categories), task.extra.tags, task.extra.checklist, task.extra.routine, task.extra.waiting, task.extra.deadline,
             if (task.unscheduled) "" else task.date.toString()
         ).joinToString(" ")
         (list==null||libraryList(task)==list)&&words.all{text.contains(it,ignoreCase=true)}&&when(filter){
@@ -37,12 +37,13 @@ internal fun libraryResults(tasks:List<Task>,query:String,list:String?,filter:Li
             LibraryFilter.ALL->true
             LibraryFilter.COMPLETED->libraryCompleted(task)
             LibraryFilter.RECURRING->task.repeat!=Repeat.NONE
-            LibraryFilter.HABITS->task.dailyHabit()
+            LibraryFilter.HABITS->task.details.habit
         }
     }.sortedWith(compareBy<Task>{libraryCompleted(it)}.thenBy{if(it.unscheduled)LocalDate.MAX else it.date}.thenBy{it.time?:LocalTime.MAX}.thenBy{it.title.lowercase()})
 }
 
 @Composable internal fun TaskLibrary(tasks:List<Task>,pending:Set<String>,modifier:Modifier=Modifier,reset:Int=0,categories:List<TaskCategory> = emptyList(),edit:(Task)->Unit,openDay:(Task)->Unit,remove:(Task)->Unit,toggle:(Task)->Unit){
+    val tools=LocalTaskTools.current
     var query by rememberSaveable(reset){mutableStateOf("")}
     var list by rememberSaveable(reset){mutableStateOf<String?>(null)}
     var filter by rememberSaveable(reset){mutableStateOf(LibraryFilter.ACTIVE)}
@@ -112,6 +113,11 @@ internal fun libraryResults(tasks:List<Task>,query:String,list:String?,filter:Li
                         Box{
                             IconButton(onClick={menu=true}){Icon(Icons.Default.MoreVert,tr("Task actions","タスク操作"))}
                             DropdownMenu(expanded=menu,onDismissRequest={menu=false}){
+                                if (task.repeat == Repeat.NONE || task.occurs(LocalDate.now())) {
+                                    DropdownMenuItem(text={Text("Postpone & more")},onClick={
+                                        menu=false;tools(task,if(task.repeat==Repeat.NONE)task.date else LocalDate.now())
+                                    })
+                                }
                                 if (task.repeat == Repeat.NONE) {
                                     DropdownMenuItem(
                                         text={Text(if (libraryCompleted(task)) tr("Reopen task","未完了に戻す") else tr("Complete task","完了にする"))},

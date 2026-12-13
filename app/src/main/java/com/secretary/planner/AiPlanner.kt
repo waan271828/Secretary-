@@ -25,10 +25,10 @@ internal object AiPlanner{
     fun context(state:State,scopes:Set<AiScope>,day:LocalDate,profile:PersonalProfile=PersonalProfile(),sharedMemory:List<SharedMemoryRecord> = emptyList(),analytics:AnalyticsReport?=null,protectedIds:Set<String> = emptySet()):AiContext{
         val data=JSONObject().put("today",day.toString()).put("local_time",LocalTime.now().toString().take(5)).put("selected_categories",JSONArray(scopes.map{it.name}))
         val editable=linkedMapOf<String,Task>()
-        val actionable=state.tasks.filter{it.isActionable()}
+        val actionable=state.tasks.filter{it.isActionable()&&!it.extra.archived}
         fun addTasks(key:String,all:List<Task>,limit:Int){
             val included=all.take(limit)
-            included.filter{it.id !in protectedIds}.forEach{editable[it.id]=it}
+            included.filter{it.id !in protectedIds&&!it.blocked(state.tasks)}.forEach{editable[it.id]=it}
             data.put(key,JSONArray(included.map{taskJson(it,day,state)})).put(key+"_total",all.size).put(key+"_included",included.size)
         }
         if(AiScope.TODAY in scopes)addTasks("today_tasks",tasksOn(actionable,day),100)
@@ -44,7 +44,7 @@ internal object AiPlanner{
                 val d=day.plusDays(offset)
                 val all=tasksOn(actionable,d)
                 val visible=all.take(40)
-                visible.filter{it.id !in protectedIds}.forEach{editable[it.id]=it}
+                visible.filter{it.id !in protectedIds&&!it.blocked(state.tasks)}.forEach{editable[it.id]=it}
                 JSONObject().put("date",d.toString()).put("total",all.size).put("included",visible.size)
                     .put("tasks",JSONArray(visible.map{taskJson(it,d,state)}))
             }))

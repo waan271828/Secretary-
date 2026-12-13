@@ -1,6 +1,8 @@
 package com.secretary.planner
 
 import android.os.Bundle
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -75,25 +77,29 @@ internal fun Repeat.label() = when(this) { Repeat.NONE -> tr("Does not repeat","
 // cannot silently become the new baseline of a draft that is already open.
 internal class TaskEditorSession : androidx.lifecycle.ViewModel() {
     val original = mutableStateOf<Task?>(null)
+    val creating = mutableStateOf(false)
+    val split = mutableStateOf<Pair<Task,LocalDate>?>(null)
     val visible = mutableStateOf(false)
     val seed = mutableStateOf("")
 }
 
 class MainActivity: ComponentActivity() {
+    private var locked by mutableStateOf(false)
     internal val taskEditor by viewModels<TaskEditorSession>()
     internal var widgetRoute by mutableStateOf<String?>(null);private set
-    private fun acceptRoute(i:android.content.Intent?){widgetRoute=i?.getStringExtra("secretary_screen")?.takeIf{it in setOf("today","add","focus","ai","sync","checkin","progress")}}
+    private fun acceptRoute(i:android.content.Intent?){widgetRoute=i?.getStringExtra("secretary_screen")?.takeIf{it in setOf("today","add","focus","ai","sync","checkin","progress","capture","week","habits","priorities","deadlines")}}
     internal fun clearWidgetRoute(){widgetRoute=null;intent.removeExtra("secretary_screen")}
     override fun onNewIntent(intent:android.content.Intent){super.onNewIntent(intent);setIntent(intent);acceptRoute(intent)}
     override fun onStart(){synchronized(AppPresence.lock){AppPresence.active=true};super.onStart()}
-    override fun onStop(){super.onStop();synchronized(AppPresence.lock){AppPresence.active=false};BackgroundSync.schedule(this,immediate=true)}
+    override fun onStop(){if(privateMode())locked=true;super.onStop();synchronized(AppPresence.lock){AppPresence.active=false};BackgroundSync.schedule(this,immediate=true)}
     override fun onCreate(savedInstanceState: Bundle?) {
         synchronized(AppPresence.lock){AppPresence.active=true}
         super.onCreate(savedInstanceState)
         acceptRoute(intent)
         enableEdgeToEdge()
         val store = Store(this)
-        val loaded = runCatching { store.openPlanner() }
+        locked=privateMode()
+        if(locked)window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
         setContent {
             val context = LocalContext.current
             val prefs = remember { context.getSharedPreferences("secretary-settings",Context.MODE_PRIVATE) }
@@ -102,7 +108,19 @@ class MainActivity: ComponentActivity() {
             val baseScheme = if(dynamicPalette && Build.VERSION.SDK_INT>=31) { if(dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context) } else secretaryScheme(dark,accentChoice)
             val scheme=secretaryGlassScheme(baseScheme,dark)
             SideEffect { enableEdgeToEdge(statusBarStyle=if(dark) SystemBarStyle.dark(android.graphics.Color.TRANSPARENT) else SystemBarStyle.light(android.graphics.Color.TRANSPARENT,android.graphics.Color.TRANSPARENT),navigationBarStyle=if(dark) SystemBarStyle.dark(android.graphics.Color.TRANSPARENT) else SystemBarStyle.light(android.graphics.Color.TRANSPARENT,android.graphics.Color.TRANSPARENT)) }
-            MaterialTheme(colorScheme=scheme, typography=SecretaryTypography, shapes=Shapes(extraSmall=RoundedCornerShape(12.dp),small=RoundedCornerShape(18.dp),medium=RoundedCornerShape(24.dp),large=RoundedCornerShape(32.dp),extraLarge=RoundedCornerShape(36.dp))) { Secretary(store,loaded.getOrDefault(Store.Snapshot(State())),loaded.isFailure) }
+            MaterialTheme(colorScheme=scheme, typography=SecretaryTypography, shapes=Shapes(extraSmall=RoundedCornerShape(12.dp),small=RoundedCornerShape(18.dp),medium=RoundedCornerShape(24.dp),large=RoundedCornerShape(32.dp),extraLarge=RoundedCornerShape(36.dp))) {
+                val holder=rememberSaveableStateHolder()
+                if(locked)Unlock(this@MainActivity){locked=false}
+                else holder.SaveableStateProvider("planner"){
+                    var result by remember(store){mutableStateOf<Result<Store.Snapshot>?>(null)}
+                    LaunchedEffect(store){
+                        result=withContext(Dispatchers.IO){runCatching { store.openPlanner() }}
+                    }
+                    val loaded=result
+                    if(loaded==null)Box(Modifier.fillMaxSize(),contentAlignment=Alignment.Center){CircularProgressIndicator()}
+                    else Secretary(store,loaded.getOrDefault(Store.Snapshot(State())),loaded.isFailure)
+                }
+            }
         }
     }
 }
@@ -134,6 +152,11 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
     var calendarDate by rememberSaveable { mutableStateOf<LocalDate?>(null) }
     val day = if (tab == 1) calendarDate ?: currentDate else currentDate
     val activity=LocalContext.current as MainActivity
+    var creating by activity.taskEditor.creating
+    var split by activity.taskEditor.split
+    var tool by rememberSaveable { mutableStateOf("") }
+    var toolsFor by remember { mutableStateOf<Pair<Task,LocalDate>?>(null) }
+    var filterNow by rememberSaveable { mutableStateOf("Any") }
     var editor by activity.taskEditor.original
     var editOpen by activity.taskEditor.visible
     var seed by activity.taskEditor.seed
@@ -158,6 +181,7 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
         else -> null
     }) }
     var readBlocked by remember { mutableStateOf(loadError) }
+    var deviceRestore by remember { mutableStateOf<org.json.JSONObject?>(null) }
     var importCandidate by remember { mutableStateOf<State?>(null) }
     var sheetCandidate by remember { mutableStateOf<SheetImportResult?>(null) }
     var connectionOpen by remember { mutableStateOf(false) }
@@ -180,6 +204,8 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
     val haptic = LocalHapticFeedback.current
     val recent = remember { mutableStateMapOf<String,LocalDate>() }
     val completionJobs = remember { mutableMapOf<String,Job>() }
+    // Carry an approved settings restore across edits queued before its save completes.
+    var pendingRestore by remember { mutableStateOf<org.json.JSONObject?>(null) }
     var saveVersion by remember { mutableLongStateOf(0L) }
     var saveFailed by remember { mutableStateOf(initial.unsaved) }
     var foreground by remember { mutableStateOf(true) }
@@ -223,11 +249,25 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
         state=updated
         sheets.pendingCount=updated.pendingSync.size+updated.collectionPending.size
         readBlocked=false
+        if (recovery && deviceRestore != null) {
+            pendingRestore = deviceRestore
+            deviceRestore = null
+        }
+        val extras = pendingRestore
         store.saveAsync(updated){ result ->
             if(version==saveVersion){
                 saveFailed=result.isFailure
                 if(saveFailed)error=saveWarning()
-                else DeviceFeatures.refresh(context,updated)
+                else {
+                    if(extras!=null){
+                        pendingRestore=null
+                        runCatching{PlannerBackup.restore(context,extras)}.onSuccess{
+                            DeviceFeatures.scheduleFocus(context,0)
+                            activity.recreate()
+                        }.onFailure{error="Planner restored. Some device settings could not be restored."}
+                    }
+                    DeviceFeatures.refresh(context,updated)
+                }
             }
         }
         return true
@@ -322,7 +362,7 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
     }
     // Defer incoming shortcuts until the active form is closed. Switching day
     // underneath a draft can save it to the wrong date.
-    val routeBlocked = editOpen || checkOpen || settings || planOpen || weekPlanOpen || move!=null || goalOpen || androidOpen
+    val routeBlocked = tool.isNotBlank() || toolsFor!=null || editOpen || checkOpen || settings || planOpen || weekPlanOpen || move!=null || goalOpen || androidOpen
     LaunchedEffect(activity.widgetRoute,foreground,routeBlocked){
         if(!foreground || routeBlocked)return@LaunchedEffect
         val route=activity.widgetRoute?:return@LaunchedEffect
@@ -330,6 +370,8 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
         currentDate = LocalDate.now()
         when (route) {
             "today" -> homeTab(0)
+            "capture","week","habits","deadlines" -> {homeTab(0);tool=route}
+            "priorities" -> {homeTab(0);proactivePriorityPicker=true}
             "add" -> { homeTab(0); editor=null; editOpen=true }
             "focus" -> homeTab(4)
             "checkin" -> { homeTab(0); checkOpen=true }
@@ -352,10 +394,17 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
         snackbar.currentSnackbarData?.dismiss()
         scope.launch {
             val result=snackbar.showSnackbar(if(completed)tr("Task completed","タスクを完了しました") else tr("Task reopened","タスクを再開しました"),actionLabel=tr("Undo","元に戻す"),withDismissAction=true,duration=SnackbarDuration.Short)
+            if(result!=SnackbarResult.ActionPerformed && completed && current.extra.review && current.repeat==Repeat.NONE &&
+                state.tasks.any{it.id==id&&it.isDone(occurrence)} && !routeBlocked && tool.isBlank())tool="revision:"+id
             if(result==SnackbarResult.ActionPerformed){
                 val latest=state.tasks.find{it.id==id}
                 if(latest!=null && latest.isDone(occurrence)==completed){
-                    val undone=latest.toggle(occurrence)
+                    val undone = if (latest.details.habit && latest.extra.target > 1 &&
+                        latest.extra.target == current.extra.target && latest.occurs(occurrence)) {
+                        val previous = current.extra.progress[occurrence.toString()]
+                            ?: if (current.isDone(occurrence)) current.extra.target else 0
+                        latest.withCount(occurrence, previous)
+                    } else latest.toggle(occurrence)
                     if(undone!=latest)commit(state.copy(tasks=state.tasks.map{if(it.id==id)undone else it}),track=true)
                     completionJobs.remove(id)?.cancel()
                     recent.remove(id)
@@ -386,13 +435,31 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
             }
         }
     }
+    val notificationAction by rememberUpdatedState<(android.content.Intent)->Boolean>({ intent ->
+        val date=runCatching{LocalDate.parse(intent.getStringExtra("day"))}.getOrNull()
+        val t=state.tasks.find{it.id==intent.getStringExtra("id")&&it.isActionable()}
+        if(date==null||t==null||!t.occurs(date)||t.isDone(date)||t.time?.toString()!=intent.getStringExtra("time"))false
+        else when(intent.getStringExtra("operation")){
+            "focus"->!t.reminder&&timer.startForTask(t.id,t.categoryKey())
+            "complete"->{toggleTask(t.id,date);state.tasks.any{it.id==t.id&&it.isDone(date)}}
+            "postpone"->commit(state.copy(tasks=state.tasks.flatMap{
+                if(it==t)t.postpone(date,java.time.LocalDateTime.now().plusMinutes(15))else listOf(it)
+            }),track=true)
+            else->false
+        }
+    })
+    DisposableEffect(timer){
+        AppPresence.timer=java.lang.ref.WeakReference(timer)
+        AppPresence.action={notificationAction(it)}
+        onDispose{if(AppPresence.timer?.get()===timer){AppPresence.timer=null;AppPresence.action=null}}
+    }
     val export = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         if (uri != null) scope.launch {
             val snapshot = state
             try {
                 withContext(Dispatchers.IO) {
                     requireNotNull(context.contentResolver.openOutputStream(uri, "wt")).use {
-                        it.write(Store.encode(snapshot).toByteArray(Charsets.UTF_8))
+                        it.write(PlannerBackup.export(context,snapshot).toByteArray(Charsets.UTF_8))
                     }
                 }
                 snackbar.showSnackbar(tr("Backup saved","バックアップを保存しました"))
@@ -400,11 +467,19 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
             catch (e: Exception) { error = tr("Could not export backup.","バックアップを保存できませんでした。") }
         }
     }
+    suspend fun previewBackup(read:()->String) {
+        val pair=withContext(Dispatchers.IO){
+            val raw=read()
+            Store.decode(raw) to PlannerBackup.validate(org.json.JSONObject(raw).optJSONObject("device"))
+        }
+        deviceRestore=pair.second
+        importCandidate=pair.first
+    }
     val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) scope.launch {
             try {
-                importCandidate = withContext(Dispatchers.IO) {
-                    requireNotNull(context.contentResolver.openInputStream(uri)).bufferedReader().use { Store.decode(it.readText()) }
+                previewBackup {
+                    requireNotNull(context.contentResolver.openInputStream(uri)).bufferedReader().use { it.readText() }
                 }
             } catch (e: kotlinx.coroutines.CancellationException) { throw e }
             catch (e: Exception) { error = tr("Could not import backup.","バックアップを読み込めませんでした。") }
@@ -421,7 +496,8 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
         }
     }
     val taskOptions=remember(state.tasks,state.taskCategories){state.taskOptions(prefs)}
-    val actionable=remember(state.tasks){state.tasks.filter{it.isActionable()}}
+    val actionable=remember(state.tasks){state.tasks.filter{it.isActionable()&&!it.extra.archived}}
+    var minimal by remember { mutableStateOf(prefs.getBoolean("minimal",false)) }
     val referenceItems=remember(state.tasks){state.tasks.filterNot{it.isActionable()}}
     BackHandler(enabled=tab!=0 && tab!=7){back()}
     val aiSettings=settings&&settingsPage=="ai"
@@ -435,6 +511,14 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
     val activeIds=protectedFocusIds()
     val activeMinutes=if(openFocus.active)(openFocus.elapsed/60).toInt() else if(timer.phase==Phase.FOCUS&&(timer.running||timer.remaining!=timer.duration))((timer.duration-timer.remaining)/60).toInt().coerceAtLeast(0) else 0
     val adaptiveRecords=remember(timer.revision){timer.records()}
+    val examples=remember(actionable,adaptiveRecords){
+        val actual=adaptiveRecords.filter{it.kind.focus&&it.taskId.isNotEmpty()}.groupBy{it.taskId}
+        actionable.map { task->
+            val samples=actual[task.id].orEmpty().filter{it.day in task.completed}
+                .groupBy{it.day}.values.map{entries->entries.sumOf{it.minutes}}.sorted()
+            if(samples.isEmpty())task else task.copy(minutes=samples[samples.size/2].coerceIn(1,1440))
+        }
+    }
     val adaptiveLoad=remember(state.checkins,adaptiveRecords,adaptiveDay,activeMinutes,timer.revision){AdaptiveEngine.estimate(state,adaptiveDay,adaptiveRecords,timer.minutes(adaptiveDay),activeMinutes)}
     val preferredIds=dayFocus.priorities(adaptiveDay)
     val adaptivePlan=remember(state,adaptiveDay,adaptiveMinute,adaptiveLoad,preferredIds,activeIds,adaptiveRecords){
@@ -443,8 +527,15 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
     }
     val focusBusy=openFocus.active||timer.running||timer.remaining!=timer.duration
     val nowPriorities = preferredIds.ifEmpty { if (adaptive.enabled) adaptivePlan.priorities else emptyList() }
-    val choices = remember(actionable,currentDate,adaptiveMinute,nowPriorities,tab,state.checkins) {
-        if (tab==0) suggestedTasks(actionable,currentDate,adaptiveMinute,nowPriorities,state.checkins.find{it.date==currentDate}) else emptyList()
+    val choices = remember(actionable,currentDate,adaptiveMinute,nowPriorities,tab,state.checkins,filterNow,adaptiveRecords,state.goals) {
+        if (tab==0) suggestedTasks(actionable,currentDate,adaptiveMinute,nowPriorities,state.checkins.find{it.date==currentDate},adaptiveRecords,GoalProjects.needByTask(state,currentDate)).filter { choice ->
+            val t=choice.task
+            when(filterNow){
+                "Low energy"->t.details.difficulty==1 || (t.details.difficulty==0 && t.minutes in 1..15)
+                "Deep work"->t.minutes>=45 || t.details.difficulty==3
+                else->filterNow.toIntOrNull()?.let { WeeklyPlanner.minutes(t)<=it }?:true
+            }
+        } else emptyList()
     }
     var skipped by rememberSaveable(currentDate) { mutableStateOf(emptyList<String>()) }
     // Cycle through the remaining tasks even if the last unskipped task
@@ -462,15 +553,15 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
                 complete={toggleTask(task.id,suggestion.occurrence)},
                 start={
                     if (dayFocus.enabled(currentDate)) openFocus.start(task.id,currentDate)
-                    else timer.startForTask(task.id)
+                    else timer.startForTask(task.id,task.categoryKey())
                 },
                 skip=if (choices.size<2) null else ({
                     skipped = (skipped - task.id) + task.id
                 }))
         }
     }
-    LaunchedEffect(foreground,adaptive.enabled,adaptive.autoMove,adaptivePlan,focusBusy,readBlocked,saveFailed,sheets.busy,editOpen,checkOpen,settings,planOpen,weekPlanOpen,adaptivePreview){
-        if(!foreground||!adaptive.enabled||focusBusy||readBlocked||saveFailed||sheets.busy||editOpen||checkOpen||settings||planOpen||weekPlanOpen||adaptivePreview!=null)return@LaunchedEffect
+    LaunchedEffect(foreground,adaptive.enabled,adaptive.autoMove,adaptivePlan,focusBusy,readBlocked,saveFailed,sheets.busy,editOpen,checkOpen,settings,planOpen,weekPlanOpen,adaptivePreview,tool,toolsFor){
+        if(!foreground||!adaptive.enabled||tool.isNotBlank()||toolsFor!=null||focusBusy||readBlocked||saveFailed||sheets.busy||editOpen||checkOpen||settings||planOpen||weekPlanOpen||adaptivePreview!=null)return@LaunchedEffect
         if(adaptive.autoMove&&adaptivePlan.moves.isNotEmpty()&&!adaptive.lastMoved(adaptiveDay)){
             val nextState=AdaptiveEngine.apply(state,adaptivePlan,adaptiveDay,protectedFocusIds())
             if(nextState!=null&&commit(nextState,track=true,origin="Adaptive day")){
@@ -504,6 +595,7 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
         if(aiSettings) Row(Modifier.fillMaxWidth().padding(8.dp),verticalAlignment=Alignment.CenterVertically){IconButton(onClick={closeAiSettings()}){Icon(Icons.Outlined.ArrowBack,tr("Back","戻る"))};Text(tr("Secretary AI","Secretary AI"),style=MaterialTheme.typography.titleLarge)}
         else if(tab==0) Column {
             GlassHeader(currentDate, onSearch={openChild(6)},onAdd={addTask()},onSettings={aiSettingsFromChat=false;settingsPage="hub";settings=true})
+            if(sheets.configured && (sheets.busy||sheets.pendingCount>0||sheets.failureCount>0))Text(sheets.status(),Modifier.padding(horizontal=18.dp).clickable{connectionOpen=true},style=MaterialTheme.typography.labelSmall,maxLines=1)
             if (pinTask) Box(Modifier.padding(horizontal=18.dp)) { nowCard() }
         }
         else if(tab==1) MonthHeader(day,currentDate,select={calendarDate=it},add={addTask()})
@@ -557,6 +649,7 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
             }
         }
     }) { padding ->
+        CompositionLocalProvider(LocalTaskTools provides {task,date->toolsFor=task to date}){
         if(tab==7&&!aiSettings) ReferenceLists(referenceItems,CollectionCatalog.visibleRecords(state),state.listOrder,state.pendingSync.keys,state.collectionPending,collectionConflicts,catalogSupported,Modifier.padding(padding).secretaryArrival(tab),onExit={back()},createTask={entry->seed=entry.title;editor=null;editOpen=true},saveOrder={order->commit(state.copy(listOrder=order))},save={t->commit(state.copy(tasks=state.tasks.filterNot{it.id==t.id}+t),track=true)},remove={remove=it},changeCollection={record->commit(CollectionCatalog.change(state,record))},resolveCollection={conflict,keep->commit(CollectionCatalog.resolve(state,conflict,keep));collectionConflicts=collectionConflicts.filterNot{it.id==conflict.id}})
         else if(tab==5||aiSettings) Box(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).imePadding().padding(horizontal=16.dp)){ChatGptConnectionPanel(state,timer,dayFocus,protectedFocusIds(),lastAiChanges.isNotEmpty(),settingsOnly=aiSettings,onOpenSettings={aiSettingsFromChat=true;settingsPage="ai";settings=true},sharedSession=sharedAiSession,undo={val next=AiPlanner.undo(state,lastAiChanges,protectedFocusIds());if(next!=null&&commit(next,track=true,origin="AI undo")){lastAiChanges=emptyList();true}else false}){proposal,selected->val next=AiPlanner.apply(state,proposal,selected,protectedFocusIds());if(next!=null&&commit(next,track=true,origin="AI")){lastAiChanges=selected.sorted().map{proposal.changes[it]};true}else false}}
         else if(tab==6) screens.SaveableStateProvider(6) { TaskLibrary(
@@ -588,7 +681,7 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
         ){targetDay->
         val displayDay=targetDay?:day
         val recentIds=recent.filterValues{it==displayDay}.keys.toSet()
-        val onDay = remember(actionable,displayDay,recentIds) { actionable.filter{it.occurs(displayDay)}.sortedWith(compareBy<Task>{it.isDone(displayDay)&&it.id !in recentIds}.thenBy{it.time?:LocalTime.MAX}.thenByDescending{it.priority}) }
+        val onDay = remember(actionable,displayDay,recentIds) { actionable.filter{it.occurs(displayDay)}.sortedWith(compareBy<Task>{it.isDone(displayDay)&&it.id !in recentIds}.thenByDescending{it.extra.pinned}.thenBy{it.time?:LocalTime.MAX}.thenByDescending{it.priority}) }
         val overdue=remember(actionable,displayDay,recent.toMap()){actionable.filter{!it.unscheduled&&it.repeat==Repeat.NONE&&it.date<displayDay&&(!it.isDone(it.date)||recent[it.id]==it.date)&&it.occurs(it.date)}}
         val backlog=remember(actionable,recent.toMap()){actionable.filter{it.unscheduled&&(!it.isDone(it.date)||recent[it.id]==it.date)}}
         val suggestionsForDay=remember(state,displayDay,appLanguage){localizedSuggestions(state,displayDay)}
@@ -613,11 +706,31 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
                     val priorities = priorityIds.mapNotNull { id -> eligible.find { it.id==id } }
                     val next = suggestion?.task
                     val startFocus: (Task) -> Unit = { task ->
-                        if (focused) openFocus.start(task.id,displayDay) else timer.startForTask(task.id)
+                        if (focused) openFocus.start(task.id,displayDay) else timer.startForTask(task.id,task.categoryKey())
                     }
                     if (screen==0) {
                         if (!pinTask && (focusBusy || suggestion!=null)) item { nowCard() }
                         item {
+                            Strip {
+                                Button({tool="capture"}){Text(tr("Quick add","クイック追加"))}
+                                OutlinedButton({tool="inbox"}){Text(tr("Inbox","受信箱")+" · ${backlog.size}")}
+                                OutlinedButton({tool="habits"}){Text(tr("Habits","習慣")+" · ${onDay.count{it.details.habit&&it.isDone(displayDay)}}/${onDay.count{it.details.habit}}")}
+                                OutlinedButton({tool="week"}){Text(tr("Week","週"))}
+                                OutlinedButton({tool="review"}){Text(tr("Review","振り返り"))}
+                                FilterChip(minimal,{minimal=!minimal;filterNow="Any";prefs.edit().putBoolean("minimal",minimal).apply()},{Text(tr("Minimal","シンプル"))})
+                            }
+                        }
+                        if(!minimal)item {
+                            val upcoming=unfinished.filter{it.time?.isAfter(adaptiveMinute)==true}.minByOrNull{it.time!!}
+                            val remaining=unfinished.filterNot{it.reminder||it.isDone(displayDay)}.sumOf{it.minutes}
+                            if(filterNow!="Any" && choices.isEmpty())Text("No matching tasks. Try another filter.")
+                            Text("$remaining min left"+(upcoming?.let{" · Next ${it.title} in ${java.time.Duration.between(adaptiveMinute,it.time).toMinutes()} min"}?:""),style=MaterialTheme.typography.labelLarge)
+                            Strip { listOf("Any","5","15","30","Low energy","Deep work").forEach{label->
+                                FilterChip(filterNow==label,{filterNow=label},{Text(if(label.toIntOrNull()!=null)"$label min" else label)})
+                            }}
+                            if(adaptiveMinute.hour>=19)TextButton({tool="review"}){Text("Evening review · prepare tomorrow")}
+                        }
+                        if(!minimal)item {
                             DaySummary(displayDay,onDay,focusRequested,state.checkins.any{it.date==displayDay},
                                 plan={if(focusRequested){weekOpenedFromDay=false;weekPlanOpen=true}else planOpen=true},
                                 checkIn={checkOpen=true},statistics={openChild(3)})
@@ -639,6 +752,11 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
                             if (picking) DayPriorityPicker(eligible,priorityIds,{picking=false},{ids->dayFocus.choose(displayDay,ids);picking=false})
                         }
                     } else {
+                        item { Strip {
+                            OutlinedButton({tool="week"}){Text(tr("Week & timeline","週間予定と時間割"))}
+                            OutlinedButton({tool="capture"}){Text(tr("Quick add","クイック追加"))}
+                            OutlinedButton({tool="deadlines"}){Text(tr("Deadlines","締め切り"))}
+                        }}
                         item { MonthCalendar(displayDay,currentDate,actionable) { calendarDate=it } }
                         item {
                             Row(verticalAlignment=Alignment.CenterVertically) {
@@ -662,7 +780,17 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
                             item{FlowSectionTitle(tr("Other tasks","その他のタスク"),flexible.size,showOtherFocusTasks,{showOtherFocusTasks=!showOtherFocusTasks})}
                             if(showOtherFocusTasks)items(flexible,key={it.id}){task->TaskCard(taskOptions,task,displayDay,{skipOccurrence(task,displayDay)},{toggleTask(task.id,displayDay)},{editor=task;editOpen=true},{move=task},{remove=task},Modifier.animateItem(fadeInSpec=null,placementSpec=secretarySpring(),fadeOutSpec=secretaryTween(155)))}
                         }
-                    }else{items(unfinished,key={it.id}){task->TaskCard(taskOptions,task,displayDay,{skipOccurrence(task,displayDay)},{toggleTask(task.id,displayDay)},{editor=task;editOpen=true},{move=task},{remove=task},Modifier.animateItem(fadeInSpec=null,placementSpec=secretarySpring(),fadeOutSpec=secretaryTween(155)),highlight=screen==0&&task.id==next?.id,start=if(screen==0 && !focusBusy && !task.reminder && !task.isDone(displayDay)) ({startFocus(task)}) else null)}}
+                    }else{
+                        val groups=if(screen!=0||minimal)listOf("" to unfinished) else listOf(
+                            "Tasks" to unfinished.filterNot{it.reminder||it.details.habit},
+                            "Reminders" to unfinished.filter{it.reminder},
+                            "Habits" to unfinished.filter{it.details.habit&&!it.reminder})
+                        for((label,group) in groups){
+                            if(group.isEmpty())continue
+                            if(label=="Reminders"||label=="Habits")item{FlowSectionTitle(label,group.size)}
+                            items(group,key={it.id}){task->TaskCard(taskOptions,task,displayDay,{skipOccurrence(task,displayDay)},{toggleTask(task.id,displayDay)},{editor=task;editOpen=true},{move=task},{remove=task},Modifier.animateItem(fadeInSpec=null,placementSpec=secretarySpring(),fadeOutSpec=secretaryTween(155)),highlight=screen==0&&task.id==next?.id,start=if(screen==0 && !focusBusy && !task.reminder && !task.isDone(displayDay)) ({startFocus(task)}) else null)}
+                        }
+                    }
                     if(screen==1) item {
                         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceEvenly) {
                             if(displayDay>=currentDate) TextButton(onClick={planOpen=true}) { Text(tr("Plan day","一日の計画")) }
@@ -673,17 +801,17 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
                         item{FlowSectionTitle(tr("Completed","完了"),completed.size,showDone,{showDone=!showDone})}
                         if(showDone)items(completed,key={it.id}){task->TaskCard(taskOptions,task,displayDay,{skipOccurrence(task,displayDay)},{toggleTask(task.id,displayDay)},{editor=task;editOpen=true},{move=task},{remove=task},Modifier.animateItem(fadeInSpec=secretaryTween(170),placementSpec=secretarySpring(),fadeOutSpec=secretaryTween(155)))}
                     }
-                    if(screen == 0 && overdue.isNotEmpty()) { item { FlowSectionTitle(tr("Overdue","期限超過"),overdue.size) }; items(overdue, key = { "overdue-${it.id}" }) { task -> TaskCard(taskOptions,task, task.date, null, { toggleTask(task.id,task.date) }, { editor = task; editOpen = true }, { move = task }, { remove = task },Modifier.animateItem(fadeInSpec=null,placementSpec=secretarySpring(),fadeOutSpec=secretaryTween(155))) } }
-                    if(screen == 0) {
+                    if(!minimal && screen == 0 && overdue.isNotEmpty()) { item { FlowSectionTitle(tr("Overdue","期限超過"),overdue.size) }; items(overdue, key = { "overdue-${it.id}" }) { task -> TaskCard(taskOptions,task, task.date, null, { toggleTask(task.id,task.date) }, { editor = task; editOpen = true }, { move = task }, { remove = task },Modifier.animateItem(fadeInSpec=null,placementSpec=secretarySpring(),fadeOutSpec=secretaryTween(155))) } }
+                    if(!minimal && screen == 0) {
                         if(backlog.isNotEmpty()) {
                             item { FlowSectionTitle(tr("Unscheduled","日付なし"),backlog.size,showBacklog,{showBacklog=!showBacklog}) }
                             if(showBacklog)items(backlog,key={"backlog-${it.id}"}) { task -> TaskCard(taskOptions,task,task.date,null,{toggleTask(task.id,task.date)},{editor=task;editOpen=true},{move=task},{remove=task},Modifier.animateItem(fadeInSpec=null,placementSpec=secretarySpring(),fadeOutSpec=secretaryTween(155))) }
                         }
                     }
-                    if(screen==0&&displayDay==adaptiveDay&&adaptive.enabled)item{
+                    if(!minimal&&screen==0&&displayDay==adaptiveDay&&adaptive.enabled)item{
                         AdaptiveCard(adaptiveLoad,adaptivePlan,focusBusy,{adaptivePreview=adaptivePlan},{checkOpen=true},{dayFocus.choose(displayDay,adaptivePlan.priorities);dayFocus.setEnabled(displayDay,true)})
                     }
-                    if(screen==0&&displayDay==LocalDate.now()&&proactive.enabled)item{
+                    if(!minimal&&screen==0&&displayDay==LocalDate.now()&&proactive.enabled)item{
                         val tracked=Analytics.build(state,displayDay,1,adaptiveRecords,timer::minutes,dayFocus::enabled).days.single()
                         val nudges=Proactive.review(state,displayDay,priorityIds,focusRequested,tracked.work,tracked.recordedRest).filterNot{it.kind==NudgeKind.CHECK_IN||proactive.hidden(displayDay,it.kind)}
                         ProactiveCard(nudges,{kind->when(kind){
@@ -692,7 +820,7 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
                             NudgeKind.DEADLINE,NudgeKind.OVERDUE->openChild(6)
                             else->if(focusRequested){weekOpenedFromDay=false;weekPlanOpen=true}else planOpen=true
                         }},{proactive.dismiss(displayDay,it)})
-                        if(proactivePriorityPicker)DayPriorityPicker(unfinished.filter{!it.reminder&&!it.isDone(displayDay)},priorityIds,{proactivePriorityPicker=false},{ids->dayFocus.choose(displayDay,ids);proactivePriorityPicker=false})
+
                     }
                     if(screen==1){
                         if(proactive.enabled&&displayDay!=LocalDate.now()&&suggestionsForDay.isNotEmpty())item{FlowSectionTitle(tr("Suggestions","おすすめ"),suggestionsForDay.size,showSuggestions,{showSuggestions=!showSuggestions});if(showSuggestions)Section{suggestionsForDay.forEach{Text(it,style=MaterialTheme.typography.bodyMedium)}}}
@@ -715,16 +843,27 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
                 }
                 3 -> { item { AnalyticsScreen(state,timer,dayFocus,{checkOpen=true}) } }
                 4 -> item {
-                    val useOpen = openFocus.active || (dayFocus.enabled(currentDate) && !focusBusy)
+                    var stopwatch by rememberSaveable{mutableStateOf(false)}
+                    if(!focusBusy && !dayFocus.enabled(currentDate))Strip{
+                        FilterChip(!stopwatch,{stopwatch=false},{Text("Pomodoro")})
+                        FilterChip(stopwatch,{stopwatch=true},{Text("Stopwatch")})
+                    }
+                    FocusOptions(timer,taskOptions,focusBusy)
+                    val useOpen = stopwatch || openFocus.active || (dayFocus.enabled(currentDate) && !focusBusy)
                     if (useOpen) {
-                        val eligible = tasksOn(actionable,currentDate).filter { !it.reminder && !it.isDone(currentDate) }
+                        val eligible = if(stopwatch)actionable.filter{!it.reminder&&!libraryCompleted(it)}else tasksOn(actionable,currentDate).filter { !it.reminder && !it.isDone(currentDate) }
                         val ids = if (adaptive.enabled && preferredIds.isEmpty()) adaptivePlan.priorities else preferredIds
                         PriorityFocus(openFocus,timer,currentDate,eligible,ids,
                             actionable.find { it.id==openFocus.taskId }?.displayTitle(),
                             choose={dayFocus.choose(currentDate,it)}, onStats={openChild(3)})
                     } else FocusScreen(timer,actionable.filter{!it.reminder},onStats={openChild(3)})
                 }
-                8 -> { item { FlowMore(state.goals.size,CollectionCatalog.visibleRecords(state).values.count{!it.deleted}, {openChild(it)},{aiSettingsFromChat=false;settingsPage="hub";settings=true},{checkOpen=true},{androidOpen=true}); if(sheets.configured){ OutlinedButton(onClick={if(syncConflicts.isNotEmpty())conflictsOpen=true else refreshSheets()},enabled=!sheets.busy&&!readBlocked&&!saveFailed,modifier=Modifier.fillMaxWidth()){ if(sheets.busy)CircularProgressIndicator(Modifier.size(18.dp),strokeWidth=2.dp) else Icon(Icons.Outlined.Sync,null,Modifier.size(18.dp));Spacer(Modifier.width(8.dp));Text(tr("Sync tasks","タスクを同期")) };Text(sheets.status(),style=MaterialTheme.typography.bodySmall,color=muted) } else TextButton(onClick={connectionOpen=true}){Text(tr("Google Sheets connection","Google Sheets接続"))} } }
+                8 -> { item { Strip {
+                    OutlinedButton({tool="organize"}){Text(tr("Organize","整理"))}
+                    OutlinedButton({tool="trash"}){Text("Trash")}
+                    OutlinedButton({tool="habits"}){Text("Routines")}
+                    OutlinedButton({tool="review"}){Text("Daily review")}
+                }; FlowMore(state.goals.size,CollectionCatalog.visibleRecords(state).values.count{!it.deleted}, {openChild(it)},{aiSettingsFromChat=false;settingsPage="hub";settings=true},{checkOpen=true},{androidOpen=true}); if(sheets.configured){ OutlinedButton(onClick={if(syncConflicts.isNotEmpty())conflictsOpen=true else refreshSheets()},enabled=!sheets.busy&&!readBlocked&&!saveFailed,modifier=Modifier.fillMaxWidth()){ if(sheets.busy)CircularProgressIndicator(Modifier.size(18.dp),strokeWidth=2.dp) else Icon(Icons.Outlined.Sync,null,Modifier.size(18.dp));Spacer(Modifier.width(8.dp));Text(tr("Sync tasks","タスクを同期")) };Text(sheets.status(),style=MaterialTheme.typography.bodySmall,color=muted) } else TextButton(onClick={connectionOpen=true}){Text(tr("Google Sheets connection","Google Sheets接続"))} } }
                 else -> {}
             }
         }
@@ -732,6 +871,7 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
         }
         }
         }
+    }
     }
     if(androidOpen) AndroidControls(context,{androidOpen=false},{DeviceFeatures.refresh(context,state);BackgroundSync.schedule(context)})
     fun taskStillCurrent(original: Task): Boolean {
@@ -758,17 +898,82 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
             }
         }
     }
-    if(editOpen) TaskEditor(editor, day, seed, actionable, taskOptions, { seed=""; editOpen = false }, { t ->
-        val original = editor
-        seed=""
+    timer.completedSession?.let{ id->
+        if(!editOpen&&!settings&&foreground&&!timer.running){
+            val t=actionable.find{it.id==id}
+            val date=if(t?.repeat==Repeat.NONE)t.date else timer.reviewedDay() ?: currentDate
+            AlertDialog({timer.acknowledge()},title={Text("Focus complete")},text={
+                Column{
+                    Text(t?.title.orEmpty())
+                    if(date!=currentDate)Text(date.toString())
+                    if(t!=null && !t.isDone(date) && (t.occurs(date)||t.unscheduled))
+                        TextButton({toggleTask(id,date);timer.acknowledge()}){Text("Mark done")}
+                    TextButton({timer.acknowledge();timer.select(Phase.FOCUS);timer.startPause()}){Text("Continue focus")}
+                    TextButton({timer.acknowledge();timer.select(Phase.FOCUS);timer.attach("");homeTab(4)}){Text("Switch task")}
+                }
+            },confirmButton={Button({timer.acknowledge();timer.startPause()}){Text("Take a break")}},
+                dismissButton={TextButton({timer.acknowledge()}){Text("Later")}})
+        }
+    }
+    if(proactivePriorityPicker)DayPriorityPicker(tasksOn(actionable,currentDate).filter{!it.reminder&&!it.isDone(currentDate)},
+        preferredIds,{proactivePriorityPicker=false},{dayFocus.choose(currentDate,it);proactivePriorityPicker=false;DeviceFeatures.refresh(context,state)})
+    fun closeTool(){tool="";toolsFor=null}
+    fun editTool(t:Task,new:Boolean=false){
+        closeTool();creating=new;editor=t;editOpen=true
+    }
+    fun replaceTask(t:Task,changed:List<Task>){
+        if(taskStillCurrent(t)&&commit(state.copy(tasks=state.tasks.flatMap{if(it.id==t.id)changed else listOf(it)}),track=true))toolsFor=null
+    }
+    if(tool.startsWith("revision:")){
+        val t=state.tasks.find{it.id==tool.removePrefix("revision:")}
+        ToolPanel("Schedule next review",::closeTool){
+            if(t!=null)listOf(1L,3L,7L,14L).forEach{n->TextButton({
+                commit(state.copy(tasks=state.tasks+t.fresh(currentDate.plusDays(n))),track=true);closeTool()
+            }){Text("${t.title} · +$n days")}}
+        }
+    }
+    when(tool){
+        "capture"->CapturePanel(day,actionable,::closeTool,{t->
+            if(commit(state.copy(tasks=state.tasks+t),track=true)){closeTool();showSavedDate(t)}
+        },{editTool(it,true)})
+        "habits"->Habits(actionable,currentDate,::closeTool,{next->
+            val old=actionable.find{it.id==next.id}
+            if(old!=null)replaceTask(old,listOf(next))
+        },{editTool(it)})
+        "week"->WeekTimeline(actionable,day,adaptiveMinute,::closeTool,{editTool(it)},{t,d,target->replaceTask(t,t.postpone(d,target))})
+        "review"->ReviewDay(actionable,adaptiveRecords,currentDate,::closeTool,{
+            closeTool();calendarDate=currentDate.plusDays(1);homeTab(1);planOpen=true
+        },{editTool(it)})
+        "trash","organize","inbox","deadlines"->Organize(state,currentDate,when(tool){"trash"->"Trash";"inbox"->"Inbox";"deadlines"->"Deadlines";else->"All"},
+            ::closeTool,{next->commit(next,track=true,origin="Organize")},{editTool(it)})
+    }
+    toolsFor?.let{(task,date)->
+        TaskTools(task,date,actionable,::closeTool,{changed->replaceTask(task,changed)},{editTool(it,true)},{t->
+            if(taskStillCurrent(t)){
+                split=t to date
+                editTool(t.fresh(date).copy(repeat=Repeat.NONE,interval=1,weekdays=emptySet(),monthDay=null,monthWeek=null,
+                    monthWeekday=null,maxOccurrences=null,details=t.details.copy(habit=false)),true)
+            }
+        })
+    }
+    fun finishEditor(){editOpen=false;creating=false;split=null;seed="";editor=null}
+    if(editOpen) TaskEditor(editor, day, seed, examples, taskOptions, ::finishEditor, { t ->
+        val original = editor.takeUnless{creating}
         val current = state.tasks.find { it.id == t.id }
         val edited = if (current == null) t else t.copy(source = current.source)
+        val source=split
         if (original != null && current?.sameRevision(original) != true) {
-            taskStillCurrent(original)
-            editOpen = false
-        } else if(commit(state.copy(tasks = state.tasks.filterNot { it.id == t.id } + edited),track=true)) {
-            editOpen = false
-            if (original==null || original.date!=t.date || original.unscheduled!=t.unscheduled) showSavedDate(t)
+            taskStillCurrent(original);finishEditor()
+        } else if(source!=null && !taskStillCurrent(source.first)) finishEditor()
+        else {
+            val next=state.tasks.map{item->
+                if(item.id==t.id)edited else
+                if(source!=null&&item.id==source.first.id)item.copy(skipped=item.skipped+source.second) else item
+            }+(if(current==null)listOf(edited)else emptyList())
+            if(commit(state.copy(tasks=next),track=true)){
+                finishEditor()
+                if(original==null||original.date!=t.date||original.unscheduled!=t.unscheduled)showSavedDate(t)
+            }
         }
     })
     if(checkOpen) CheckEditor(day,state.checkins.find { it.date == day }, { checkOpen = false }, { c -> if(commit(state.copy(checkins = state.checkins.filterNot { it.date == c.date } + c))) checkOpen = false })
@@ -778,8 +983,8 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
     move?.let { t ->
         val occurrence = if(t.occurs(day)) day else t.date
         MoveDialog(maxOf(LocalDate.now(), occurrence), { move = null }, { target ->
-            if (taskStillCurrent(t)) {
-                val changed = reschedule(t,occurrence,target)
+            if (taskStillCurrent(t) && !t.isDone(occurrence) && (t.occurs(occurrence)||t.unscheduled)) {
+                val changed = reschedule(t,occurrence,target).map { if(target>occurrence && (it.id!=t.id || t.repeat==Repeat.NONE) && !t.unscheduled) it.withExtra(it.extra.copy(moves=t.extra.moves+1)) else it }
                 if (commit(state.copy(tasks = state.tasks.filterNot { it.id == t.id } + changed),track=true)) showSavedDate(changed.last())
             }
             move = null
@@ -815,6 +1020,8 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
             "planning"->SecretaryPanel(onDismissRequest=closeSettings,title={Text(tr("Planning & focus","計画・集中"))},confirmButton={TextButton(onClick=closeSettings){Text(tr("Done","完了"))}},text={Column(verticalArrangement=Arrangement.spacedBy(12.dp)){
                 TaskCategorySettings(state,taskOptions){next->commit(next,track=true,origin="Categories")}
                 TaskPreferences(prefs)
+                CalendarSetting()
+                HourSettings(context,"workingStart","workingEnd","Working hours",8,22)
                 SettingToggle(tr("Adaptive day","適応型の一日"),tr("Recalculate priorities and workload as activity changes.","活動に応じて優先事項と負荷の目安を更新します。"),adaptive.enabled,{adaptive.enable(it);AdaptiveAlerts.schedule(context)})
                 SettingToggle(tr("Automatically move flexible tasks","柔軟なタスクを自動移動"),tr("Optional overload adjustments, at most once per day. Off by default.","任意：過負荷の調整を一日一回まで自動適用します。"),adaptive.autoMove,{adaptive.move(it)})
                 SettingToggle(tr("Proactive alerts","先回り通知"),tr("Optional local alerts outside the app. Quiet during focus.","任意：アプリ外で通知します。集中中は通知しません。"),adaptive.alerts,{adaptive.notify(it);AdaptiveAlerts.schedule(context)})
@@ -831,7 +1038,25 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
                 if(syncConflicts.isNotEmpty())SettingsLink(Icons.Outlined.Warning,tr("Review conflicts","競合を確認"),syncConflicts.size.toString(),{conflictsOpen=true})
                 HorizontalDivider()
                 Text(tr("Backup & restore","バックアップ・復元"),style=MaterialTheme.typography.titleMedium)
-                Text(tr("Backups contain planner data; AI chats and device settings are stored separately.","バックアップは予定データのみです。AI会話と端末設定は別に保存されます。"),style=MaterialTheme.typography.bodySmall)
+                PrivacyControl(activity){DeviceFeatures.refresh(context,state)}
+                Text("Backups include planner data, focus history and planning preferences. Keep files private. Accounts, AI chats, attached files and active sessions stay on this device.",style=MaterialTheme.typography.bodySmall)
+                var showHistory by remember{mutableStateOf(false)}
+                OutlinedButton({showHistory=!showHistory}){Text("Local backups · last 14 active days")}
+                if(showHistory){
+                    val backups=store.backups()
+                    if(backups.isEmpty())Text("No backups yet")
+                    backups.forEach{file->
+                        TextButton({scope.launch{runCatching{previewBackup{file.readText()}}.onFailure{error="Could not read this backup."}}}){Text("Review ${file.nameWithoutExtension}")}
+                    }
+                }
+                var diagnostics by remember{mutableStateOf(false)}
+                TextButton({diagnostics=!diagnostics}){Text("Device diagnostics")}
+                if(diagnostics){
+                    Text("Notifications · ${DeviceFeatures.allowed(context)}  |  Exact alarms · ${DeviceFeatures.exact(context)}")
+                    Text("Pending sync · ${sheets.pendingCount}  |  Conflicts · ${syncConflicts.size+collectionConflicts.size}")
+                    Text("Room · ${state.tasks.size} tasks · ${store.backups().size} local snapshots")
+                    Text(context.getSharedPreferences("planner-health",0).getString("log","").orEmpty(),style=MaterialTheme.typography.bodySmall)
+                }
                 OutlinedButton(onClick={export.launch("secretary-${LocalDate.now()}.json")},enabled=!readBlocked,modifier=Modifier.fillMaxWidth()){Text(tr("Export JSON","JSONをエクスポート"))}
                 OutlinedButton(onClick={importLauncher.launch(arrayOf("application/json","text/plain","application/octet-stream"))},modifier=Modifier.fillMaxWidth()){Text(tr("Import JSON","JSONをインポート"))}
                 OutlinedButton(onClick={sheetLauncher.launch(arrayOf("text/csv","text/plain","application/octet-stream","*/*"))},enabled=!readBlocked,modifier=Modifier.fillMaxWidth()){Text(tr("Import / refresh Sheets CSV","Sheets CSVの更新・追加"))}
@@ -869,14 +1094,14 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
             }
         },confirmButton={TextButton(enabled=plan.added+plan.updated>0,onClick={if(commit(state.copy(tasks=plan.tasks)))sheetCandidate=null}){Text(tr("Apply refresh","更新を適用"))}},dismissButton={TextButton(onClick={sheetCandidate=null}){Text(tr("Close","閉じる"))}})
     }
-    importCandidate?.let { candidate -> AlertDialog(onDismissRequest = { importCandidate = null }, title = { Text(tr("Restore backup?","バックアップを復元しますか？")) }, text = { Text(tr("Current data will be replaced.","現在のデータが置き換えられます。")+" "+tr("Tasks","タスク")+": ${candidate.tasks.size} · "+tr("Goals","目標")+": ${candidate.goals.size} · "+tr("Check-ins","振り返り")+": ${candidate.checkins.size}") }, confirmButton = { TextButton(enabled = !sheets.busy, onClick = {
+    importCandidate?.let { candidate -> AlertDialog(onDismissRequest = { importCandidate = null;deviceRestore=null }, title = { Text(tr("Restore backup?","バックアップを復元しますか？")) }, text = { Text(tr("Current data will be replaced.","現在のデータが置き換えられます。")+" "+tr("Tasks","タスク")+": ${candidate.tasks.size} · "+tr("Goals","目標")+": ${candidate.goals.size} · "+tr("Check-ins","振り返り")+": ${candidate.checkins.size}"+if(deviceRestore==null)"" else if(focusBusy)" · Finish or reset your current focus session before restoring." else " · Focus history and preferences will also be replaced.") }, confirmButton = { TextButton(enabled = !sheets.busy && (deviceRestore==null||!focusBusy), onClick = {
             if (commit(candidate, recovery=true)) {
                 syncConflicts = emptyList()
                 collectionConflicts = emptyList()
                 lastAiChanges = emptyList()
                 importCandidate = null
             }
-        }) { Text(tr("Replace","置き換える")) } }, dismissButton = { TextButton(onClick = { importCandidate = null }) { Text(tr("Cancel","キャンセル")) } }) }
+        }) { Text(tr("Replace","置き換える")) } }, dismissButton = { TextButton(onClick = { importCandidate = null;deviceRestore=null }) { Text(tr("Cancel","キャンセル")) } }) }
     error?.let { e -> AlertDialog(onDismissRequest = { error = null }, title = { Text(tr("Error","エラー")) }, text = { Text(e) }, confirmButton = { TextButton(onClick = { error = null; if(saveFailed)commit(state,true) }) { Text(if(saveFailed)tr("Retry saving","保存を再試行") else "OK") } }) }
 }
 
@@ -885,6 +1110,14 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
 
 @Composable private fun TaskCard(taskOptions:List<TaskCategory>,t:Task,day:LocalDate,skip:(()->Unit)?,toggle:()->Unit,edit:()->Unit,move:()->Unit,remove:()->Unit,modifier:Modifier=Modifier,highlight:Boolean=false,start:(()->Unit)?=null) {
     val done=t.isDone(day)
+    val tools=LocalTaskTools.current
+    val swipe=Modifier.pointerInput(t,day){
+        var dragged=0f
+        detectHorizontalDragGestures(onDragStart={dragged=0f},onDragEnd={
+            if(dragged>84.dp.toPx())toggle()
+            else if(!done&&dragged< -84.dp.toPx())tools(t,day)
+        }){change,delta->change.consume();dragged+=delta}
+    }
     val colorScheme=MaterialTheme.colorScheme
     val cardColor by animateColorAsState(if(done)colorScheme.secondaryContainer else if(t.reminder)colorScheme.surfaceContainerHighest.copy(alpha=.65f) else colorScheme.surfaceContainerLow,secretaryTween(),label="task surface")
     val titleColor by animateColorAsState(if(done)colorScheme.onSecondaryContainer.copy(alpha=.72f) else colorScheme.onSurface,secretaryTween(),label="title color")
@@ -897,7 +1130,7 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
         else checkScale.snapTo(1f)
     }
     val shape=RoundedCornerShape(18.dp)
-    Surface(color=Color.Transparent,shape=shape,modifier=modifier.fillMaxWidth().secretaryGlass(shape,highlighted=highlight&&!done&&!t.reminder,subtle=true,base=cardColor)) {
+    Surface(color=Color.Transparent,shape=shape,modifier=modifier.then(swipe).fillMaxWidth().secretaryGlass(shape,highlighted=highlight&&!done&&!t.reminder,subtle=true,base=cardColor)) {
         Row(Modifier.padding(horizontal=4.dp,vertical=if(compactTasks)5.dp else 10.dp),verticalAlignment=Alignment.CenterVertically) {
             Box(Modifier.graphicsLayer{scaleX=checkScale.value;scaleY=checkScale.value}){
                 IconToggleButton(checked=done,onCheckedChange={toggle()}){Icon(if(done)Icons.Outlined.CheckCircle else if(t.reminder)Icons.Outlined.NotificationsNone else Icons.Outlined.RadioButtonUnchecked,(if(done)tr("Reopen task","未完了に戻す")else if(t.reminder)tr("Dismiss reminder","リマインダーを完了")else tr("Complete task","タスクを完了"))+": "+t.displayTitle(),tint=if(done)colorScheme.primary else colorScheme.onSurfaceVariant)}
@@ -914,7 +1147,11 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
                     if (!compactTasks || taskOptions.any { it.key==Area.OTHER.name && it.name.isNotEmpty() } || t.area!=Area.OTHER || t.details.category.isNotBlank()) t.categoryLabel(taskOptions) else null
                 ).joinToString("  ·  ")
                 if (details.isNotBlank()) Text(details,color=if(late)colorScheme.error else if(highlight&&!done)colorScheme.primary else colorScheme.onSurfaceVariant,style=MaterialTheme.typography.bodySmall)
-                if(t.source["Дедлайн"].orEmpty().isNotBlank())Text(tr("Deadline","期限")+": "+t.source["Дедлайн"].orEmpty(),color=colorScheme.onSurfaceVariant,style=MaterialTheme.typography.labelSmall)
+                val meta=listOfNotNull(if(t.extra.pinned)"Pinned" else null,t.extra.tags.takeIf{it.isNotBlank()},t.extra.waiting.takeIf{it.isNotBlank()}?.let{"Waiting · $it"},
+                    if(t.extra.moves>=3)"Postponed ${t.extra.moves}×" else null,
+                    t.extra.checklist.lines().filter{it.isNotBlank()}.takeIf{it.isNotEmpty()}?.let{items->"${items.count{it.startsWith("[x] ")}}/${items.size} steps"})
+                if(meta.isNotEmpty())Text(meta.joinToString(" · "),style=MaterialTheme.typography.labelSmall)
+                if(DailyPlanner.deadline(t)!=null)Text(tr("Deadline","期限")+": "+DailyPlanner.deadline(t),color=colorScheme.onSurfaceVariant,style=MaterialTheme.typography.labelSmall)
             }
             if(highlight && !done && start!=null) IconButton(onClick=start) {
                 Icon(Icons.Outlined.PlayCircle,tr("Start focus","集中を開始"),Modifier.size(30.dp),tint=colorScheme.primary)
@@ -923,6 +1160,7 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
             Box {
                 IconButton(onClick={expanded=true}){Icon(Icons.Outlined.MoreHoriz,contentDescription=tr("Task options","タスクのオプション"),modifier=Modifier.size(20.dp))}
                 DropdownMenu(expanded=expanded,onDismissRequest={expanded=false}){
+                    DropdownMenuItem(text={Text("Postpone & more")},onClick={expanded=false;tools(t,day)},leadingIcon={Icon(Icons.Outlined.Schedule,null)})
                     if(start!=null && !done) DropdownMenuItem(text={Text(tr("Start focus","集中を開始"))},onClick={expanded=false;start()},leadingIcon={Icon(Icons.Outlined.PlayArrow,null)})
                     DropdownMenuItem(text={Text(if(t.repeat!=Repeat.NONE)tr("Edit series","シリーズを編集")else tr("Edit","編集"))},onClick={expanded=false;edit()},leadingIcon={Icon(Icons.Default.Edit,null)})
                     if (skip != null && t.repeat != Repeat.NONE && !done) DropdownMenuItem(

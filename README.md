@@ -5,7 +5,21 @@
 <p align="center">A personal planner for Android — organize your day, focus, and move toward your goals.</p>
 <p align="center"><a href="README.md">English</a> · <a href="README.zh-CN.md">简体中文</a> · <a href="README.ja.md">日本語</a> · <a href="README.ru.md">Русский</a></p>
 
-> Version 0.29.2 adds single-occurrence skipping, broader task search and recovery for delayed reminders.
+> Version 0.30.0 adds Quick add, a weekly timeline, routines and automatic local backups.
+
+## First week with Secretary
+
+1. On **Today**, tap **Quick add** and try `Read tomorrow 14:00 25m #study`. Check the preview before saving. Turn off date recognition to keep the exact words. Use **Inbox** for ideas without a time or recurrence.
+2. Swipe the shortcut row to reach **Week**, **Review** and **Minimal**. Open **Week** to check gaps and overlaps. Hold and drag a scheduled block to adjust its time. Calendar permission is optional. Secretary uses busy intervals from visible device calendars. Adding an event opens the Android calendar editor for review.
+3. Open **Habits** to record quantities and run a routine. Use the task editor for checklists, tags, deadlines, dependencies and files. A linked file must remain available on the device.
+4. Use the time and energy filters to pick something that fits. Set a focus preset or use the stopwatch. Automatic transitions require notification permission and stop after a long break.
+5. Open **Review** at the end of the day to compare estimated and recorded time, then prepare tomorrow. Use **Organize** for bulk changes, archived tasks and trash.
+
+### Upgrading and recovery
+
+Export a JSON backup before upgrading and store it privately outside the app. Install an update signed with the same key as your installed copy. Uninstalling removes app data, including internal backups. After migration, the legacy JSON file remains unchanged and new edits go to Room. Older builds cannot read those edits.
+
+Secretary keeps up to 14 verified daily snapshots on this device. The first read or save of a nonempty planner each day creates a snapshot. Restoring replaces the current planner. Backups containing device preferences also replace supported preferences, day priorities and focus history. Finish the active timer before restoring. Use JSON to transfer local-only details such as checklists and habit quantities between devices.
 
 ## Daily shortcuts
 
@@ -56,10 +70,10 @@ For CI signing and historical changes, see [CHANGELOG.md](CHANGELOG.md). For She
 
 ## Privacy and limitations
 
-- Core planner data is local; JSON backup is available. Timer preferences/history and encrypted AI conversations are separate from planner backups.
+- JSON backups are unencrypted. They exclude sign-in credentials, AI chat history, app lock settings, running timers and file contents. The optional app lock uses device credentials or strong biometrics on Android 11 and newer.
 - Online connections are optional. AI only receives selected data categories; review proposed task edits before applying them. ChatGPT sign-in is experimental and depends on eligibility and connectivity.
 - Google Sheets synchronization is opt-in; conflicting edits require review. Background alarms and sync depend on Android permissions, power settings and connectivity.
-- UI currently supports English and Japanese. Chinese and Russian are available as documentation translations, not app UI translations.
+- Some new controls are available only in English. Quick add recognizes common English, Japanese and Russian date expressions.
 
 ## Contributing
 

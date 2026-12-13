@@ -25,7 +25,7 @@ internal object DailyPlanner{
     private fun duration(t:Task)=t.minutes.takeIf{it>0}?:30
     fun workLimit(budget:Int,energy:Int)=budget.coerceIn(30,720)*when(energy){in 1..3->50;in 4..5->75;else->100}/100
     fun deadline(t:Task):LocalDate?{
-        val value=t.source["Дедлайн"]?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+        val value=t.extra.deadline.ifBlank { t.source["Дедлайн"].orEmpty() }?.trim()?.takeIf { it.isNotEmpty() } ?: return null
         return runCatching{LocalDate.parse(value)}.getOrNull()?:runCatching{LocalDate.parse(value,sheetDate)}.getOrNull()
     }
     private val sheetDate = DateTimeFormatter.ofPattern("d.M.uuuu").withResolverStyle(java.time.format.ResolverStyle.STRICT)
@@ -34,15 +34,15 @@ internal object DailyPlanner{
         state.goals.filter{!it.archived&&it.kind==GoalKind.TIME&&it.taskIds.isEmpty()&&it.start<=day&&it.target>0&&it.area!=Area.REST}.groupBy{it.area}.mapValues{(_,goals)->
             goals.maxOf{g->(1.0-completedMinutes(state.tasks,g.start,day,g.area).toDouble()/g.target).coerceIn(0.0,1.0)}
         }
-    fun create(state:State,day:LocalDate,start:Int,end:Int,budget:Int,energy:Int,goalAware:Boolean=false,protectedIds:Set<String> = emptySet()):DailyPlan{
+    fun create(state:State,day:LocalDate,start:Int,end:Int,budget:Int,energy:Int,goalAware:Boolean=false,protectedIds:Set<String> = emptySet(),calendar:List<Task> = emptyList()):DailyPlan{
         val tasks=state.tasks.filter{it.isActionable()&&!it.reminder}
-        val fixed=tasks.filter{it.occurs(day)&&!it.isDone(day)&&(it.time!=null||it.repeat!=Repeat.NONE||it.area==Area.REST||it.id in protectedIds)}
-        val occupied=fixed.filter{it.time!=null}.map{val a=time(it.time!!);a until (a+duration(it)).coerceAtMost(1440)}.toMutableList()
+        val fixed=(tasks+calendar).filter{it.occurs(day)&&!it.isDone(day)&&(it.time!=null||it.repeat!=Repeat.NONE||it.area==Area.REST||it.id in protectedIds)}
+        val occupied=fixed.filter{it.time!=null}.map{val a=time(it.time!!);(a-it.extra.buffer) until (a+duration(it)+it.extra.buffer).coerceAtMost(1440)}.toMutableList()
         val fixedWork=fixed.filter{it.area!=Area.REST}.sumOf{duration(it)}
         val limit=workLimit(budget,energy)
         var remaining=(limit-fixedWork).coerceAtLeast(0)
         val need=if(goalAware)GoalProjects.needByTask(state,day)else emptyMap()
-        val candidates=tasks.filter{it.suggestible()&&it.id !in protectedIds&&it.repeat==Repeat.NONE&&it.area!=Area.REST&&!it.isDone(it.date)&&!it.isDone(day)&&(it.unscheduled||(it.time==null&&it.occurs(it.date)&&it.date<=day))}
+        val candidates=tasks.filter{it.suggestible()&&!it.blocked(tasks)&&it.id !in protectedIds&&it.repeat==Repeat.NONE&&it.area!=Area.REST&&!it.isDone(it.date)&&!it.isDone(day)&&(it.unscheduled||(it.time==null&&it.occurs(it.date)&&it.date<=day))}
             .sortedWith(compareBy<Task>{deadline(it)?:LocalDate.MAX}.thenBy{it.effortPenalty(state.checkins.find{c->c.date==day})}.thenByDescending{it.priority}.thenByDescending{need[it.id]?:0.0}.thenBy{if(it.unscheduled)LocalDate.MAX else it.date}.thenBy{it.id})
         val slots=mutableListOf<PlanSlot>()
         val deferred=mutableListOf<Task>()
@@ -61,10 +61,10 @@ internal object DailyPlanner{
             val duration=task.minutes.takeIf{it>0}?:30
             val rest=if(workSinceBreak>=60)if(energy<=5)20 else 10 else 0
             val restAt=if(rest>0)find(rest,cursor)else cursor
-            val pos=restAt?.let{find(duration,it+rest)}
+            val pos=restAt?.let{find(duration+task.extra.buffer*2,it+rest)?.plus(task.extra.buffer)}
             if(duration>remaining||pos==null){deferred.add(task);continue}
-            if(rest>0&&restAt!=null){slots.add(PlanSlot(null,restAt,rest));workSinceBreak=0}
-            slots.add(PlanSlot(task,pos,duration));cursor=pos+duration;remaining-=duration;workSinceBreak+=duration
+            if(rest>0){slots.add(PlanSlot(null,restAt,rest));workSinceBreak=0}
+            slots.add(PlanSlot(task,pos,duration));cursor=pos+duration+task.extra.buffer;remaining-=duration;workSinceBreak+=duration
         }
         return DailyPlan(day,slots,deferred,state.tasks,limit,fixedWork,fixed.count{it.area!=Area.REST&&it.minutes==0},goalAware,state.goals,fixed)
     }
@@ -79,21 +79,24 @@ internal object DailyPlanner{
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable internal fun DailyPlanDialog(state:State,day:LocalDate,dismiss:()->Unit,apply:(DailyPlan)->Unit,openWeek:()->Unit={},protectedIds:Set<String> = emptySet()){
     val now=LocalTime.now()
-    val startDefault=if(day==LocalDate.now())maxOf(8*60,((now.hour*60+now.minute+14)/15)*15).coerceAtMost(1439)else 8*60
+    val settings=DeviceFeatures.prefs(androidx.compose.ui.platform.LocalContext.current)
+    val from=settings.getInt("workingStart",8)*60
+    val startDefault=if(day==LocalDate.now())maxOf(from,((now.hour*60+now.minute+14)/15)*15).coerceAtMost(1439)else from
     var start by remember{mutableStateOf(DailyPlanner.label(startDefault))}
-    var end by remember{mutableStateOf("22:00")}
+    var end by remember{mutableStateOf(DailyPlanner.label(settings.getInt("workingEnd",22)*60))}
     var budget by remember{mutableFloatStateOf(240f)}
     val check=state.checkins.find{it.date==day}
     var energy by remember{mutableFloatStateOf((check?.capacity()?:6).toFloat())}
     var preview by remember{mutableStateOf<DailyPlan?>(null)}
     var showDeferred by remember{mutableStateOf(true)}
     var goalAware by remember{mutableStateOf(true)}
-    fun parse(value:String)=runCatching{LocalTime.parse(value)}.getOrNull()?.let{it.hour*60+it.minute}
+    fun parse(value:String)=if(value=="24:00")1440 else runCatching{LocalTime.parse(value)}.getOrNull()?.let{it.hour*60+it.minute}
     val a=parse(start);val b=parse(end)
-    val canPlan=day>=LocalDate.now()&&a!=null&&b!=null&&a<b
+    val busy=rememberBusy(day,1)
+    val canPlan=busy!=null&&day>=LocalDate.now()&&a!=null&&b!=null&&a<b
     val current=preview
     val fixed=remember(state.tasks,day,protectedIds){DailyPlanner.create(state,day,0,1440,30,10,protectedIds=protectedIds).fixedWork}
-    fun generate(){if(canPlan&&a!=null&&b!=null){preview=DailyPlanner.create(state,day,a,b,budget.toInt(),energy.toInt(),goalAware,protectedIds);showDeferred=true}}
+    fun generate(){if(canPlan){preview=DailyPlanner.create(state,day,a,b,budget.toInt(),energy.toInt(),goalAware,protectedIds,busy.orEmpty());showDeferred=true}}
     PlannerScreen(
         onBack={if(preview!=null)preview=null else dismiss()},
         title={Column{Text(tr("Plan my day","今日の計画"),maxLines=1);Text(day.toString(),style=MaterialTheme.typography.bodySmall)}},
@@ -104,6 +107,8 @@ internal object DailyPlanner{
         content={
                 if(current==null)LazyColumn(Modifier.fillMaxSize(),contentPadding=PaddingValues(start=20.dp,end=20.dp,top=16.dp,bottom=36.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
                   item{Column(verticalArrangement=Arrangement.spacedBy(12.dp)){
+                    if(busy==null)Text("Checking device calendars. If unavailable, retry or disable calendars in Planning & focus.")
+                    else if(busy.isNotEmpty())Text("Reserved ${busy.size} calendar events")
                     Text(tr("Build a realistic schedule","無理のない予定を作成"),style=MaterialTheme.typography.headlineSmall)
                     if(day<LocalDate.now())Text(tr("Past days cannot be automatically replanned. Use Adaptive week to plan from today.","過去の日は自動計画できません。週間計画は今日から作成できます。"),color=MaterialTheme.colorScheme.error)
                     OutlinedButton(onClick=openWeek,modifier=Modifier.fillMaxWidth()){Text(tr("Adaptive week · 1–2 priorities per day","週間計画・毎日1〜2件の優先事項"))}

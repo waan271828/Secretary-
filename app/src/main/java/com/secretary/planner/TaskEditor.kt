@@ -40,13 +40,14 @@ import java.util.Locale
     val presets = durationChoices(prefs.getString("times",DEFAULT_TIMES).orEmpty()).orEmpty()
     val initial=options.firstOrNull { it.key==task?.categoryKey() }
         ?: options.firstOrNull { !it.hidden && it.key==Area.OTHER.name }
-        ?: options.first { !it.hidden && it.area!=Area.REST }
+        ?: options.firstOrNull { !it.hidden && it.area!=Area.REST } ?: TaskCategory(Area.OTHER.name)
     val defaults = task?.details ?: TaskDetails(category=initial.custom)
+    var extra by rememberSaveable(stateSaver=extraSaver){mutableStateOf(defaults.extra)}
     val useChat = prefs.getBoolean("taskAi",false)
     val originalText = if (defaults.offlineDescription) "" else defaults.description
     val originalDifficulty = if (defaults.offlineDifficulty) 0 else defaults.difficulty
     val originalMinutes = task?.minutes?.takeIf { task.reminder==false && !defaults.offlineMinutes }?.toString().orEmpty()
-    var habit by rememberSaveable { mutableStateOf(task?.dailyHabit()==true) }
+    var habit by rememberSaveable { mutableStateOf(task?.details?.habit==true) }
     var category by rememberSaveable { mutableStateOf(defaults.category) }
     var description by rememberSaveable { mutableStateOf(originalText) }
     var difficulty by rememberSaveable { mutableIntStateOf(originalDifficulty) }
@@ -92,7 +93,7 @@ import java.util.Locale
                 habit,proposedText.trim(),if(reminder) 0 else difficulty.takeIf{it>0} ?: advice.difficulty,category,exclude,
                 offlineDescription=online==null && description.isBlank() && !editedDescription,
                 offlineMinutes=online==null && mins.isBlank() && !reminder,
-                offlineDifficulty=online==null && difficulty==0 && !reminder
+                offlineDifficulty=online==null && difficulty==0 && !reminder,extra=extra
             ),
             title=title.trim(),date=anchor,time=time.takeIf { date != null },minutes=duration?:0,reminder=reminder,area=area,repeat=repeat,priority=priority,
             unscheduled=date==null,interval=if(history)task?.interval?:1 else if(repeat==Repeat.NONE)1 else every?:1,
@@ -103,8 +104,8 @@ import java.util.Locale
         ))
     }
     val initialDate = if(task?.unscheduled==true) null else task?.date ?: day
-    val dirty = title != (task?.title ?: seed) || description != originalText ||
-        habit != (task?.dailyHabit()==true) || category != defaults.category ||
+    val dirty = extra!=defaults.extra || title != (task?.title ?: seed) || description != originalText ||
+        habit != (task?.details?.habit==true) || category != defaults.category ||
         difficulty != originalDifficulty || exclude != defaults.exclude ||
         reminder != (task?.reminder ?: false) || date != initialDate || time != task?.time ||
         mins != originalMinutes || area != (task?.area ?: initial.area) ||
@@ -132,11 +133,11 @@ import java.util.Locale
                             habit=true
                             reminder=false
                             if(date==null) date=today
-                            repeat=Repeat.DAILY
-                            interval="1"
-                        },enabled=!history || (repeat==Repeat.DAILY && interval=="1"),label={Text(tr("Habit","習慣"))})
+                            if(!history){repeat=Repeat.DAILY;interval="1"}
+                        },enabled=!history || habit || (repeat==Repeat.DAILY && interval=="1"),label={Text(tr("Habit","習慣"))})
                     }
-                    if (habit) {
+                    TaskExtras(extra,task,examples,habit,proposedText){extra=it}
+                    if (habit && repeat==Repeat.DAILY && interval=="1") {
                         val streak=task?.streak(today) ?: Streak(0,0)
                         Text(tr("Daily streak","連続日数")+" · "+streak.current+"   "+tr("Best","最高")+" · "+streak.best,
                             style=MaterialTheme.typography.titleMedium,color=MaterialTheme.colorScheme.primary)
@@ -194,9 +195,9 @@ import java.util.Locale
                             listOf(tr("Low","低"),tr("Medium","中"),tr("High","高")).forEachIndexed{i,label->FilterChip(selected=priority==i+1,onClick={priority=i+1},label={Text(label)},modifier=Modifier.weight(1f))}
                         }
                     }
-                    if(!habit) EditorGroup(tr("Repeat","繰り返し"),Icons.Default.Repeat){
+                    EditorGroup(tr("Repeat","繰り返し"),Icons.Default.Repeat){
                         FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                            Repeat.entries.forEach{r->FilterChip(selected=repeat==r,enabled=!history,onClick={repeat=r;if(r!=Repeat.NONE&&date==null)date=today},label={Text(r.label())})}
+                            Repeat.entries.filter{!habit||it!=Repeat.NONE}.forEach{r->FilterChip(selected=repeat==r,enabled=!history,onClick={repeat=r;if(r!=Repeat.NONE&&date==null)date=today},label={Text(r.label())})}
                         }
                         if(repeat!=Repeat.NONE){
                             OutlinedTextField(interval,{interval=it.filter(Char::isDigit).take(5)},enabled=!history,label={Text(tr("Repeat interval","繰り返し間隔"))},singleLine=true,keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number),isError=every==null||every !in 1..10000,modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(16.dp))

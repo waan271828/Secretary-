@@ -28,7 +28,7 @@ class DailyUseDeviceTest {
         }
         val edit = State(tasks=listOf(Task(title="Draft", date=LocalDate.now())))
         try {
-            // A regular file in place of the directory forces AtomicFile.startWrite to fail.
+            // A regular file in place of the directory blocks opening the planner database.
             directory.writeText("blocked")
             Store(isolated).saveAsync(edit) {}
             val reopened = Store(isolated)

@@ -103,7 +103,53 @@ internal object SecretaryWidgets{
         refreshTimer(c)
         shortcut(c,AddTaskWidget::class.java,"add",DeviceFeatures.language(c,"New task","新規タスク"),R.drawable.widget_add)
         shortcut(c,CheckInWidget::class.java,"checkin",DeviceFeatures.language(c,"Check-in","振り返り"),R.drawable.widget_checkin_icon)
+        shortcut(c,CaptureWidget::class.java,"capture","Quick capture",R.drawable.widget_add)
         refreshProgress(c,state)
+        val day=LocalDate.now()
+        val manager=AppWidgetManager.getInstance(c)
+        val tasks=state.tasks.filter{it.isActionable()&&!it.extra.archived}
+        val agenda=tasksOn(tasks,day)
+        val open=agenda.filterNot{it.isDone(day)}
+        fun summary(type:Class<*>,title:String,route:String,content:()->Pair<String,String>){
+            val ids=manager.getAppWidgetIds(ComponentName(c,type))
+            if(ids.isEmpty())return
+            val (value,detail)=if(c.privateMode())"Locked" to "Open Secretary" else content()
+            val v=RemoteViews(c.packageName,R.layout.progress_widget)
+            val p=palette(c)
+            v.setInt(R.id.mini_root,"setBackgroundResource",p.panel)
+            v.setTextViewText(R.id.mini_title,title)
+            v.setTextViewText(R.id.mini_time,value)
+            v.setTextViewTextSize(R.id.mini_time,android.util.TypedValue.COMPLEX_UNIT_SP,17f)
+            v.setInt(R.id.mini_time,"setMaxLines",2)
+            v.setTextViewText(R.id.mini_detail,detail)
+            v.setViewVisibility(R.id.mini_progress,View.GONE)
+            v.setTextColor(R.id.mini_time,p.text)
+            v.setTextColor(R.id.mini_title,p.accent)
+            v.setTextColor(R.id.mini_detail,p.secondary)
+            v.setOnClickPendingIntent(R.id.mini_root,DeviceFeatures.screen(c,route))
+            manager.updateAppWidget(ids,v)
+        }
+        summary(NextWidget::class.java,"Next task","today"){
+            val next=suggestedTasks(tasks,day,java.time.LocalTime.now(),DayFocus(c).priorities(day),state.checkins.find{it.date==day}).firstOrNull()?.task
+            (next?.title?:"All clear") to (next?.summary()?:"")
+        }
+        summary(HabitsWidget::class.java,"Habits","habits"){
+            val habits=agenda.filter{it.details.habit}
+            "${habits.count{it.isDone(day)}} / ${habits.size}" to habits.filterNot{it.isDone(day)}.take(3).joinToString(" · "){it.title}
+        }
+        summary(WeekWidget::class.java,"Week ahead","week"){
+            val days=(0L..6L).map{day.plusDays(it)}
+            days.joinToString("  "){it.dayOfWeek.name.take(1)} to days.joinToString("    "){date->tasksOn(tasks,date).count{!it.isDone(date)}.toString()}
+        }
+        summary(PriorityWidget::class.java,"Priorities","priorities"){
+            val ids=DayFocus(c).priorities(day)
+            val picks=open.filter{it.id in ids||it.extra.pinned}.ifEmpty{open.filter{it.suggestible()}.sortedByDescending{it.priority}}
+            (picks.firstOrNull()?.title?:"Choose priorities") to picks.getOrNull(1)?.title.orEmpty()
+        }
+        summary(DeadlineWidget::class.java,"Next deadline","deadlines"){
+            val due=tasks.filterNot(::libraryCompleted).mapNotNull{t->DailyPlanner.deadline(t)?.let{it to t}}.minByOrNull{it.first}
+            (due?.second?.title?:"No deadlines") to (due?.first?.let{"$it · ${java.time.temporal.ChronoUnit.DAYS.between(day,it)} days"}?:"")
+        }
     }
     fun refreshProgressAsync(c:Context){
         if(AppWidgetManager.getInstance(c).getAppWidgetIds(ComponentName(c,ProgressWidget::class.java)).isEmpty())return
@@ -124,7 +170,7 @@ internal object SecretaryWidgets{
     }
     @Composable fun PinControls(c:Context){
         val manager=AppWidgetManager.getInstance(c)
-        val widgets=listOf(TodayWidget::class.java to tr("Today tasks","今日のタスク"),PomodoroWidget::class.java to tr("Pomodoro timer","ポモドーロ"),AddTaskWidget::class.java to tr("New task shortcut","新規タスク"),CheckInWidget::class.java to tr("Daily check-in shortcut","振り返り"),ProgressWidget::class.java to tr("Daily progress","今日の進捗"))
+        val widgets=listOf(CaptureWidget::class.java to "Quick capture",NextWidget::class.java to "Next task",HabitsWidget::class.java to "Habit tracker",WeekWidget::class.java to "Week ahead",PriorityWidget::class.java to "Daily priorities",DeadlineWidget::class.java to "Next deadline",TodayWidget::class.java to tr("Today tasks","今日のタスク"),PomodoroWidget::class.java to tr("Pomodoro timer","ポモドーロ"),AddTaskWidget::class.java to tr("New task shortcut","新規タスク"),CheckInWidget::class.java to tr("Daily check-in shortcut","振り返り"),ProgressWidget::class.java to tr("Daily progress","今日の進捗"))
         widgets.forEach{(type,title)->GlassTonalButton(onClick={manager.requestPinAppWidget(ComponentName(c,type),null,null)},enabled=manager.isRequestPinAppWidgetSupported,modifier=Modifier.fillMaxWidth()){Text(title)}}
     }
 }
@@ -139,3 +185,15 @@ class PomodoroWidget:SecretaryMiniWidget()
 class AddTaskWidget:SecretaryMiniWidget()
 class CheckInWidget:SecretaryMiniWidget()
 class ProgressWidget:SecretaryMiniWidget()
+
+class CaptureWidget:SecretaryMiniWidget()
+
+class NextWidget:SecretaryMiniWidget()
+
+class HabitsWidget:SecretaryMiniWidget()
+
+class WeekWidget:SecretaryMiniWidget()
+
+class PriorityWidget:SecretaryMiniWidget()
+
+class DeadlineWidget:SecretaryMiniWidget()

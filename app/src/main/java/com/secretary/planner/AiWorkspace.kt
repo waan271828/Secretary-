@@ -194,6 +194,25 @@ private fun AiScope.label()=when(this){
                 }
             }
 
+        var actions by remember{mutableStateOf(false)}
+        Box{
+            TextButton({actions=true},enabled=!disabled){Text("Quick actions")}
+            DropdownMenu(actions,{actions=false}){
+                listOf("Plan my day" to "Plan the remainder of today around existing appointments.",
+                    "Plan my week" to "Make a seven-day plan with two priorities per day.",
+                    "I’m overwhelmed" to "Suggest the smallest realistic plan and which tasks to defer.",
+                    "I have 30 minutes" to "What can I finish in the next 30 minutes?",
+                    "Break this down" to "Break the following task into small concrete steps: ",
+                    "What am I forgetting?" to "Check overdue tasks, neglected goals and upcoming deadlines.",
+                    "Review my week" to "Review my week using recorded activity. Identify missing observations.",
+                    "Help me decide" to "Compare my competing priorities and explain which to do first.",
+                    "Prepare tomorrow" to "Prepare tomorrow’s priorities and a realistic schedule."
+                ).forEach{(label,question)->DropdownMenuItem({Text(label)},{
+                    prompt=if(prompt.isBlank())question else "$question $prompt"
+                    actions=false
+                })}
+            }
+        }
         if(history.isEmpty())Column(verticalArrangement=Arrangement.spacedBy(4.dp)){
           Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
             GlassTonalButton(onClick={prompt=tr("Analyze today's workload and suggest priorities.","今日の作業量を分析し優先順位を提案して。")},enabled=!disabled,modifier=Modifier.weight(1f),contentPadding=PaddingValues(8.dp)){Text(tr("Analyze","分析"),maxLines=1)}
