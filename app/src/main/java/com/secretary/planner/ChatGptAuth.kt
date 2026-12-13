@@ -349,14 +349,14 @@ internal object ChatProtocol{
                 if(payload=="[DONE]")break
                 val event=JSONObject(payload)
                 when(event.optString("type")){
-                    "response.output_text.delta"->{result.append(event.optString("delta"));if(result.length>65536)fail("Test response too long.")}
+                    "response.output_text.delta"->{result.append(event.optString("delta"));if(result.length>1024*1024)fail("AI response too long.")}
                     "response.completed"->{completed=true;break}
                     "response.failed","response.incomplete","error"->{
                         val code=(event.optJSONObject("response")?.optJSONObject("error")?.optString("code")?:event.optString("code")).takeIf{Regex("[A-Za-z0-9_-]{1,80}").matches(it)}
                         fail("Inference did not complete"+(code?.let{" · $it"}?:"")+".")
                     }
                 }
-                if(++count>10000)fail("Too many stream events.")
+                if(++count>100000)fail("Too many stream events.")
             }
             requireAuth(completed,"Connection ended before inference completed.")
             requireAuth(result.isNotBlank(),"Inference completed without text.")

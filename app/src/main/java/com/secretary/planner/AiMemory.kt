@@ -24,16 +24,16 @@ internal data class PersonalProfile(val priorities:String="",val routines:String
         fun from(o:JSONObject)=PersonalProfile(o.optString("priorities").take(1500),o.optString("routines").take(1500),o.optString("constraints").take(1500),o.optString("preferences").take(1500),o.optString("memory").take(3000))
     }
 }
-internal data class SavedAiChat(val id:String=UUID.randomUUID().toString(),val title:String="",val updated:Long=System.currentTimeMillis(),val turns:List<AiTurn> = emptyList()){
+internal data class SavedAiChat(val id:String=UUID.randomUUID().toString(),val title:String="",val updated:Long=System.currentTimeMillis(),val turns:List<AiTurn> = emptyList(),val pending:String=""){
     fun append(turn:AiTurn,now:Long=System.currentTimeMillis()):SavedAiChat?{
         if(turns.size>=MAX_AI_TURNS)return null
-        return copy(title=title.ifBlank{turn.question.trim().replace(Regex("\\s+")," ").take(70)},updated=now,turns=turns+AiTurn(turn.question.take(4000),turn.answer.take(12000)))
+        return copy(pending="",title=title.ifBlank{turn.question.trim().replace(Regex("\\s+")," ").take(70)},updated=now,turns=turns+AiTurn(turn.question.take(4000),turn.answer.take(12000)))
     }
-    fun json()=JSONObject().put("id",id).put("title",title).put("updated",updated).put("turns",JSONArray(turns.map{JSONObject().put("question",it.question).put("answer",it.answer)}))
+    fun json()=JSONObject().put("id",id).put("title",title).put("updated",updated).put("pending",pending).put("turns",JSONArray(turns.map{JSONObject().put("question",it.question).put("answer",it.answer)}))
     companion object{
         fun from(o:JSONObject):SavedAiChat{
             val a=o.getJSONArray("turns");require(a.length()<=MAX_AI_TURNS)
-            return SavedAiChat(o.getString("id"),o.optString("title").take(100),o.optLong("updated"),(0 until a.length()).map{val t=a.getJSONObject(it);AiTurn(t.getString("question").take(4000),t.getString("answer").take(12000))})
+            return SavedAiChat(o.getString("id"),o.optString("title").take(100),o.optLong("updated"),(0 until a.length()).map{val t=a.getJSONObject(it);AiTurn(t.getString("question").take(4000),t.getString("answer").take(12000))},o.optString("pending").take(4000))
         }
     }
 }
@@ -63,7 +63,11 @@ internal data class AiMemory(val profile:PersonalProfile=PersonalProfile(),val c
     }
 }
 // Separate encrypted per-identity archive. No task backups or Sheets synchronization.
-internal class AiMemoryStore(context:Context,subject:String){
+internal interface AiArchive {
+    fun load():AiMemory
+    fun save(expected:AiMemory,next:AiMemory):Boolean
+}
+internal class AiMemoryStore(context:Context,subject:String):AiArchive{
     private val identity=MessageDigest.getInstance("SHA-256").digest(subject.toByteArray(Charsets.UTF_8)).joinToString(""){"%02x".format(it.toInt() and 255)}
     private val file=AtomicFile(File(context.applicationContext.filesDir,"ai-memory-$identity.bin"))
     private fun key():SecretKey{
@@ -82,8 +86,8 @@ internal class AiMemoryStore(context:Context,subject:String){
         cipher.updateAAD(identity.toByteArray(Charsets.UTF_8))
         return AiMemory.from(JSONObject(String(cipher.doFinal(bytes.copyOfRange(12,bytes.size)),Charsets.UTF_8)))
     }
-    fun load():AiMemory=synchronized(lock){val old=loadUnlocked();val next=old.prune();if(old!=next)check(save(old,next));next}
-    fun save(expected:AiMemory,next:AiMemory):Boolean=synchronized(lock){
+    override fun load():AiMemory=synchronized(lock){val old=loadUnlocked();val next=old.prune();if(old!=next)check(save(old,next));next}
+    override fun save(expected:AiMemory,next:AiMemory):Boolean=synchronized(lock){
         if(loadUnlocked()!=expected)return@synchronized false
         val plain=next.json().toString().toByteArray(Charsets.UTF_8)
         require(plain.size<=20*1024*1024)

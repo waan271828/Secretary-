@@ -2,6 +2,12 @@
 
 Historical release notes below describe each release at its time, not current limitations.
 
+## v0.30.1 — AI conversations and approvals
+
+- Keep requests active across tabs and save unfinished questions in encrypted conversation storage.
+- Remove the 12-action cap, preselect eligible edits and add selection controls.
+- Add optional automatic approval for task edits with the same validation and undo as manual changes.
+
 ## v0.30.0 — Everyday planning
 
 - Capture tasks by typing, voice or template. Preview dates, times, duration and tags before saving.

@@ -650,8 +650,14 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
         }
     }) { padding ->
         CompositionLocalProvider(LocalTaskTools provides {task,date->toolsFor=task to date}){
+        val aiVisible=tab==5 || aiSettings
+        RetainedAiPanel(aiVisible) {
+            Box(if(aiVisible) Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).imePadding().padding(horizontal=16.dp) else Modifier) {
+                ChatGptConnectionPanel(aiVisible,state,timer,dayFocus,protectedFocusIds(),lastAiChanges.isNotEmpty(),settingsOnly=aiSettings,onOpenSettings={aiSettingsFromChat=true;settingsPage="ai";settings=true},sharedSession=sharedAiSession,undo={val next=AiPlanner.undo(state,lastAiChanges,protectedFocusIds());if(next!=null&&commit(next,track=true,origin="AI undo")){lastAiChanges=emptyList();true}else false}){proposal,selected->val next=AiPlanner.apply(state,proposal,selected,protectedFocusIds());if(next!=null&&commit(next,track=true,origin="AI")){lastAiChanges=selected.sorted().map{proposal.changes[it]};true}else false}
+            }
+        }
         if(tab==7&&!aiSettings) ReferenceLists(referenceItems,CollectionCatalog.visibleRecords(state),state.listOrder,state.pendingSync.keys,state.collectionPending,collectionConflicts,catalogSupported,Modifier.padding(padding).secretaryArrival(tab),onExit={back()},createTask={entry->seed=entry.title;editor=null;editOpen=true},saveOrder={order->commit(state.copy(listOrder=order))},save={t->commit(state.copy(tasks=state.tasks.filterNot{it.id==t.id}+t),track=true)},remove={remove=it},changeCollection={record->commit(CollectionCatalog.change(state,record))},resolveCollection={conflict,keep->commit(CollectionCatalog.resolve(state,conflict,keep));collectionConflicts=collectionConflicts.filterNot{it.id==conflict.id}})
-        else if(tab==5||aiSettings) Box(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).imePadding().padding(horizontal=16.dp)){ChatGptConnectionPanel(state,timer,dayFocus,protectedFocusIds(),lastAiChanges.isNotEmpty(),settingsOnly=aiSettings,onOpenSettings={aiSettingsFromChat=true;settingsPage="ai";settings=true},sharedSession=sharedAiSession,undo={val next=AiPlanner.undo(state,lastAiChanges,protectedFocusIds());if(next!=null&&commit(next,track=true,origin="AI undo")){lastAiChanges=emptyList();true}else false}){proposal,selected->val next=AiPlanner.apply(state,proposal,selected,protectedFocusIds());if(next!=null&&commit(next,track=true,origin="AI")){lastAiChanges=selected.sorted().map{proposal.changes[it]};true}else false}}
+        else if(aiVisible) Unit
         else if(tab==6) screens.SaveableStateProvider(6) { TaskLibrary(
             actionable, state.pendingSync.keys, Modifier.padding(padding).consumeWindowInsets(padding).imePadding().secretaryArrival(tab), reset=libraryReset, categories=taskOptions,
             edit={editor=it;editOpen=true},

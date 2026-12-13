@@ -5,7 +5,14 @@
 <p align="center">A personal planner for Android — organize your day, focus, and move toward your goals.</p>
 <p align="center"><a href="README.md">English</a> · <a href="README.zh-CN.md">简体中文</a> · <a href="README.ja.md">日本語</a> · <a href="README.ru.md">Русский</a></p>
 
-> Version 0.30.0 adds Quick add, a weekly timeline, routines and automatic local backups.
+> Version 0.30.1 keeps AI conversations running across tabs and supports larger task edits.
+
+## AI task changes
+
+- You can switch to Today, Calendar or another screen while Secretary is thinking. Return to AI for the reply. Secretary saves the question in encrypted chat storage before sending. After an interrupted session, check the restored text and reattach files before resending.
+- **Review proposed changes** starts with all eligible edits selected. Use **Clear all** or **Select all** for larger batches. The 12-edit limit is gone. Shared context, eligible tasks and the model's response size still determine which tasks can be changed.
+- To skip review, open **AI → Settings → Task approvals → Apply AI task changes automatically**. This is off by default and applies to future requests for that account on this device. Changes can sync to Sheets. Memory suggestions still require approval.
+- **Undo last AI task changes** reverses the latest batch during the current session if the affected tasks are unchanged and outside active focus.
 
 ## First week with Secretary
 
@@ -71,7 +78,7 @@ For CI signing and historical changes, see [CHANGELOG.md](CHANGELOG.md). For She
 ## Privacy and limitations
 
 - JSON backups are unencrypted. They exclude sign-in credentials, AI chat history, app lock settings, running timers and file contents. The optional app lock uses device credentials or strong biometrics on Android 11 and newer.
-- Online connections are optional. AI only receives selected data categories; review proposed task edits before applying them. ChatGPT sign-in is experimental and depends on eligibility and connectivity.
+- Online connections are optional. AI receives selected data categories. Task edits require review unless you enable automatic approval. ChatGPT sign-in is experimental and depends on eligibility and connectivity.
 - Google Sheets synchronization is opt-in; conflicting edits require review. Background alarms and sync depend on Android permissions, power settings and connectivity.
 - Some new controls are available only in English. Quick add recognizes common English, Japanese and Russian date expressions.
 

@@ -21,7 +21,14 @@ import androidx.lifecycle.Lifecycle
 import org.json.JSONArray
 import org.json.JSONObject
 
-@Composable internal fun ChatGptConnectionPanel(state:State,timer:FocusTimer,dayFocus:DayFocus,protectedIds:Set<String>,canUndo:Boolean,settingsOnly:Boolean,onOpenSettings:()->Unit,sharedSession:AiSharedSession,undo:()->Boolean,applyProposal:(AiProposal,Set<Int>)->Boolean){
+// Keep the request and account session above tab-specific UI after first use.
+@Composable internal fun RetainedAiPanel(visible:Boolean,content:@Composable ()->Unit){
+    var opened by remember { mutableStateOf(false) }
+    if(visible && !opened) SideEffect { opened=true }
+    if(visible || opened) content()
+}
+
+@Composable internal fun ChatGptConnectionPanel(visible:Boolean,state:State,timer:FocusTimer,dayFocus:DayFocus,protectedIds:Set<String>,canUndo:Boolean,settingsOnly:Boolean,onOpenSettings:()->Unit,sharedSession:AiSharedSession,undo:()->Boolean,applyProposal:(AiProposal,Set<Int>)->Boolean){
     val context=LocalContext.current
     val vault=remember{ChatVault(context)}
     val modelPrefs=remember{context.applicationContext.getSharedPreferences("secretary-chat-models",android.content.Context.MODE_PRIVATE)}
@@ -141,9 +148,10 @@ import org.json.JSONObject
     // user leaves the AI page, close the listener rather than leaving an OAuth port open.
     val latestAttempt by rememberUpdatedState(attempt)
     DisposableEffect(Unit){onDispose{latestAttempt?.close()}}
+    LaunchedEffect(visible,attempt){if(!visible)attempt?.close()}
     if(active?.planAllowed==true){
-        key(active.clientId){
-            AiWorkspace(active.subject,state,models,selected,{selectModel(it)},busy,asking,{asking=it},
+        key(active.clientId,active.subject){
+            AiWorkspace(visible,active.subject,state,models,selected,{selectModel(it)},busy,asking,{asking=it},
                 loadModels={launchWork{
                     refreshCatalog()
                 }},
@@ -155,6 +163,7 @@ import org.json.JSONObject
         }
     }
     
+    if(!visible)return
     val accountContent:@Composable ()->Unit={
         Column(Modifier.fillMaxWidth().padding(8.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
             Text(tr("ChatGPT connection","ChatGPT接続"),style=MaterialTheme.typography.titleLarge)

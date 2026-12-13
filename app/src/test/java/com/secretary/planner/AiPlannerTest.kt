@@ -70,4 +70,21 @@ class AiPlannerTest{
         assertNull(widgetPostpone(task.copy(repeat=Repeat.DAILY),day,now))
         assertEquals(LocalTime.of(10,15),widgetPostpone(task,day,now)!!.time)
     }
+    @Test fun bulkEditsAreUndoableAndRejectChangedOrFocusedTasks(){
+        val tasks=List(75){task.copy(id="item-$it")}
+        val state=State(tasks=tasks)
+        val context=AiPlanner.context(state,setOf(AiScope.TODAY),day)
+        val actions=tasks.mapIndexed{i,t->"""{"type":"update","id":"${t.id}","title":"New $i"}"""}
+        val proposal=AiPlanner.parse("""{"answer":"OK","actions":[${actions.joinToString()}]}""",context,day)
+        val all=tasks.indices.toSet()
+        assertEquals(all,AiPlanner.eligible(state,proposal,emptySet()))
+        val applied=AiPlanner.apply(state,proposal,all)!!
+        assertEquals("New 74",applied.tasks.last().title)
+        assertEquals(state,AiPlanner.undo(applied,proposal.changes))
+        val changed=state.copy(tasks=tasks.drop(1))
+        assertEquals(all-setOf(0,2),AiPlanner.eligible(changed,proposal,setOf("item-2")))
+        assertNull(AiPlanner.apply(changed,proposal,all))
+        assertNull(AiPlanner.apply(state,proposal,all,setOf("item-2")))
+        assertTrue(AiPlanner.parse("""{"answer":false,"actions":[${actions.first()}]}""",context,day).changes.isEmpty())
+    }
 }
