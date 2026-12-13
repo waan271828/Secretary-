@@ -800,5 +800,7 @@
   "None": "Нет",
   "Minimal": "Минимальная",
   "Extra high": "Очень высокая",
-  "Maximum": "Максимальная"
+  "Maximum": "Максимальная",
+  "Skip this occurrence": "Пропустить только этот раз",
+  "Occurrence skipped": "Повтор пропущен"
 }

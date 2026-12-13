@@ -13,7 +13,16 @@ import java.time.LocalTime
 
 class Store(context: Context) {
     private val file = AtomicFile(File(context.filesDir, "secretary-v1.json"))
-    fun load(): State = io.submit<State> { loadFile() }.get()
+    internal data class Snapshot(val state: State, val unsaved: Boolean = false)
+
+    // Read after all queued writes, even when an activity is recreated before
+    // the save callback runs. A failed edit stays available for retry or export.
+    internal fun openPlanner(): Snapshot = io.submit<Snapshot> {
+        failedWrites[file.baseFile]?.let { Snapshot(it, unsaved = true) } ?: Snapshot(loadFile())
+    }.get()
+
+    // Read-only consumers (alarms and widgets) can still show the latest edits.
+    fun load(): State = openPlanner().state
     private fun loadFile(): State = if (!file.baseFile.exists() && !File(file.baseFile.path + ".bak").exists()) State() else decode(file.readFully().toString(Charsets.UTF_8))
     private fun save(state: State) {
         val out = file.startWrite()
@@ -23,7 +32,7 @@ class Store(context: Context) {
     // foreground flag before loading, so workers cannot overwrite an open UI snapshot.
     fun updateInactive(expected: State, next: State): State? = io.submit<State?> {
         synchronized(AppPresence.lock){
-            if (AppPresence.active || loadFile() != expected) return@synchronized null
+            if (AppPresence.active || file.baseFile in failedWrites || loadFile() != expected) return@synchronized null
             val saved = if (next.taskAudit == expected.taskAudit) {
                 next.copy(taskAudit = expected.taskAudit + TaskAudit.diff(expected.tasks, next.tasks, "Background"))
             } else next
@@ -32,9 +41,16 @@ class Store(context: Context) {
         }
     }.get()
     fun saveAsync(state:State,callback:(Result<Unit>)->Unit) {
-        io.execute { val result=runCatching{save(state)}; main.post{callback(result)} }
+        io.execute {
+            val result = runCatching { save(state) }
+            if (result.isSuccess) failedWrites.remove(file.baseFile)
+            else failedWrites[file.baseFile] = state
+            main.post { callback(result) }
+        }
     }
     companion object {
+        // Confined to the same executor as disk reads and writes.
+        private val failedWrites = mutableMapOf<File, State>()
         private val io=Executors.newSingleThreadExecutor()
         private val main by lazy { Handler(Looper.getMainLooper()) }
         private fun JSONArray.objects() = (0 until length()).map { getJSONObject(it) }

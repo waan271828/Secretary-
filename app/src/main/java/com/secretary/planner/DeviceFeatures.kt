@@ -36,7 +36,8 @@ internal object DeviceFeatures{
     internal fun language(c:Context,en:String,ja:String)=localized(prefs(c).getString("language","en")?:"en",en,ja)
     internal fun title(c:Context,t:Task)=t.title
     private fun manager(c:Context)=c.getSystemService(NotificationManager::class.java)
-    fun allowed(c:Context)=Build.VERSION.SDK_INT<33||c.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)==PackageManager.PERMISSION_GRANTED
+    fun allowed(c:Context) = manager(c).areNotificationsEnabled() &&
+        (Build.VERSION.SDK_INT<33 || c.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)==PackageManager.PERMISSION_GRANTED)
     fun exact(c:Context)=Build.VERSION.SDK_INT<31||c.getSystemService(AlarmManager::class.java).canScheduleExactAlarms()
     private fun channels(c:Context){
         manager(c).createNotificationChannel(NotificationChannel(ADAPTIVE,language(c,"Adaptive suggestions","適応型の提案"),NotificationManager.IMPORTANCE_LOW))
@@ -52,7 +53,7 @@ internal object DeviceFeatures{
         manager(c).createNotificationChannel(alarm)
     }
     private fun notify(c:Context,id:Int,channel:String,heading:String,body:String){
-        if(!allowed(c)||!manager(c).areNotificationsEnabled())return
+        if(!allowed(c))return
         channels(c)
         manager(c).notify(id,Notification.Builder(c,channel).setSmallIcon(R.drawable.ic_notification_task).setLargeIcon(android.graphics.BitmapFactory.decodeResource(c.resources,R.drawable.secretary_icon_1))
             .setCategory(if(channel==FOCUS)Notification.CATEGORY_ALARM else Notification.CATEGORY_REMINDER)
@@ -90,16 +91,29 @@ internal object DeviceFeatures{
             tasksOn(state.tasks,day).filter{!it.isDone(day)&&it.time!=null}.map{Due(it,day,day.atTime(it.time!!).atZone(zone).toInstant().toEpochMilli())}
         }
     }
+    // A refresh can replace an inexact alarm while Android is delaying delivery.
+    // Keep unsent slots eligible for the same one-hour window as the receiver.
+    internal fun nextAlarm(slots:List<Due>, now:Long, delivered:Set<String>, tomorrow:Long):Long {
+        val next = slots.asSequence()
+            .filter { it.ms >= now - 3_600_000L && it.key !in delivered }
+            .minOfOrNull { it.ms } ?: return tomorrow
+        return maxOf(now + 100L, next)
+    }
+
     fun refresh(c:Context,state:State){
-        refreshWidget(c,state)
+        // A launcher failure must not prevent scheduling reminders.
+        try { refreshWidget(c,state) } catch (e:RuntimeException) {
+            android.util.Log.w("Secretary","Could not refresh widgets",e)
+        }
         scheduleBriefing(c)
         AdaptiveAlerts.schedule(c)
         val pending=alarm(c,"task",101)
         if(!prefs(c).getBoolean("taskReminders",false)||!allowed(c)){schedule(c,0,pending);return}
         val now=System.currentTimeMillis()
-        val next=due(state,now).filter{it.ms>now}.minOfOrNull{it.ms}
+        val delivered=c.getSharedPreferences("secretary-reminders",Context.MODE_PRIVATE)
+            .getStringSet("deliveredSlots",emptySet()).orEmpty()
         val tomorrow=LocalDate.now().plusDays(1).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
-        schedule(c,next?:tomorrow,pending)
+        schedule(c,nextAlarm(due(state,now),now,delivered,tomorrow),pending)
     }
     @Synchronized fun deliverTasks(c:Context,state:State){
         if(!prefs(c).getBoolean("taskReminders",false))return
@@ -124,7 +138,14 @@ internal object DeviceFeatures{
         val now=ZonedDateTime.now()
         val hour=prefs(c).getInt("proactiveBriefingHour",8).coerceIn(6,12)
         val today=now.toLocalDate().atTime(hour,0).atZone(now.zone)
-        val next=if(today.isAfter(now))today else today.plusDays(1)
+        val sent=c.getSharedPreferences("secretary-reminders",Context.MODE_PRIVATE)
+            .getString("briefingDay","")==now.toLocalDate().toString()
+        val next=when {
+            sent -> today.plusDays(1)
+            today.isAfter(now) -> today
+            now.hour < hour+3 -> now.plusSeconds(1)
+            else -> today.plusDays(1)
+        }
         schedule(c,next.toInstant().toEpochMilli(),p)
     }
     @Synchronized fun deliverBriefing(c:Context,state:State){
@@ -132,7 +153,8 @@ internal object DeviceFeatures{
         val day=LocalDate.now()
         val sent=c.getSharedPreferences("secretary-reminders",Context.MODE_PRIVATE)
         val hour=prefs(c).getInt("proactiveBriefingHour",8).coerceIn(6,12)
-        if(LocalTime.now().hour>=hour&&LocalTime.now().hour<hour+3&&sent.getString("briefingDay","")!=day.toString()){
+        val currentHour=LocalTime.now().hour
+        if(currentHour in hour until hour+3&&sent.getString("briefingDay","")!=day.toString()){
             val pending=tasksOn(state.tasks,day).count{!it.reminder&&it.area!=Area.REST&&!it.isDone(day)}
             val overdue=state.tasks.count{it.isActionable()&&!it.reminder&&it.repeat==Repeat.NONE&&!it.unscheduled&&it.date<day&&!it.isDone(it.date)&&it.area!=Area.REST}
             sent.edit().putString("briefingDay",day.toString()).apply()
@@ -272,11 +294,29 @@ class TodayWidget:AppWidgetProvider(){
     var focus by remember{mutableStateOf(p.getBoolean("focusAlerts",true))}
     var bg by remember{mutableStateOf(p.getBoolean("backgroundSync",false))}
     var permission by remember{mutableStateOf(DeviceFeatures.allowed(c))}
-    val request=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()){permission=it;changed();DeviceFeatures.scheduleFocus(c,c.getSharedPreferences("secretary-focus",Context.MODE_PRIVATE).getLong("end",0))}
+    var exact by remember { mutableStateOf(DeviceFeatures.exact(c)) }
+    var requested by remember { mutableStateOf(false) }
+    fun refreshPermissions() {
+        permission = DeviceFeatures.allowed(c)
+        exact = DeviceFeatures.exact(c)
+        changed()
+        DeviceFeatures.scheduleFocus(c,c.getSharedPreferences("secretary-focus",Context.MODE_PRIVATE).getLong("end",0))
+    }
+    val settings = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { refreshPermissions() }
+    val request = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+        requested = true
+        refreshPermissions()
+    }
     fun save(){p.edit().putBoolean("taskReminders",task).putBoolean("focusAlerts",focus).putBoolean("backgroundSync",bg).apply();changed();DeviceFeatures.scheduleFocus(c,c.getSharedPreferences("secretary-focus",Context.MODE_PRIVATE).getLong("end",0))}
     SecretaryPanel(onDismissRequest=dismiss,title={Text(tr("Android integration","Android連携"))},text={
         Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(10.dp)){
-            if(!permission&&Build.VERSION.SDK_INT>=33)Button(onClick={request.launch(Manifest.permission.POST_NOTIFICATIONS)}){Text(tr("Allow notifications","通知を許可"))}
+            if (!permission) Button(onClick={
+                if (Build.VERSION.SDK_INT >= 33 && !requested) request.launch(Manifest.permission.POST_NOTIFICATIONS)
+                else runCatching {
+                    settings.launch(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                        .putExtra(Settings.EXTRA_APP_PACKAGE,c.packageName))
+                }
+            }){Text(tr("Allow notifications","通知を許可"))}
             Row(verticalAlignment=Alignment.CenterVertically){Text(tr("Task & reminder notifications","タスク・リマインダー通知"),Modifier.weight(1f));Switch(task,{task=it;save()})}
             Row(verticalAlignment=Alignment.CenterVertically){Text(tr("Focus timer alarm","集中タイマーアラーム"),Modifier.weight(1f));Switch(focus,{focus=it;save()})}
             Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
@@ -285,7 +325,7 @@ class TodayWidget:AppWidgetProvider(){
             }
             Row(verticalAlignment=Alignment.CenterVertically){Text(tr("Background sync","バックグラウンド同期"),Modifier.weight(1f));Switch(bg,{bg=it;save()})}
             Text(tr("Background sync is approximate (15 minutes or longer). Exact alarms require Android permission; without it alerts may be delayed.","バックグラウンド同期は約15分以上の間隔です。正確な通知には権限が必要です。"),style=MaterialTheme.typography.bodySmall)
-            if(Build.VERSION.SDK_INT>=31&&!DeviceFeatures.exact(c))GlassTonalButton(onClick={runCatching{c.startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,Uri.parse("package:"+c.packageName)))}}){Text(tr("Allow exact alarms","正確なアラームを許可"))}
+            if(Build.VERSION.SDK_INT>=31&&!exact)GlassTonalButton(onClick={runCatching{settings.launch(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,Uri.parse("package:"+c.packageName)))}}){Text(tr("Allow exact alarms","正確なアラームを許可"))}
             Text(tr("Home screen widgets","ホーム画面のウィジェット"),style=MaterialTheme.typography.titleMedium)
             SecretaryWidgets.PinControls(c)
             Text(tr("Or add Secretary from your launcher widget picker.","ホーム画面のウィジェット一覧からも追加できます。"),style=MaterialTheme.typography.bodySmall)

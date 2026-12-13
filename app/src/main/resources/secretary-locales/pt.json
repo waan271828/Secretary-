@@ -800,5 +800,7 @@
   "None": "Nenhum",
   "Minimal": "Mínimo",
   "Extra high": "Muito alto",
-  "Maximum": "Máximo"
+  "Maximum": "Máximo",
+  "Skip this occurrence": "Pular apenas esta vez",
+  "Occurrence skipped": "Ocorrência ignorada"
 }

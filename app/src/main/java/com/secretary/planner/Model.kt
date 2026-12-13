@@ -47,17 +47,36 @@ data class Task(val id: String = UUID.randomUUID().toString(), val title: String
             }
             Repeat.MONTHLY -> Unit
         }
-        var n = 0
-        var current = date
-        while (current <= day) {
-            if(pattern(current) && ++n > limit) return false
-            current = current.plusDays(1)
+        // Count matching months, including skipped dates. The first month's
+        // selected day may precede the start. Fifth weekdays may be absent.
+        val first = java.time.YearMonth.from(date)
+        val index = ChronoUnit.MONTHS.between(first, java.time.YearMonth.from(day)) / step
+        val includesFirst = (date.dayOfMonth..date.lengthOfMonth()).any { pattern(first.atDay(it)) }
+        if (monthWeek != 5 || monthWeekday == null) {
+            return index + (if (includesFirst) 1 else 0) <= limit
         }
-        return true
+        var count = if (includesFirst) 1L else 0L
+        for (i in 1L..index) {
+            val month = first.plusMonths(i * step)
+            if ((29..month.lengthOfMonth()).any { month.atDay(it).dayOfWeek.value == monthWeekday }) count++
+            if (count > limit) return false
+        }
+        return count <= limit
     }
     fun isDone(day: LocalDate) = day in completed
     fun toggle(day: LocalDate): Task = if (!occurs(day) && !(unscheduled && day == date)) this else copy(completed = if (isDone(day)) completed - day else completed + day)
 }
+internal fun Task.skipOccurrence(day: LocalDate): Task? {
+    if (repeat == Repeat.NONE || !occurs(day) || isDone(day)) return null
+    return copy(skipped = skipped + day)
+}
+
+// A successful Sheets push can replace the raw row while the editor is open.
+// Preserve the latest row, and reject changes to any user-visible task fields.
+internal fun Task.sameRevision(other: Task): Boolean =
+    listName() == other.listName() && source["Дедлайн"] == other.source["Дедлайн"] &&
+        copy(source = other.source) == other
+
 enum class GoalKind { TIME, PROJECT }
 data class GoalMilestone(val title:String,val done:Boolean=false)
 data class Goal(val id: String = UUID.randomUUID().toString(), val title: String, val target: Int, val area: Area, val start: LocalDate = LocalDate.now(),val kind:GoalKind=GoalKind.TIME,val due:LocalDate?=null,val notes:String="",val taskIds:Set<String> = emptySet(),val milestones:List<GoalMilestone> = emptyList(),val archived:Boolean=false)
@@ -107,10 +126,30 @@ data class TaskAudit(val at:Long,val origin:String,val id:String,val before:Stri
     fun json()=org.json.JSONObject().put("at",at).put("origin",origin).put("id",id).put("before",before?:org.json.JSONObject.NULL).put("after",after?:org.json.JSONObject.NULL)
     companion object{
         fun from(o:org.json.JSONObject)=TaskAudit(o.getLong("at"),o.getString("origin"),o.getString("id"),if(o.isNull("before"))null else o.getString("before"),if(o.isNull("after"))null else o.getString("after"))
-        private fun describe(t:Task)=listOf(t.title,t.english,if(t.unscheduled)"Unscheduled" else t.date.toString(),t.time?.toString().orEmpty(),"${t.minutes} min",t.area.name,t.repeat.name,"Priority ${t.priority}",if(t.reminder)"Reminder" else "Task","Completed: "+t.completed.sorted().joinToString(),"Skipped: "+t.skipped.sorted().joinToString()).filter{it.isNotBlank()}.joinToString(" · ")
+        // Keep the full history on Task. Repeating every prior date on both
+        // sides of every edit made a daily habit's saved audit grow quadratically.
+        private fun describe(task: Task, other: Task?): String = with(task) {
+            fun history(label: String, dates: Set<LocalDate>, previous: Set<LocalDate>?): String {
+                val changed = if (previous == null) dates else dates - previous
+                return "$label: ${dates.size}" + if (changed.isEmpty()) "" else " · " + changed.sorted().joinToString()
+            }
+            listOf(title, english, if (unscheduled) "Unscheduled" else date.toString(),
+                time?.toString().orEmpty(), "$minutes min", area.name, repeat.name, "Priority $priority",
+                if (reminder) "Reminder" else "Task", history("Completed", completed, other?.completed),
+                history("Skipped", skipped, other?.skipped)).filter { it.isNotBlank() }.joinToString(" · ")
+        }
+
         fun diff(before:List<Task>,after:List<Task>,origin:String,now:Long=System.currentTimeMillis()):List<TaskAudit>{
-            val a=before.associateBy{it.id};val b=after.associateBy{it.id}
-            return (a.keys+b.keys).mapNotNull{id->val old=a[id];val next=b[id];if(old?.copy(source=emptyMap())==next?.copy(source=emptyMap())||!(old?.isActionable()==true||next?.isActionable()==true))null else TaskAudit(now,origin,id,old?.let(::describe),next?.let(::describe))}
+            if (before === after) return emptyList()
+            val a = before.associateBy { it.id }
+            val b = after.associateBy { it.id }
+            return (a.keys + b.keys).mapNotNull { id ->
+                val old = a[id]
+                val next = b[id]
+                if (old === next || (old?.isActionable()!=true && next?.isActionable()!=true) ||
+                    old?.copy(source=emptyMap()) == next?.copy(source=emptyMap())) null
+                else TaskAudit(now, origin, id, old?.let { describe(it, next) }, next?.let { describe(it, old) })
+            }
         }
     }
 }

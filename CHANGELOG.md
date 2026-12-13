@@ -2,6 +2,14 @@
 
 Historical release notes below describe each release at its time, not current limitations.
 
+## v0.29.2 — Daily reliability
+
+- Skip a single repeat from Today or Calendar and undo it. Search descriptions, categories and scheduled dates in the task library.
+- Recover undelivered task alarms up to an hour late and morning briefings within their three-hour window.
+- Keep a failed save available for retry or JSON export across activity recreation while the process lives. Backup filenames now include the date.
+- Keep drafts valid when Sheets only acknowledges a write. Reject AI edits to reminders and excluded tasks.
+- Reduce repeated calendar work and record only changed dates plus counts in new audit entries. Task completion history stays intact.
+
 ## v0.25.1 — Daily planning and sync fixes
 
 - Complete or reopen one-off tasks from the task library, including completed items without a date. Scroll through filters on narrow screens.

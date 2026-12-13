@@ -103,7 +103,7 @@ internal object AiPlanner{
                 require(o.keys().asSequence().all{it in allowed})
                 val before=if(type=="update"){
                     val id=string(o,"id",256);require(seen.add(id))
-                    context.editable[id]?.also{require(it.isActionable()&&it.repeat==Repeat.NONE&&it.completed.isEmpty()&&it.skipped.isEmpty())}?:error("Unknown task")
+                    context.editable[id]?.also{require(it.suggestible()&&it.repeat==Repeat.NONE&&it.completed.isEmpty()&&it.skipped.isEmpty())}?:error("Unknown task")
                 }else{require(type=="create");null}
                 val base=before?:Task(title="",date=day,unscheduled=true,minutes=30)
                 val title=if(o.has("title"))string(o,"title",240).trim()else base.title

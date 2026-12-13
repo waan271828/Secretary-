@@ -800,5 +800,7 @@
   "None": "無",
   "Minimal": "最低",
   "Extra high": "超高",
-  "Maximum": "最大"
+  "Maximum": "最大",
+  "Skip this occurrence": "僅略過本次",
+  "Occurrence skipped": "已略過本次"
 }

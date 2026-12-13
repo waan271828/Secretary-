@@ -21,6 +21,29 @@ import java.util.UUID
 class DailyUseDeviceTest {
     private val context: Context = ApplicationProvider.getApplicationContext()
 
+    @Test fun failedWriteSurvivesActivityRecreationUntilRetry() {
+        val directory = File(context.cacheDir, UUID.randomUUID().toString())
+        val isolated = object : ContextWrapper(context) {
+            override fun getFilesDir(): File = directory
+        }
+        val edit = State(tasks=listOf(Task(title="Draft", date=LocalDate.now())))
+        try {
+            // A regular file in place of the directory forces AtomicFile.startWrite to fail.
+            directory.writeText("blocked")
+            Store(isolated).saveAsync(edit) {}
+            val reopened = Store(isolated)
+            assertEquals(Store.Snapshot(edit, unsaved=true), reopened.openPlanner())
+            assertNull(reopened.updateInactive(State(),State()))
+            assertTrue(directory.delete())
+            assertTrue(directory.mkdir())
+            reopened.saveAsync(edit) {}
+            assertEquals(Store.Snapshot(edit), Store(isolated).openPlanner())
+            assertEquals(edit, reopened.load())
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
     @Test fun restoredTimerRecordsAnExpiredFocusSessionOnlyOnce() {
         val prefs = context.getSharedPreferences("secretary-focus", Context.MODE_PRIVATE)
         val end = System.currentTimeMillis() - 2_000L

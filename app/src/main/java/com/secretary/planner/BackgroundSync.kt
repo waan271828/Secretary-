@@ -38,7 +38,9 @@ class SheetsWorker(context:Context,params:WorkerParameters):Worker(context,param
         synchronized(workerLock){
             if(AppPresence.active)return Result.success()
             try{
-                var state=store.load()
+                val snapshot = store.openPlanner()
+                if (snapshot.unsaved) return Result.retry()
+                var state = snapshot.state
                 fun persist(next:State):Boolean{
                     if(next==state)return !AppPresence.active
                     state = store.updateInactive(state, next) ?: return false

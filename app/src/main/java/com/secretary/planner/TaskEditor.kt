@@ -45,7 +45,7 @@ import java.util.Locale
     val useChat = prefs.getBoolean("taskAi",false)
     val originalText = if (defaults.offlineDescription) "" else defaults.description
     val originalDifficulty = if (defaults.offlineDifficulty) 0 else defaults.difficulty
-    val originalMinutes = task?.minutes?.takeIf { it>0 && !defaults.offlineMinutes }?.toString().orEmpty()
+    val originalMinutes = task?.minutes?.takeIf { task.reminder==false && !defaults.offlineMinutes }?.toString().orEmpty()
     var habit by rememberSaveable { mutableStateOf(task?.dailyHabit()==true) }
     var category by rememberSaveable { mutableStateOf(defaults.category) }
     var description by rememberSaveable { mutableStateOf(originalText) }
@@ -97,6 +97,7 @@ import java.util.Locale
             title=title.trim(),date=anchor,time=time.takeIf { date != null },minutes=duration?:0,reminder=reminder,area=area,repeat=repeat,priority=priority,
             unscheduled=date==null,interval=if(history)task?.interval?:1 else if(repeat==Repeat.NONE)1 else every?:1,
             weekdays=if(history)task?.weekdays?:emptySet() else if(repeat==Repeat.WEEKLY)weekdays else emptySet(),
+            skipped=if (repeat==Repeat.NONE) emptySet() else task?.skipped.orEmpty(),
             until=if(preserve)task?.until else null,maxOccurrences=if(preserve)task?.maxOccurrences else null,
             monthDay=if(preserve)task?.monthDay else null,monthWeek=if(preserve)task?.monthWeek else null,monthWeekday=if(preserve)task?.monthWeekday else null
         ))

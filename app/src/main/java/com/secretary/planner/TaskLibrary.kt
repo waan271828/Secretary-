@@ -24,10 +24,14 @@ import java.time.format.DateTimeFormatter
 internal enum class LibraryFilter { ACTIVE, ALL, COMPLETED, RECURRING, HABITS }
 internal fun libraryList(task:Task)=task.listName()
 internal fun libraryCompleted(task:Task)=task.repeat==Repeat.NONE&&task.isDone(task.date)
-internal fun libraryResults(tasks:List<Task>,query:String,list:String?,filter:LibraryFilter):List<Task>{
+internal fun libraryResults(tasks:List<Task>,query:String,list:String?,filter:LibraryFilter, categories:List<TaskCategory> = emptyList()):List<Task>{
     val words=query.trim().split(Regex("\\s+")).filter{it.isNotBlank()}
     return tasks.filter{task->
-        val text=listOf(task.title,task.english,libraryList(task)).joinToString(" ")
+        val text = if (words.isEmpty()) "" else listOf(
+            task.title, task.english, libraryList(task), task.details.description,
+            task.details.category, task.categoryLabel(categories),
+            if (task.unscheduled) "" else task.date.toString()
+        ).joinToString(" ")
         (list==null||libraryList(task)==list)&&words.all{text.contains(it,ignoreCase=true)}&&when(filter){
             LibraryFilter.ACTIVE->!libraryCompleted(task)
             LibraryFilter.ALL->true
@@ -38,7 +42,7 @@ internal fun libraryResults(tasks:List<Task>,query:String,list:String?,filter:Li
     }.sortedWith(compareBy<Task>{libraryCompleted(it)}.thenBy{if(it.unscheduled)LocalDate.MAX else it.date}.thenBy{it.time?:LocalTime.MAX}.thenBy{it.title.lowercase()})
 }
 
-@Composable internal fun TaskLibrary(tasks:List<Task>,pending:Set<String>,modifier:Modifier=Modifier,reset:Int=0,edit:(Task)->Unit,openDay:(Task)->Unit,remove:(Task)->Unit,toggle:(Task)->Unit){
+@Composable internal fun TaskLibrary(tasks:List<Task>,pending:Set<String>,modifier:Modifier=Modifier,reset:Int=0,categories:List<TaskCategory> = emptyList(),edit:(Task)->Unit,openDay:(Task)->Unit,remove:(Task)->Unit,toggle:(Task)->Unit){
     var query by rememberSaveable(reset){mutableStateOf("")}
     var list by rememberSaveable(reset){mutableStateOf<String?>(null)}
     var filter by rememberSaveable(reset){mutableStateOf(LibraryFilter.ACTIVE)}
@@ -46,7 +50,7 @@ internal fun libraryResults(tasks:List<Task>,query:String,list:String?,filter:Li
     val lists=remember(tasks){tasks.map(::libraryList).distinct().sorted()}
     val selectedList = list?.takeIf { it in lists }
     LaunchedEffect(selectedList) { if(selectedList==null) list=null }
-    val results=remember(tasks,query,selectedList,filter){libraryResults(tasks,query,selectedList,filter)}
+    val results=remember(tasks,query,selectedList,filter,categories,appLanguage){libraryResults(tasks,query,selectedList,filter,categories)}
     val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
     val scroll = androidx.compose.foundation.lazy.rememberLazyListState()
     var previous by remember { mutableStateOf(Triple(query,selectedList,filter)) }
