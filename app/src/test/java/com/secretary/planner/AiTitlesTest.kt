@@ -63,4 +63,44 @@ class AiTitlesTest {
         assertTrue(incomplete.changes.isEmpty())
         assertNotNull(incomplete.warning)
     }
+
+    @Test fun oneUnavailableIdDoesNotDiscardTwentyValidTranslations(){
+        val tasks=List(21){series.copy(id="id$it")}
+        val state=State(tasks=tasks)
+        val ctx=AiPlanner.context(state,setOf(AiScope.TODAY),day,protectedIds=setOf("id20"))
+        val actions=org.json.JSONArray()
+        tasks.forEachIndexed{i,t->actions.put(JSONObject().put("type","rename_task").put("task_id",t.id).put("new_title","Daily $i"))}
+        actions.put(actions.getJSONObject(0))
+        val p=AiPlanner.parse(JSONObject().put("answer","All ready").put("actions",actions).toString(),ctx,day)
+        assertEquals(20,p.count)
+        assertNotNull(p.warning)
+        assertFalse(p.answer.contains("All ready"))
+        val after=AiPlanner.apply(state,p,p.changes.indices.toSet(),setOf("id20"))!!
+        assertEquals(tasks.last(),after.tasks.last())
+        assertEquals(state,AiPlanner.undo(after,p.changes))
+    }
+
+    @Test fun conflictingSeriesNamesAndAmbiguousIdsAreSkipped(){
+        val ctx=AiPlanner.context(State(tasks=listOf(series,reminder)),setOf(AiScope.TODAY),day)
+        val p=AiPlanner.parse("""{"answer":"All ready","actions":[
+            {"type":"update","id":"a","title":"Daily"},
+            {"type":"update","id":"a","title":"Morning"},
+            {"type":"rename","id":"a","taskId":"b","title":"Bad"},
+            {"type":"rename","id":"b","newTitle":"Birthday"}]}""",ctx,day)
+        assertEquals(reminder.copy(title="Birthday"),p.changes.single().after)
+        assertNotNull(p.warning)
+        val mixed=AiPlanner.parse("""{"answer":"Ready","actions":[
+            {"type":"update","id":"a","title":"Daily"},
+            {"type":"delete","id":"unknown"}]}""",ctx,day)
+        assertEquals(0,mixed.count)
+        assertNotEquals("Ready",mixed.answer)
+    }
+
+    @Test fun followUpStaysInTheCurrentConversation(){
+        val history=listOf(AiTurn("not all of them changed","The remaining tasks can be translated into English."))
+        assertTrue(AiTitles.requested("now",history))
+        assertFalse(AiTitles.requested("now"))
+        assertFalse(AiTitles.requested("now",history+AiTurn("Start focus","Ready")))
+        assertFalse(AiTitles.requested("translate only today's tasks",history))
+    }
 }

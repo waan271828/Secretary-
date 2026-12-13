@@ -123,6 +123,7 @@ internal object AiPlanner{
             require(obj.keys().asSequence().toSet().let{it==setOf("answer","actions")||it==setOf("answer","actions","memory_suggestion")})
             val memory=if(obj.has("memory_suggestion"))string(obj,"memory_suggestion",500).trim().takeIf{it.isNotEmpty()}else null
             val actions=obj.getJSONArray("actions")
+            AiTitles.renames(actions,context,answer)?.let{return it.copy(memorySuggestion=memory)}
             val seen=mutableSetOf<String>()
             val changes=mutableListOf<AiChange>()
             val operations=mutableListOf<AiOperation>()
@@ -201,7 +202,7 @@ internal object AiPlanner{
             }
             require(operations.none{it.command!=null} || actions.length()==1)
             AiProposal(answer,changes.filter{it.before!=it.after},memorySuggestion=memory,operations=operations)
-        }.getOrElse{AiProposal(answer,emptyList(),"Invalid or unsupported task changes were rejected. No changes can be applied.")}
+        }.getOrElse{AiProposal("I couldn’t validate the proposed changes. Nothing was applied.",emptyList(),"Retry with the current tasks or use Quick actions for title translation.")}
     }
     fun eligible(state:State,proposal:AiProposal,protectedIds:Set<String>):Set<Int>{
         val current=state.tasks.associateBy{it.id}

@@ -5,7 +5,7 @@
 <p align="center">A personal planner for Android — organize your day, focus, and move toward your goals.</p>
 <p align="center"><a href="README.md">English</a> · <a href="README.zh-CN.md">简体中文</a> · <a href="README.ja.md">日本語</a> · <a href="README.ru.md">Русский</a></p>
 
-> Version 0.30.2 adds AI controls for planning, task translation, timers and app settings.
+> Version 0.30.3 improves bulk title translation and recovery from invalid AI edits.
 
 ## Using Secretary AI
 
@@ -25,6 +25,8 @@ Open **AI → Quick actions → Choose planner access** to control which records
 Task edits can use automatic approval. Review deletions, goals, check-ins, categories, list changes and app controls before applying. Ask for one app control at a time. Calendar insertion, file selection, account access, backup replacement and Android permissions stay in the relevant confirmation screens. A chat response alone is not confirmation that a change was applied.
 
 Choose **AI → Quick actions → Translate all task titles to English** or type “translate all my tasks to English”. Confirm the count to share only eligible titles, including those outside the current view. One rename covers a whole series. Secretary collects all results into one batch before review or automatic approval. If any title is missing, no edits are proposed. Completed one-offs, archived and excluded tasks, active focus tasks and reference lists are skipped.
+
+In regular chat, repeated identical title edits are combined. If some titles conflict or refer to unavailable tasks, Secretary offers the remaining valid title edits for manual review, even when automatic approval is on. After a translation request, “try again” can reopen the full translation dialog.
 
 ## AI task changes
 

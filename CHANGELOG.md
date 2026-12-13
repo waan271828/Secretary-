@@ -2,6 +2,12 @@
 
 Historical release notes below describe each release at its time, not current limitations.
 
+## v0.30.3 — More reliable title translation
+
+- Recognize short follow-ups such as “now” after a task translation discussion and offer the full title translation dialog.
+- Combine repeated renames for one series. Keep valid title edits available for manual review when other entries are invalid or conflict.
+- Save a failure message in chat when planner validation rejects a batch.
+
 ## v0.30.2 — Secretary AI controls
 
 - Manage task schedules, habits, goals, check-ins, categories, reference lists, trash and archive through AI proposals.

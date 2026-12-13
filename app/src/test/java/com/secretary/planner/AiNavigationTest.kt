@@ -25,7 +25,9 @@ class AiNavigationTest {
 
     @Test fun timerCommandsStillRequireReview() = exerciseChat(true,command=true)
 
-    private fun exerciseChat(automatic:Boolean,translate:Boolean=false,command:Boolean=false) {
+    @Test fun nowAfterTranslationOffersFullTitleTranslation() = exerciseChat(true,true,retry=true)
+
+    private fun exerciseChat(automatic:Boolean,translate:Boolean=false,command:Boolean=false,retry:Boolean=false) {
         val archive=object:AiArchive {
             @Volatile var saved=AiMemory()
             override fun load()=saved
@@ -34,6 +36,10 @@ class AiNavigationTest {
                 saved=AiMemory.from(next.json())
                 return true
             }
+        }
+        if(retry){
+            val base=AiMemory().newChat()!!
+            archive.saved=base.replace(base.active!!.append(AiTurn("not all of them changed","I can translate recurring task titles into English."))!!)
         }
         val answer=CompletableDeferred<String>()
         val activity=ui.activity
@@ -70,7 +76,7 @@ class AiNavigationTest {
             return
         }
         if(translate){
-            ui.onNode(hasSetTextAction()).performTextInput("translate all my tasks to English")
+            ui.onNode(hasSetTextAction()).performTextInput(if(retry)"now" else "translate all my tasks to English")
             ui.onNodeWithContentDescription("Send").performClick()
             ui.onNodeWithText("Translate").performClick()
             answer.complete(org.json.JSONObject(tasks.indices.associate{it.toString() to "English $it"}).toString())

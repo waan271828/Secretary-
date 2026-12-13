@@ -132,7 +132,7 @@ private fun AiScope.label()=when(this){
     }
     var translateOpen by remember{mutableStateOf(false)}
     fun send(titles:List<Task>?=null){
-        if(titles==null && attachments.isEmpty() && AiTitles.requested(prompt)){
+        if(titles==null && attachments.isEmpty() && AiTitles.requested(prompt,history)){
             translateOpen=true
             return
         }
@@ -226,7 +226,12 @@ private fun AiScope.label()=when(this){
             if(asking)item{Column(verticalArrangement=Arrangement.spacedBy(10.dp)){pendingQuestion?.let{q->Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.End){Surface(shape=RoundedCornerShape(22.dp),color=MaterialTheme.colorScheme.primaryContainer){Text(q,Modifier.padding(12.dp))}}};Row(verticalAlignment=Alignment.CenterVertically){CircularProgressIndicator(Modifier.size(18.dp),strokeWidth=2.dp);Spacer(Modifier.width(8.dp));Text(tr("Thinking…","考え中…"),style=MaterialTheme.typography.bodySmall)}}}
         }
             proposal?.let{result->
-                result.warning?.let{Text(it,color=MaterialTheme.colorScheme.error,style=MaterialTheme.typography.bodySmall)}
+                result.warning?.let{
+                    Text(it,color=MaterialTheme.colorScheme.error,style=MaterialTheme.typography.bodySmall)
+                    if(result.count==0 && AiTitles.requested("retry",history) && prompt.isBlank() && attachments.isEmpty()){
+                        TextButton({translateOpen=true},enabled=!disabled && !attachmentLoading && selected!=null){Text("Retry title translation")}
+                    }
+                }
                 result.memorySuggestion?.let{suggestion->OutlinedButton(onClick={memoryDraft=suggestion;memoryReview=true},enabled=!disabled,modifier=Modifier.fillMaxWidth()){Text(tr("Review memory suggestion","記憶の提案を確認"))}}
                 if(result.count>0)Button(onClick={approved=AiPlanner.eligible(latestState,result,protectedIds);review=true},enabled=!disabled,modifier=Modifier.fillMaxWidth()){
                     Text(tr("Review proposed changes","変更提案を確認")+" (${result.count})")
@@ -240,7 +245,7 @@ private fun AiScope.label()=when(this){
                 DropdownMenuItem({Text("Choose planner access")},{actions=false;sharingOpen=true})
                 DropdownMenuItem({Text(AiTitles.shortcut)},{
                     actions=false;translateOpen=true
-                },enabled=selected!=null && attachments.isEmpty() && !attachmentLoading && (prompt.isBlank()||AiTitles.requested(prompt)))
+                },enabled=selected!=null && attachments.isEmpty() && !attachmentLoading && (prompt.isBlank()||AiTitles.requested(prompt,history)))
                 listOf("Manage my tasks" to "Help me update my tasks and reminders: ",
                     "Manage goals" to "Help me manage my goals: ",
                     "Start focus" to "Start my focus timer.",
