@@ -21,7 +21,11 @@ class AiNavigationTest {
     @Test fun leavingChatKeepsRequestAndReviewAlive() = exerciseChat(false)
     @Test fun optedInEditsApplyOnceWhileAway() = exerciseChat(true)
 
-    private fun exerciseChat(automatic:Boolean) {
+    @Test fun translateAllUsesTitleOnlyMode() = exerciseChat(true,true)
+
+    @Test fun timerCommandsStillRequireReview() = exerciseChat(true,command=true)
+
+    private fun exerciseChat(automatic:Boolean,translate:Boolean=false,command:Boolean=false) {
         val archive=object:AiArchive {
             @Volatile var saved=AiMemory()
             override fun load()=saved
@@ -53,6 +57,27 @@ class AiNavigationTest {
             }
         }
         ui.waitUntil(60000){ui.onAllNodes(hasSetTextAction() and isEnabled()).fetchSemanticsNodes().isNotEmpty()}
+        if(command){
+            ui.onNode(hasSetTextAction()).performTextInput("Start focus")
+            ui.onNodeWithContentDescription("Send").performClick()
+            answer.complete("""{"answer":"Ready","actions":[{"type":"command","name":"startFocus","taskIds":["id0"]}]}""")
+            ui.waitUntil(15000){!asking && archive.saved.active?.turns?.size==1}
+            ui.runOnIdle {assertEquals(0,calls)}
+            ui.onNodeWithText("Review proposed changes (1)").performClick()
+            ui.onNodeWithText("startFocus",substring=true).assertExists()
+            ui.onNodeWithText("Apply selected").performClick()
+            ui.runOnIdle {assertEquals(1,calls);assertEquals(setOf(0),applied)}
+            return
+        }
+        if(translate){
+            ui.onNode(hasSetTextAction()).performTextInput("translate all my tasks to English")
+            ui.onNodeWithContentDescription("Send").performClick()
+            ui.onNodeWithText("Translate").performClick()
+            answer.complete(org.json.JSONObject(tasks.indices.associate{it.toString() to "English $it"}).toString())
+            ui.waitUntil(15000){!asking && calls==1}
+            ui.runOnIdle {assertEquals(tasks.indices.toSet(),applied)}
+            return
+        }
         ui.onNode(hasSetTextAction()).performTextInput("Translate my tasks")
         ui.onNodeWithContentDescription("Send").performClick()
         ui.runOnIdle {visible=false}

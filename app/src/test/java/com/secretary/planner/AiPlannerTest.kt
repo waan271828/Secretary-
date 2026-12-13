@@ -19,11 +19,11 @@ class AiPlannerTest{
         assertEquals(LocalTime.of(10,0),AiPlanner.apply(s,p,setOf(0))!!.tasks.single().time)
         assertNull(s.tasks.single().time)
     }
-    @Test fun rejectsUnknownIdAndRecurringUpdate(){
+    @Test fun rejectsUnknownIdAndRecurringScheduleChanges(){
         val s=State(tasks=listOf(task.copy(repeat=Repeat.DAILY)))
         val ctx=AiPlanner.context(s,setOf(AiScope.TODAY),day)
         for(id in listOf("a","unknown")){
-            val p=AiPlanner.parse("""{"answer":"X","actions":[{"type":"update","id":"$id","title":"X"}]}""",ctx,day)
+            val p=AiPlanner.parse("""{"answer":"X","actions":[{"type":"update","id":"$id","title":"X","time":"12:00"}]}""",ctx,day)
             assertTrue(p.changes.isEmpty());assertNotNull(p.warning)
         }
     }

@@ -2,6 +2,13 @@
 
 Historical release notes below describe each release at its time, not current limitations.
 
+## v0.30.2 — Secretary AI controls
+
+- Manage task schedules, habits, goals, check-ins, categories, reference lists, trash and archive through AI proposals.
+- Add reviewed commands for focus, navigation, settings, sync and file pickers, plus optional full task context.
+- Rename recurring tasks and reminders without changing dates, alerts, history or recurrence.
+- Translate eligible titles across the planner in one operation with review and undo.
+
 ## v0.30.1 — AI conversations and approvals
 
 - Keep requests active across tabs and save unfinished questions in encrypted conversation storage.

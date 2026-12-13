@@ -5,14 +5,33 @@
 <p align="center">A personal planner for Android — organize your day, focus, and move toward your goals.</p>
 <p align="center"><a href="README.md">English</a> · <a href="README.zh-CN.md">简体中文</a> · <a href="README.ja.md">日本語</a> · <a href="README.ru.md">Русский</a></p>
 
-> Version 0.30.1 keeps AI conversations running across tabs and supports larger task edits.
+> Version 0.30.2 adds AI controls for planning, task translation, timers and app settings.
+
+## Using Secretary AI
+
+Open **AI → Quick actions → Choose planner access** to control which records the model sees. The optional **All tasks, details, history, archive & trash** category includes descriptions, checklists, habit counts and deleted task titles. Large libraries can exceed model context limits. Enable **Goals**, **Check-ins** and **Reference lists** separately when needed. Check-in notes and attached file contents are omitted from automatic context.
+
+| What you want | Try asking |
+| --- | --- |
+| Plan and reschedule | “Move just tomorrow’s Japanese lesson to Friday at 18:00.” |
+| Routines | “Create a daily vocabulary habit starting today with 30 cards as the target.” |
+| Progress | “Record 18 cards for today.” |
+| Goals and lists | “Create a project goal for my move with three milestones.” |
+| Check-ins | “Log seven hours of sleep, energy 6 and motivation 8 today.” |
+| Focus | “Start the stopwatch for my essay.” |
+| Settings | “Set quiet hours from 22:00 to 07:00.” |
+| Navigation | “Open my deadlines.” |
+
+Task edits can use automatic approval. Review deletions, goals, check-ins, categories, list changes and app controls before applying. Ask for one app control at a time. Calendar insertion, file selection, account access, backup replacement and Android permissions stay in the relevant confirmation screens. A chat response alone is not confirmation that a change was applied.
+
+Choose **AI → Quick actions → Translate all task titles to English** or type “translate all my tasks to English”. Confirm the count to share only eligible titles, including those outside the current view. One rename covers a whole series. Secretary collects all results into one batch before review or automatic approval. If any title is missing, no edits are proposed. Completed one-offs, archived and excluded tasks, active focus tasks and reference lists are skipped.
 
 ## AI task changes
 
 - You can switch to Today, Calendar or another screen while Secretary is thinking. Return to AI for the reply. Secretary saves the question in encrypted chat storage before sending. After an interrupted session, check the restored text and reattach files before resending.
 - **Review proposed changes** starts with all eligible edits selected. Use **Clear all** or **Select all** for larger batches. The 12-edit limit is gone. Shared context, eligible tasks and the model's response size still determine which tasks can be changed.
 - To skip review, open **AI → Settings → Task approvals → Apply AI task changes automatically**. This is off by default and applies to future requests for that account on this device. Changes can sync to Sheets. Memory suggestions still require approval.
-- **Undo last AI task changes** reverses the latest batch during the current session if the affected tasks are unchanged and outside active focus.
+- **Undo last AI changes** reverses the latest supported planner batch during the current session if the affected tasks are unchanged and outside active focus.
 
 ## First week with Secretary
 
@@ -45,7 +64,7 @@ Secretary keeps up to 14 verified daily snapshots on this device. The first read
 | Focus | Configurable Pomodoro sessions, task association, session history and alerts. |
 | Adaptive planning | Daily timed planning or seven-day date-only priority planning, with energy-aware capacity, recovery reserves, goal-aware ranking and review before applying. |
 | Goals & insights | Compare tracked work and recovery with task estimates, review sessions, log untracked activity, analyze wellbeing and goal-area time over 7 or 30 days. |
-| AI workspace | Optional experimental ChatGPT sign-in, conversations, personal profile and reviewable task proposals. |
+| AI workspace | Optional experimental ChatGPT sign-in, conversations, personal profile and reviewable planner and device actions. |
 | Google Sheets | Optional authenticated two-way synchronization, conflict review and CSV import. |
 | Widgets | Scrollable Today widget with shortcuts, completion and focus actions. |
 | Appearance | Five color palettes, light/dark/system modes, Android 12+ Material You dynamic colors and 12 selectable launcher icons in v0.18.1. |

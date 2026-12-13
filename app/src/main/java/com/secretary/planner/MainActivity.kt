@@ -505,9 +505,144 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
     fun addTask() { editor=null; editOpen=true }
     val destinations=flowDestinations()
     var weekOpenedFromDay by remember{mutableStateOf(false)}
-    var lastAiChanges by remember{mutableStateOf<List<AiChange>>(emptyList())}
+    var lastAiChanges by remember{mutableStateOf<AiUndo?>(null)}
     fun protectedFocusIds()=setOfNotNull(openFocus.taskId.takeIf{openFocus.active},timer.taskId.takeIf{timer.running||timer.remaining!=timer.duration}).filter{it.isNotBlank()}.toSet()
     val adaptiveDay=LocalDate.now()
+    fun undoAi():Boolean{
+        val next=lastAiChanges?.restore(state,protectedFocusIds())?:return false
+        if(!commit(next,track=true,origin="AI undo"))return false
+        lastAiChanges=null
+        return true
+    }
+    fun runAiCommand(command:AiCommand):Boolean{
+        if(!foreground || readBlocked || saveFailed || importCandidate!=null)return false
+        val value=command.value
+        val date=command.day
+        val tasks=command.tasks
+        val task=tasks.singleOrNull()
+        val on=value=="on"
+        val busy=openFocus.active || timer.running || timer.remaining!=timer.duration
+        when(command.name){
+            "open"->when(value){
+                "today"->homeTab(0)
+                "calendar"->{calendarDate=date;homeTab(1)}
+                "goals"->openChild(2)
+                "stats"->openChild(3)
+                "focus"->homeTab(4)
+                "library"->openChild(6)
+                "lists"->openChild(7)
+                "week","capture","inbox","organize","review","deadlines","trash","habits"->{homeTab(0);tool=value}
+                "priorities"->{homeTab(0);proactivePriorityPicker=true}
+                "checkin"->{calendarDate=date;homeTab(1);checkOpen=true}
+                "plan"->{calendarDate=date;homeTab(1);planOpen=true}
+                "weekPlan"->{homeTab(0);weekPlanOpen=true}
+                "settings","notifications","appearance","planning","data","ai"->{
+                    aiSettingsFromChat=value=="ai"
+                    settingsPage=if(value=="settings")"hub" else value
+                    settings=true
+                }
+                "syncSettings"->connectionOpen=true
+                "export"->export.launch("secretary-$currentDate.json")
+                "import"->importLauncher.launch(arrayOf("application/json","text/plain","application/octet-stream"))
+                else->return false
+            }
+            "undo"->return undoAi()
+            "sync"->{if(!sheets.configured||sheets.busy)return false;refreshSheets()}
+            "editTask"->{
+                if(task==null || !task.isActionable())return false
+                editor=task;editOpen=true
+            }
+            "calendarEvent"->{
+                if(task==null)return false
+                val start=date.atTime(task.time?:java.time.LocalTime.of(9,0)).atZone(java.time.ZoneId.systemDefault())
+                val calendar=android.content.Intent(android.content.Intent.ACTION_INSERT,android.provider.CalendarContract.Events.CONTENT_URI)
+                    .putExtra(android.provider.CalendarContract.Events.TITLE,task.title)
+                    .putExtra(android.provider.CalendarContract.EXTRA_EVENT_BEGIN_TIME,start.toInstant().toEpochMilli())
+                    .putExtra(android.provider.CalendarContract.EXTRA_EVENT_END_TIME,start.plusMinutes(WeeklyPlanner.minutes(task).toLong()).toInstant().toEpochMilli())
+                context.startActivity(calendar)
+            }
+            "startFocus","stopwatch"->{
+                if(busy || tasks.size>1 || tasks.any{!it.isActionable()||it.reminder||it.extra.archived})return false
+                if(command.name=="stopwatch" || dayFocus.enabled(currentDate)){
+                    if(task==null)return false
+                    openFocus.start(task.id,currentDate)
+                }else if(!timer.startForTask(task?.id.orEmpty(),task?.categoryKey().orEmpty()))return false
+                homeTab(4)
+            }
+            "pause","resume"->{
+                if(!busy || (if(openFocus.active)openFocus.running else timer.running)!=(command.name=="pause"))return false
+                if(openFocus.active)openFocus.toggle() else timer.startPause()
+            }
+            "finish"->{if(!busy)return false
+                if(openFocus.active)openFocus.finish(timer)else timer.finishEarly()}
+            "resetTimer"->{if(openFocus.active)return false;timer.reset()}
+            "priorities"->{
+                if(tasks.size !in 1..2 || tasks.any{it.reminder||!it.isActionable()||!it.occurs(date)||it.isDone(date)})return false
+                dayFocus.choose(date,tasks.map{it.id})
+            }
+            "timer"->{
+                val v=value.split(",").map{it.trim().toIntOrNull()?:return false}
+                if(busy || v.size!=4 || v[0] !in 1..180 || v[1] !in 1..60 || v[2] !in 1..120 || v[3] !in 1..12)return false
+                timer.configure(v[0],v[1],v[2],v[3])
+            }
+            "logWork","logRest"->{
+                val minutes=value.toIntOrNull()?:return false
+                if(minutes !in 1..1440 || date>currentDate)return false
+                val work=command.name=="logWork"
+                timer.recordManual(date,if(work)ActivityKind.MANUAL_WORK else ActivityKind.MANUAL_REST,minutes,if(work)Area.OTHER else Area.REST)
+            }
+            "quietHours","workingHours"->{
+                val v=value.split(",").map{it.trim().toIntOrNull()?:return false}
+                val key=if(command.name=="quietHours")"quiet" else "working"
+                if(v.size!=2 || v[0] !in 0..23 || v[1] !in (if(key=="quiet")0..23 else v[0]+1..24))return false
+                prefs.edit().putInt(key+"Start",v[0]).putInt(key+"End",v[1]).apply()
+            }
+            "theme"->{
+                if(value !in setOf("light","dark","system"))return false
+                appTheme=value;prefs.edit().putString("theme",value).apply()
+            }
+            "language"->{
+                if(value !in languageNames)return false
+                appLanguage=value;prefs.edit().putString("language",value).apply()
+            }
+            "briefingHour"->{
+                val hour=value.toIntOrNull()?:return false
+                if(hour !in 6..12)return false
+                proactive.updateHour(hour);DeviceFeatures.scheduleBriefing(context)
+            }
+            "minimal","compact","adaptive","dayFocus","automaticMoves","suggestions","briefing","adaptiveAlerts","taskReminders","focusAlerts","autoBreak"->{
+                if(value!="on" && value!="off")return false
+                when(command.name){
+                    "minimal"->{minimal=on;prefs.edit().putBoolean("minimal",on).apply()}
+                    "compact"->{compactTasks=on;prefs.edit().putBoolean("compactTasks",on).apply()}
+                    "adaptive"->{adaptive.enable(on);AdaptiveAlerts.schedule(context)}
+                    "automaticMoves"->adaptive.move(on)
+                    "suggestions"->proactive.updateEnabled(on)
+                    "briefing"->{proactive.updateBriefing(on);DeviceFeatures.scheduleBriefing(context)}
+                    "adaptiveAlerts"->{adaptive.notify(on);AdaptiveAlerts.schedule(context)}
+                    "taskReminders","focusAlerts","autoBreak"->{
+                        prefs.edit().putBoolean(command.name,on).apply()
+                        DeviceFeatures.refresh(context,state)
+                        if(command.name=="focusAlerts")DeviceFeatures.scheduleFocus(context,timer.end)
+                    }
+                    "dayFocus"->{if(busy)return false;dayFocus.setEnabled(date,on)}
+                }
+            }
+            else->return false
+        }
+        return true
+    }
+    fun applyAi(proposal:AiProposal,selected:Set<Int>):Boolean{
+        val protected=protectedFocusIds()
+        if(!AiPlanner.eligible(state,proposal,protected).containsAll(selected))return false
+        val ops=proposal.selectedOps(selected)
+        ops.singleOrNull()?.command?.let{return runCatching{runAiCommand(it)}.getOrDefault(false)}
+        if(importCandidate!=null || readBlocked || saveFailed)return false
+        val next=AiPlanner.apply(state,proposal,selected,protected)?:return false
+        if(!commit(next,track=true,origin="AI"))return false
+        lastAiChanges=if(ops.any{it.reverse==null})null else AiUndo(proposal.selectedTasks(selected),ops)
+        return true
+    }
     val activeIds=protectedFocusIds()
     val activeMinutes=if(openFocus.active)(openFocus.elapsed/60).toInt() else if(timer.phase==Phase.FOCUS&&(timer.running||timer.remaining!=timer.duration))((timer.duration-timer.remaining)/60).toInt().coerceAtLeast(0) else 0
     val adaptiveRecords=remember(timer.revision){timer.records()}
@@ -653,7 +788,7 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
         val aiVisible=tab==5 || aiSettings
         RetainedAiPanel(aiVisible) {
             Box(if(aiVisible) Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).imePadding().padding(horizontal=16.dp) else Modifier) {
-                ChatGptConnectionPanel(aiVisible,state,timer,dayFocus,protectedFocusIds(),lastAiChanges.isNotEmpty(),settingsOnly=aiSettings,onOpenSettings={aiSettingsFromChat=true;settingsPage="ai";settings=true},sharedSession=sharedAiSession,undo={val next=AiPlanner.undo(state,lastAiChanges,protectedFocusIds());if(next!=null&&commit(next,track=true,origin="AI undo")){lastAiChanges=emptyList();true}else false}){proposal,selected->val next=AiPlanner.apply(state,proposal,selected,protectedFocusIds());if(next!=null&&commit(next,track=true,origin="AI")){lastAiChanges=selected.sorted().map{proposal.changes[it]};true}else false}
+                ChatGptConnectionPanel(aiVisible,state,timer,dayFocus,protectedFocusIds(),lastAiChanges!=null,settingsOnly=aiSettings,onOpenSettings={aiSettingsFromChat=true;settingsPage="ai";settings=true},sharedSession=sharedAiSession,undo=::undoAi,applyProposal=::applyAi)
             }
         }
         if(tab==7&&!aiSettings) ReferenceLists(referenceItems,CollectionCatalog.visibleRecords(state),state.listOrder,state.pendingSync.keys,state.collectionPending,collectionConflicts,catalogSupported,Modifier.padding(padding).secretaryArrival(tab),onExit={back()},createTask={entry->seed=entry.title;editor=null;editOpen=true},saveOrder={order->commit(state.copy(listOrder=order))},save={t->commit(state.copy(tasks=state.tasks.filterNot{it.id==t.id}+t),track=true)},remove={remove=it},changeCollection={record->commit(CollectionCatalog.change(state,record))},resolveCollection={conflict,keep->commit(CollectionCatalog.resolve(state,conflict,keep));collectionConflicts=collectionConflicts.filterNot{it.id==conflict.id}})
@@ -1104,7 +1239,7 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
             if (commit(candidate, recovery=true)) {
                 syncConflicts = emptyList()
                 collectionConflicts = emptyList()
-                lastAiChanges = emptyList()
+                lastAiChanges = null
                 importCandidate = null
             }
         }) { Text(tr("Replace","置き換える")) } }, dismissButton = { TextButton(onClick = { importCandidate = null;deviceRestore=null }) { Text(tr("Cancel","キャンセル")) } }) }
