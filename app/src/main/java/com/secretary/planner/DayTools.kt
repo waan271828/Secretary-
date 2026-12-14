@@ -275,7 +275,7 @@ private fun blockConflict(items:List<Task>)=items.sortedBy{it.time}.zipWithNext(
         Button(plan){Text(tr("Prepare tomorrow","明日の準備"))}
         Text("Needs attention",style=MaterialTheme.typography.titleMedium)
         tasks.filter{!libraryCompleted(it)&&(it.extra.moves>=3||DailyPlanner.deadline(it)?.let{d->d<=day.plusDays(2)}==true||
-            (it.repeat==Repeat.NONE&&!it.unscheduled&&it.date<day))}.forEach{task->
+            it.overdueOn(day)!=null)}.forEach{task->
             TextButton({edit(task)}){Text(task.title+" · "+(if(task.extra.moves>=3)"Try a smaller first step" else DailyPlanner.deadline(task)?.toString()?:"Overdue"))}
         }
         Text("Last 7 days · recorded time",style=MaterialTheme.typography.titleMedium)

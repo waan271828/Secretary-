@@ -14,8 +14,7 @@ internal fun suggestedTasks(
         val occurrence = when {
             task.unscheduled -> task.date
             task.occurs(today) -> today
-            task.repeat == Repeat.NONE && task.date < today && task.occurs(task.date) -> task.date
-            else -> return@mapNotNull null
+            else -> task.overdueOn(today) ?: return@mapNotNull null
         }
         if (task.isDone(occurrence)) return@mapNotNull null
         val upcoming = !task.unscheduled && occurrence == today && task.time?.isAfter(now) == true

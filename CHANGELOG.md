@@ -2,6 +2,12 @@
 
 Historical release notes below describe each release at its time, not current limitations.
 
+## v0.30.4 — Recurring work and homework
+
+- Keep a missed occurrence in Overdue until the next scheduled slot. Use the missed date for completion, skip, suggestions and AI backlog actions.
+- Avoid duplicating a recurring task when postponing onto an existing occurrence.
+- Schedule homework preparation before its submission deadline in the editor, AI proposals and daily and weekly planning.
+
 ## v0.30.3 — More reliable title translation
 
 - Recognize short follow-ups such as “now” after a task translation discussion and offer the full title translation dialog.

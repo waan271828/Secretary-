@@ -31,7 +31,7 @@ internal object WeeklyPlanner {
         val work=state.tasks.filter{it.isActionable()&&!it.reminder}
         val eligible=work.filter{t->
             t.suggestible()&&!t.blocked(work)&&t.id !in protectedIds&&t.repeat==Repeat.NONE&&t.area!=Area.REST&&t.time==null&&
-                !t.isDone(t.date)&&(t.unscheduled||(t.date<=last&&t.occurs(t.date)))
+                !t.isDone(t.date)&&t.planningStart(start)<=last&&(t.unscheduled||t.occurs(t.date))
         }
         val ids=eligible.map{it.id}.toSet()
         val need=GoalProjects.needByTask(state,start)
@@ -55,7 +55,8 @@ internal object WeeklyPlanner {
             // Choose deadlines first, then priority, then rotate among goal areas.
             repeat(maxDaily.coerceIn(1,2)){
                 val next=candidates.asSequence().filter{it.id !in chosen&&
-                    (it.unscheduled||it.date<=date)&&minutes(it)<=available}
+                    it.planningStart(start)<=date&&
+                    (it.preparationDay()?.let{prep->date<=maxOf(start,prep)}?:true)&&minutes(it)<=available}
                     .sortedWith(compareBy<Task>{DailyPlanner.deadline(it)?:LocalDate.MAX}
                         .thenBy{it.effortPenalty(check)}
                         .thenByDescending{it.priority}

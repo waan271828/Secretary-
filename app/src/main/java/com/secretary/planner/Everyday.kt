@@ -55,6 +55,14 @@ internal fun State.restoreItem(item:Trashed):State {
 }
 internal fun Task.postpone(day:LocalDate,target:LocalDateTime):List<Task>{
     if(isDone(day)||(!occurs(day)&&!(unscheduled&&day==date)))return listOf(this)
+    val destination=target.toLocalDate()
+    val requestedTime=target.toLocalTime().withNano(0).withSecond(0)
+    if(repeat!=Repeat.NONE && destination!=day && occurs(destination)){
+        if(isDone(destination) || time==requestedTime || time==null || details.habit)
+            return reschedule(this,day,destination)
+        // Override only the destination time, leaving future series times untouched.
+        return copy(skipped=skipped+day).postpone(destination,target)
+    }
     val moved = if(repeat!=Repeat.NONE && day==target.toLocalDate()){
         listOf(copy(skipped=skipped+day),fresh(day).copy(repeat=Repeat.NONE,interval=1,
             weekdays=emptySet(),maxOccurrences=null,monthDay=null,monthWeek=null,monthWeekday=null,

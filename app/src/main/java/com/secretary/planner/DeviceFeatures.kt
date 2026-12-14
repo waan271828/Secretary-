@@ -195,7 +195,7 @@ internal object DeviceFeatures{
         val currentHour=LocalTime.now().hour
         if(currentHour in hour until hour+3&&sent.getString("briefingDay","")!=day.toString()){
             val pending=tasksOn(state.tasks,day).count{!it.reminder&&it.area!=Area.REST&&!it.isDone(day)}
-            val overdue=state.tasks.count{it.isActionable()&&!it.reminder&&it.repeat==Repeat.NONE&&!it.unscheduled&&it.date<day&&!it.isDone(it.date)&&it.area!=Area.REST}
+            val overdue=state.tasks.count{!it.reminder&&it.area!=Area.REST&&it.overdueOn(day)!=null}
             sent.edit().putString("briefingDay",day.toString()).apply()
             notify(c,106,BRIEFING,language(c,"Your daily briefing","今日の概要"),"$pending "+language(c,"tasks today","今日の予定")+" · $overdue "+language(c,"overdue","期限超過"))
         }

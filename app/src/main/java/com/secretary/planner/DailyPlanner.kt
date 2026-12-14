@@ -42,7 +42,7 @@ internal object DailyPlanner{
         val limit=workLimit(budget,energy)
         var remaining=(limit-fixedWork).coerceAtLeast(0)
         val need=if(goalAware)GoalProjects.needByTask(state,day)else emptyMap()
-        val candidates=tasks.filter{it.suggestible()&&!it.blocked(tasks)&&it.id !in protectedIds&&it.repeat==Repeat.NONE&&it.area!=Area.REST&&!it.isDone(it.date)&&!it.isDone(day)&&(it.unscheduled||(it.time==null&&it.occurs(it.date)&&it.date<=day))}
+        val candidates=tasks.filter{it.suggestible()&&!it.blocked(tasks)&&it.id !in protectedIds&&it.repeat==Repeat.NONE&&it.area!=Area.REST&&!it.isDone(it.date)&&!it.isDone(day)&&it.planningStart(day)<=day&&(it.unscheduled||(it.time==null&&it.occurs(it.date)))}
             .sortedWith(compareBy<Task>{deadline(it)?:LocalDate.MAX}.thenBy{it.effortPenalty(state.checkins.find{c->c.date==day})}.thenByDescending{it.priority}.thenByDescending{need[it.id]?:0.0}.thenBy{if(it.unscheduled)LocalDate.MAX else it.date}.thenBy{it.id})
         val slots=mutableListOf<PlanSlot>()
         val deferred=mutableListOf<Task>()

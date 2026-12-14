@@ -5,7 +5,13 @@
 <p align="center">A personal planner for Android — organize your day, focus, and move toward your goals.</p>
 <p align="center"><a href="README.md">English</a> · <a href="README.zh-CN.md">简体中文</a> · <a href="README.ja.md">日本語</a> · <a href="README.ru.md">Русский</a></p>
 
-> Version 0.30.3 improves bulk title translation and recovery from invalid AI edits.
+> Version 0.30.4 improves recurring tasks, postponements and homework planning.
+
+## Scheduling
+
+- Missed recurring tasks stay in **Overdue** until the next scheduled occurrence. Checking one off records the missed date. Completing or skipping it clears the overdue entry. Recurring reminders and expired series stay out of Overdue.
+- Postponing onto another occurrence of the same series leaves one task on that day. Existing one-time copies are preserved.
+- For homework, set **Deadline** to the submission date. **Prepare the day before** schedules work one calendar day earlier. Choose a different date to override it. This option is also available for other one-time tasks with a future deadline.
 
 ## Using Secretary AI
 

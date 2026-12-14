@@ -105,6 +105,9 @@ fun reschedule(task: Task, occurrence: LocalDate, target: LocalDate): List<Task>
     require((task.occurs(occurrence) || (task.unscheduled && occurrence == task.date)) && !task.isDone(occurrence))
     if(task.unscheduled) return listOf(task.copy(date=target,unscheduled=false))
     if (target == occurrence) return listOf(task)
+    // The existing destination already represents this series for that day.
+    if(task.repeat!=Repeat.NONE && task.occurs(target))
+        return listOf(task.copy(skipped=task.skipped+occurrence))
     return if (task.repeat == Repeat.NONE) listOf(task.copy(date = target)) else {
         val list = task.source.filterKeys { it == "Список" || it == "ID списка (источник)" }
         val moved = task.copy(details=task.details.copy(habit=false),id = UUID.randomUUID().toString(), date = target, repeat = Repeat.NONE, completed = emptySet(), skipped = emptySet(), interval=1, weekdays=emptySet(), until=null, maxOccurrences=null, monthDay=null, monthWeek=null, monthWeekday=null, source=list)

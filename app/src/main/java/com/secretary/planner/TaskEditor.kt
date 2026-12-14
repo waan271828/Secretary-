@@ -85,8 +85,17 @@ import java.util.Locale
     val duration=if(reminder)0 else if(mins.isBlank()) advice.minutes else mins.toIntOrNull()
     val every=interval.toIntOrNull()
     val valid=title.isNotBlank()&&duration!=null&&duration in 0..1440&&(repeat==Repeat.NONE||(date!=null&&every!=null&&every in 1..10000))
+    val due=runCatching{LocalDate.parse(extra.deadline)}.getOrNull()?:task?.source?.get("Дедлайн")?.let{
+        DailyPlanner.deadline(task.withExtra(extra))
+    }
+    val prep=due?.minusDays(1)?.takeIf{it>=today && !history && !reminder && repeat==Repeat.NONE}
+    val homework=isHomework(title,task?.listName())
+    var prepare by rememberSaveable(due,homework){mutableStateOf(homework &&
+        (task==null || defaults.extra.deadline!=extra.deadline) &&
+        (task==null && date==day || date==null || date==due))}
+    val plannedDate=if(prepare && prep!=null)prep else date
     fun submit(){
-        val anchor=date?:LocalDate.of(1970,1,1)
+        val anchor=plannedDate?:LocalDate.of(1970,1,1)
         val preserve=task!=null&&task.repeat==repeat
         save((task?:Task(title=title,date=anchor)).copy(
             details=TaskDetails(
@@ -95,8 +104,8 @@ import java.util.Locale
                 offlineMinutes=online==null && mins.isBlank() && !reminder,
                 offlineDifficulty=online==null && difficulty==0 && !reminder,extra=extra
             ),
-            title=title.trim(),date=anchor,time=time.takeIf { date != null },minutes=duration?:0,reminder=reminder,area=area,repeat=repeat,priority=priority,
-            unscheduled=date==null,interval=if(history)task?.interval?:1 else if(repeat==Repeat.NONE)1 else every?:1,
+            title=title.trim(),date=anchor,time=time.takeIf { plannedDate != null },minutes=duration?:0,reminder=reminder,area=area,repeat=repeat,priority=priority,
+            unscheduled=plannedDate==null,interval=if(history)task?.interval?:1 else if(repeat==Repeat.NONE)1 else every?:1,
             weekdays=if(history)task?.weekdays?:emptySet() else if(repeat==Repeat.WEEKLY)weekdays else emptySet(),
             skipped=if (repeat==Repeat.NONE) emptySet() else task?.skipped.orEmpty(),
             until=if(preserve)task?.until else null,maxOccurrences=if(preserve)task?.maxOccurrences else null,
@@ -107,7 +116,7 @@ import java.util.Locale
     val dirty = extra!=defaults.extra || title != (task?.title ?: seed) || description != originalText ||
         habit != (task?.details?.habit==true) || category != defaults.category ||
         difficulty != originalDifficulty || exclude != defaults.exclude ||
-        reminder != (task?.reminder ?: false) || date != initialDate || time != task?.time ||
+        reminder != (task?.reminder ?: false) || plannedDate != initialDate || time != task?.time ||
         mins != originalMinutes || area != (task?.area ?: initial.area) ||
         repeat != (task?.repeat ?: Repeat.NONE) || priority != (task?.priority ?: 2) ||
         interval != (task?.interval ?: 1).toString() || weekdays != task?.weekdays.orEmpty()
@@ -137,6 +146,10 @@ import java.util.Locale
                         },enabled=!history || habit || (repeat==Repeat.DAILY && interval=="1"),label={Text(tr("Habit","習慣"))})
                     }
                     TaskExtras(extra,task,examples,habit,proposedText){extra=it}
+                    if(prep!=null)Row(verticalAlignment=Alignment.CenterVertically){
+                        Checkbox(prepare,{prepare=it})
+                        Text(tr("Prepare the day before","前日に準備する")+" · "+prep)
+                    }
                     if (habit && repeat==Repeat.DAILY && interval=="1") {
                         val streak=task?.streak(today) ?: Streak(0,0)
                         Text(tr("Daily streak","連続日数")+" · "+streak.current+"   "+tr("Best","最高")+" · "+streak.best,
@@ -155,12 +168,12 @@ import java.util.Locale
                         }})
                     EditorGroup(tr("Schedule","スケジュール"),Icons.Default.DateRange){
                         FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                            FilterChip(selected=date==today,onClick={date=today},enabled=!history,label={Text(tr("Today","今日"))})
-                            FilterChip(selected=date==today.plusDays(1),onClick={date=today.plusDays(1)},enabled=!history,label={Text(tr("Tomorrow","明日"))})
-                            FilterChip(selected=date==null,onClick={date=null;time=null;repeat=Repeat.NONE},enabled=!history&&!habit,label={Text(tr("No date","日付なし"))})
+                            FilterChip(selected=plannedDate==today,onClick={prepare=false;date=today},enabled=!history,label={Text(tr("Today","今日"))})
+                            FilterChip(selected=plannedDate==today.plusDays(1),onClick={prepare=false;date=today.plusDays(1)},enabled=!history,label={Text(tr("Tomorrow","明日"))})
+                            FilterChip(selected=plannedDate==null,onClick={prepare=false;date=null;time=null;repeat=Repeat.NONE},enabled=!history&&!habit,label={Text(tr("No date","日付なし"))})
                         }
-                        EditorRow(Icons.Default.CalendarMonth,tr("Date","日付"),date?.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale))?:tr("Not scheduled","未設定"),enabled=!history){picker="date"}
-                        EditorRow(Icons.Default.AccessTime,tr("Time","時刻"),time?.format(DateTimeFormatter.ofPattern("HH:mm"))?:tr("Any time","指定なし"),enabled=date!=null){picker="time"}
+                        EditorRow(Icons.Default.CalendarMonth,tr("Date","日付"),plannedDate?.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale))?:tr("Not scheduled","未設定"),enabled=!history){picker="date"}
+                        EditorRow(Icons.Default.AccessTime,tr("Time","時刻"),time?.format(DateTimeFormatter.ofPattern("HH:mm"))?:tr("Any time","指定なし"),enabled=plannedDate!=null){picker="time"}
                         if(time!=null)TextButton(onClick={time=null}){Text(tr("Clear time","時刻をクリア"))}
                     }
                     if(!reminder) EditorGroup(tr("Duration","所要時間"),Icons.Default.Timer){
@@ -228,7 +241,7 @@ import java.util.Locale
         val localized=remember(config,context){context.createConfigurationContext(config)}
         CompositionLocalProvider(LocalContext provides localized,LocalConfiguration provides config){
             if(picker=="date"){
-                ScheduleDatePicker(date?:today,{picker=""}) { date=it;picker="" }
+                ScheduleDatePicker(plannedDate?:today,{picker=""}) { prepare=false;date=it;picker="" }
             }
             if(picker=="time"){
                 val timeState=rememberTimePickerState(initialHour=time?.hour?:9,initialMinute=time?.minute?:0,is24Hour=true)

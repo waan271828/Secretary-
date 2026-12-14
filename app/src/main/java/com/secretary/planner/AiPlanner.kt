@@ -29,7 +29,7 @@ internal object AiPlanner{
     private fun taskJson(t:Task,day:LocalDate,state:State,canRename:Boolean)=JSONObject().put("category",t.categoryLabel(state.taskCategories.orEmpty())).put("id",t.id).put("title",t.title.take(240)).put("english",t.english.take(240))
         .put("date",if(t.unscheduled)JSONObject.NULL else t.date.toString()).put("time",t.time?.toString()?:JSONObject.NULL)
         .put("can_rename",canRename).put("excluded",!t.suggestible()).put("difficulty",t.details.difficulty).put("habit",t.dailyHabit()).put("reminder",t.reminder).put("minutes",if(t.reminder)0 else t.minutes).put("area",t.area.name).put("priority",t.priority).put("repeat",t.repeat.name)
-        .put("done",t.isDone(if(t.occurs(day))day else t.date)).put("deadline",DailyPlanner.deadline(t)?.toString()?:JSONObject.NULL)
+        .put("overdue_occurrence",t.overdueOn(day)?.toString()?:JSONObject.NULL).put("done",t.isDone(if(t.occurs(day))day else t.overdueOn(day)?:t.date)).put("deadline",DailyPlanner.deadline(t)?.toString()?:JSONObject.NULL)
     fun context(state:State,scopes:Set<AiScope>,day:LocalDate,profile:PersonalProfile=PersonalProfile(),sharedMemory:List<SharedMemoryRecord> = emptyList(),analytics:AnalyticsReport?=null,protectedIds:Set<String> = emptySet(),categories:List<TaskCategory> = state.taskCategories?:Area.entries.map{TaskCategory(it.name)}):AiContext{
         val data=JSONObject().put("today",day.toString()).put("local_time",LocalTime.now().toString().take(5)).put("selected_categories",JSONArray(scopes.map{it.name}))
         val editable=linkedMapOf<String,Task>()
@@ -57,7 +57,7 @@ internal object AiPlanner{
         }
         if(AiScope.TODAY in scopes)addTasks("today_tasks",tasksOn(actionable,day),100)
         if(AiScope.BACKLOG in scopes){
-            val backlog=actionable.filter{(it.unscheduled||it.repeat==Repeat.NONE&&it.date<day)&&!it.isDone(it.date)}
+            val backlog=actionable.filter{(it.unscheduled&&!it.isDone(it.date))||it.overdueOn(day)!=null}
                 .sortedWith(compareBy<Task>{DailyPlanner.deadline(it)?:LocalDate.MAX}.thenByDescending{it.priority}.thenBy{it.date})
             addTasks("backlog",backlog,100)
             val upcoming=actionable.filter{!it.unscheduled&&it.repeat==Repeat.NONE&&it.date>day&&!it.isDone(it.date)}.sortedBy{it.date}
@@ -149,7 +149,7 @@ internal object AiPlanner{
                     val task=context.editable.getValue(id)
                     if(type=="move"){
                         require(o.keys().asSequence().all{it in setOf("type","id","date","occurrence","time","reason")})
-                        val occurrence=if(o.has("occurrence"))date(string(o,"occurrence",10)) else if(task.repeat==Repeat.NONE)task.date else day
+                        val occurrence=if(o.has("occurrence"))date(string(o,"occurrence",10)) else if(task.repeat==Repeat.NONE)task.date else task.overdueOn(day)?:day
                         val target=date(string(o,"date",10))
                         require(!task.isDone(occurrence) && (task.occurs(occurrence) || task.unscheduled && task.date==occurrence))
                         val moved=if(o.has("time"))task.postpone(occurrence,target.atTime(LocalTime.parse(string(o,"time",5)))) else reschedule(task,occurrence,target)
@@ -197,7 +197,9 @@ internal object AiPlanner{
                 val priority=if(o.has("priority"))integer(o,"priority",1,3)else base.priority
                 val area=if(o.has("area"))Area.valueOf(string(o,"area",20))else base.area
                 val updated=base.copy(title=title,english=english,date=target,time=time,minutes=minutes,priority=priority,area=area,unscheduled=!scheduled)
-                val after=AiTools.details(updated,o,context)
+                val detailed=AiTools.details(updated,o,context)
+                val after=if(before==null || o.has("deadline"))detailed.prepareHomework(day) else detailed
+                if(after!=detailed)o.put("date",after.date.toString())
                 changes+=AiChange(before,after,if(o.has("reason"))string(o,"reason",500)else "",o.preview())
             }
             require(operations.none{it.command!=null} || actions.length()==1)

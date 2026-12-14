@@ -21,7 +21,7 @@ internal object Proactive{
         val pending=tasks.filter{!it.isDone(day)&&it.occurs(day)}
         val open=tasks.filter{it.repeat==Repeat.NONE&&!it.isDone(it.date)}
         val deadlines=open.mapNotNull{t->DailyPlanner.deadline(t)?.let{t to it}}.filter{it.second<=day.plusDays(1)}.sortedBy{it.second}
-        val overdue=open.count{!it.unscheduled&&it.date<day&&it.occurs(it.date)}
+        val overdue=tasks.count{it.overdueOn(day)!=null}
         val check=state.checkins.find{it.date==day}
         val estimate=pending.sumOf{it.minutes.takeIf{m->m>0}?:30}
         return buildList{
