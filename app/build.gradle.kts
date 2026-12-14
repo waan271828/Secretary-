@@ -53,6 +53,8 @@ dependencies {
 
 // Robolectric fetches its Android runtime outside Gradle's repository configuration.
 tasks.withType<Test>().configureEach {
-    systemProperty("robolectric.dependency.repo.url", "https://repo.maven.apache.org/maven2")
+    val central = if (System.getenv("GITHUB_ACTIONS") == "true")
+        "https://maven-central.storage-download.googleapis.com/maven2" else "https://repo.maven.apache.org/maven2"
+    systemProperty("robolectric.dependency.repo.url", central)
     maxHeapSize = "1024m"
 }
