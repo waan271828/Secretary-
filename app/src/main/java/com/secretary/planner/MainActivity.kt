@@ -992,7 +992,7 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
                     FocusOptions(timer,taskOptions,focusBusy)
                     val useOpen = stopwatch || openFocus.active || (dayFocus.enabled(currentDate) && !focusBusy)
                     if (useOpen) {
-                        val eligible = if(stopwatch)actionable.filter{!it.reminder&&!libraryCompleted(it)}else tasksOn(actionable,currentDate).filter { !it.reminder && !it.isDone(currentDate) }
+                        val eligible = if(stopwatch)focusChoices(actionable,currentDate).map{it.task}else tasksOn(actionable,currentDate).filter { !it.reminder && !it.isDone(currentDate) }
                         val ids = if (adaptive.enabled && preferredIds.isEmpty()) adaptivePlan.priorities else preferredIds
                         PriorityFocus(openFocus,timer,currentDate,eligible,ids,
                             actionable.find { it.id==openFocus.taskId }?.displayTitle(),

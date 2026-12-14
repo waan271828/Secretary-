@@ -5,7 +5,13 @@
 <p align="center">A personal planner for Android — organize your day, focus, and move toward your goals.</p>
 <p align="center"><a href="README.md">English</a> · <a href="README.zh-CN.md">简体中文</a> · <a href="README.ja.md">日本語</a> · <a href="README.ru.md">Русский</a></p>
 
-> Version 0.30.4 improves recurring tasks, postponements and homework planning.
+> Version 0.30.5 adds a black fullscreen focus timer and groups tasks by schedule.
+
+## Focus timer
+
+Open **Focus → Full screen** for a black background in either app theme. Tap the rotation icon to turn the display even with phone rotation locked. The display stays awake while the countdown runs. Pause or close to restore normal screen timeout. Closing the display keeps the timer running.
+
+**Choose task** lists today’s tasks first, followed by overdue, undated and later work. Search preserves this order. To unlink a selected task, clear the search and tap **No task**.
 
 ## Scheduling
 

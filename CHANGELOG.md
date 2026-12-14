@@ -2,6 +2,11 @@
 
 Historical release notes below describe each release at its time, not current limitations.
 
+## v0.30.5 — Focus display and task picker
+
+- Use pure black, hide system bars, keep the running countdown awake and support manual rotation.
+- Group tasks by schedule, show missed dates and keep today’s work at the top of search results.
+
 ## v0.30.4 — Recurring work and homework
 
 - Keep a missed occurrence in Overdue until the next scheduled slot. Use the missed date for completion, skip, suggestions and AI backlog actions.

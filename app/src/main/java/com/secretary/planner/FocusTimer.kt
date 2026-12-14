@@ -21,6 +21,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.layout.*
@@ -113,7 +114,7 @@ internal class FocusTimer(private val context:Context) {
  fun minutes(day:LocalDate):Int { val observed=revision;return p.getInt("minutes:"+day,0) }
  fun taskMinutes(day:LocalDate,id:String):Int { val observed=revision;return p.getInt("taskMinutes:"+day+":"+id,0) }
 }
-private fun Phase.display()=when(this){Phase.FOCUS->tr("Focus","集中");Phase.SHORT->tr("Short break","短い休憩");Phase.LONG->tr("Long break","長い休憩")}
+internal fun Phase.display()=when(this){Phase.FOCUS->tr("Focus","集中");Phase.SHORT->tr("Short break","短い休憩");Phase.LONG->tr("Long break","長い休憩")}
 @Composable internal fun FocusSummary(timer:FocusTimer){
  val day=LocalDate.now()
  Card(Modifier.fillMaxWidth(),shape=RoundedCornerShape(28.dp),colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surfaceContainerLow)){Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
@@ -130,13 +131,13 @@ private fun Phase.display()=when(this){Phase.FOCUS->tr("Focus","集中");Phase.S
  }}
 }
 @Composable internal fun FocusScreen(timer:FocusTimer,tasks:List<Task>,onStats:()->Unit){
- var taskMenu by remember{mutableStateOf(false)}
+ var taskMenu by rememberSaveable{mutableStateOf(false)}
  Column(Modifier.fillMaxWidth(),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(16.dp)){
   Text(tr("Focus timer","集中タイマー"),Modifier.fillMaxWidth(),style=MaterialTheme.typography.headlineMedium,fontWeight=FontWeight.Bold)
   GlassTimerDashboard(timer,tasks.find{it.id==timer.taskId}?.displayTitle(),{timer.startPause()},onStats)
   Box(Modifier.fillMaxWidth()){
    GlassTonalButton(onClick={taskMenu=true},enabled=!timer.running&&timer.remaining==timer.duration,modifier=Modifier.fillMaxWidth()){Text(tasks.find{it.id==timer.taskId}?.displayTitle() ?: tr("Choose task (optional)","タスクを選択（任意）"),maxLines=1)}
-   if(taskMenu)FocusTaskPicker(tasks.filterNot{libraryCompleted(it)||it.isDone(LocalDate.now())},timer.taskId,{taskMenu=false},{id->timer.attach(id,tasks.find{it.id==id}?.categoryKey().orEmpty());taskMenu=false})
+   if(taskMenu)FocusTaskPicker(tasks,timer.taskId,{taskMenu=false},{id->timer.attach(id,tasks.find{it.id==id}?.categoryKey().orEmpty());taskMenu=false})
   }
   TimerSettingsButton(timer)
   FocusSummary(timer)
@@ -224,14 +225,40 @@ private fun Phase.display()=when(this){Phase.FOCUS->tr("Focus","集中");Phase.S
 }
 
 @Composable internal fun FocusTaskPicker(tasks:List<Task>,selected:String,dismiss:()->Unit,choose:(String)->Unit){
- var query by remember{mutableStateOf("")}
- SecretaryPanel(onDismissRequest=dismiss,title={Text(tr("Choose task","タスクを選択"))},confirmButton={TextButton(onClick=dismiss){Text(tr("Close","閉じる"))}},scrollContent=false,text={
+ var query by rememberSaveable{mutableStateOf("")}
+ val today=LocalDate.now()
+ val choices=remember(tasks,today){focusChoices(tasks,today)}
+ val groups=choices.filter{it.task.displayTitle().contains(query.trim(),true)||it.task.title.contains(query.trim(),true)}.groupBy{it.group}
+ SecretaryPanel(onDismissRequest=dismiss,title={Text(tr("Choose task","タスクを選択"))},confirmButton={
+  TextButton(onClick=dismiss){Text(tr("Close","閉じる"))}
+ },scrollContent=false,text={
   Column(Modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(8.dp)){
-   OutlinedTextField(query,{query=it},modifier=Modifier.fillMaxWidth(),singleLine=true,shape=RoundedCornerShape(24.dp),placeholder={Text(tr("Search tasks","タスクを検索"))},leadingIcon={Icon(Icons.Outlined.Search,null)})
-   LazyColumn(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(6.dp)){
-    item{Surface(onClick={choose("")},shape=CircleShape,color=MaterialTheme.colorScheme.surfaceContainerLow){Row(Modifier.fillMaxWidth().padding(14.dp),verticalAlignment=Alignment.CenterVertically){Text(tr("No task","タスクなし"),Modifier.weight(1f));if(selected.isEmpty())Icon(Icons.Outlined.Check,null)}}}
-    items(tasks.filter{it.displayTitle().contains(query,true)||it.title.contains(query,true)},key={it.id}){task->
-     Surface(onClick={choose(task.id)},shape=CircleShape,color=MaterialTheme.colorScheme.surfaceContainerLow){Row(Modifier.fillMaxWidth().padding(14.dp),verticalAlignment=Alignment.CenterVertically){Text(task.displayTitle(),Modifier.weight(1f));if(task.id==selected)Icon(Icons.Outlined.Check,null)}}
+   OutlinedTextField(query,{query=it},modifier=Modifier.fillMaxWidth(),singleLine=true,shape=RoundedCornerShape(24.dp),
+    placeholder={Text(tr("Search tasks","タスクを検索"))},leadingIcon={Icon(Icons.Outlined.Search,null)},
+    trailingIcon={if(query.isNotEmpty())IconButton({query=""}){Icon(Icons.Outlined.Close,tr("Clear","クリア"))}
+      else if(selected.isNotEmpty())TextButton({choose("")}){Text(tr("No task","タスクなし"))}})
+   key(query){
+    LazyColumn(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(6.dp)){
+     if(groups.isEmpty())item{Text(tr("No matching tasks","該当するタスクはありません"))}
+     groups.forEach{(group,rows)->
+      item{Text(group.label()+" · "+rows.size,Modifier.padding(top=8.dp,start=6.dp),
+       style=MaterialTheme.typography.titleSmall,color=MaterialTheme.colorScheme.primary)}
+      items(rows,key={it.task.id}){row->
+       val task=row.task
+       Surface(onClick={choose(task.id)},shape=RoundedCornerShape(22.dp),color=MaterialTheme.colorScheme.surfaceContainerLow){
+        Row(Modifier.fillMaxWidth().padding(14.dp),verticalAlignment=Alignment.CenterVertically){
+         Text(task.displayTitle(),Modifier.weight(1f))
+         val detail=when(group){
+          FocusGroup.TODAY->task.time?.toString()?.take(5)
+          FocusGroup.OVERDUE,FocusGroup.LATER->row.date?.toString()
+          else->null
+         }
+         if(detail!=null)Text(detail,Modifier.padding(start=8.dp),style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
+         if(task.id==selected)Icon(Icons.Outlined.Check,null)
+        }
+       }
+      }
+     }
     }
    }
   }
@@ -242,22 +269,13 @@ private fun Phase.display()=when(this){Phase.FOCUS->tr("Focus","集中");Phase.S
     val context=androidx.compose.ui.platform.LocalContext.current
     val settings=DeviceFeatures.prefs(context)
     var options by remember{mutableStateOf(false)}
-    var full by remember{mutableStateOf(false)}
+    var full by rememberSaveable{mutableStateOf(false)}
     Strip{
         TextButton({options=true}){Text("Focus options")}
         TextButton({full=true},enabled=!busy||timer.running||timer.remaining!=timer.duration){Text("Full screen")}
         if(timer.running||timer.remaining!=timer.duration)TextButton({timer.finishEarly()}){Text("Finish & log")}
     }
-    if(full) androidx.compose.ui.window.Dialog({full=false},properties=androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth=false)){
-        Surface(Modifier.fillMaxSize()){
-            Column(Modifier.fillMaxSize(),verticalArrangement=Arrangement.Center,horizontalAlignment=Alignment.CenterHorizontally){
-                Text(timer.phase.display(),style=MaterialTheme.typography.titleLarge)
-                Text("%02d:%02d".format(timer.remaining/60,timer.remaining%60),style=MaterialTheme.typography.displayLarge)
-                Button({timer.startPause()}){Text(if(timer.running)"Pause" else "Start")}
-                TextButton({full=false}){Text("Close")}
-            }
-        }
-    }
+    if(full) FocusDisplay(timer){full=false}
     if(options) ToolPanel("Focus options",{options=false}){
         var auto by remember{mutableStateOf(settings.getBoolean("autoBreak",false))}
         SettingToggle("Auto-start next phase","Continue when alarms finish on time. Stop after a long break.",auto,{
