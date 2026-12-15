@@ -132,6 +132,8 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
     var state by remember { mutableStateOf(initial.state) }
     var history by rememberSaveable { mutableStateOf(listOf(0)) }
     val tab = history.last()
+    var fullFocus by rememberSaveable { mutableStateOf(false) }
+    var focusRotation by rememberSaveable { mutableIntStateOf(0) }
     var reselected by remember { mutableIntStateOf(0) }
     val screens = rememberSaveableStateHolder()
     fun homeTab(destination: Int) {
@@ -724,6 +726,8 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
             weekPlanOpen=false
         }else{weekPlanOpen=false;error=tr("Tasks changed. Generate the plan again.","タスクが変更されました。計画を再作成してください。")}
     },protectedIds=setOfNotNull(openFocus.taskId.takeIf{openFocus.active},timer.taskId.takeIf{timer.running||timer.remaining!=timer.duration}).filter{it.isNotBlank()}.toSet())
+    else if(fullFocus && tab==4) FocusDisplay(activity.window,timer,focusRotation,
+        rotate={focusRotation=(focusRotation+1)%4},close={fullFocus=false})
     else Scaffold(containerColor = bg, snackbarHost={SnackbarHost(snackbar)}, modifier=Modifier.background(bg).statusBarsPadding(), topBar = {
         if(aiSettings) Row(Modifier.fillMaxWidth().padding(8.dp),verticalAlignment=Alignment.CenterVertically){IconButton(onClick={closeAiSettings()}){Icon(Icons.Outlined.ArrowBack,tr("Back","戻る"))};Text(tr("Secretary AI","Secretary AI"),style=MaterialTheme.typography.titleLarge)}
         else if(tab==0) Column {
@@ -988,7 +992,7 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
                         FilterChip(!stopwatch,{stopwatch=false},{Text("Pomodoro")})
                         FilterChip(stopwatch,{stopwatch=true},{Text("Stopwatch")})
                     }
-                    FocusOptions(timer,taskOptions,focusBusy)
+                    FocusOptions(timer,taskOptions,focusBusy){fullFocus=true}
                     val useOpen = stopwatch || openFocus.active || (dayFocus.enabled(currentDate) && !focusBusy)
                     if (useOpen) {
                         val eligible = if(stopwatch)focusChoices(actionable,currentDate).map{it.task}else tasksOn(actionable,currentDate).filter { !it.reminder && !it.isDone(currentDate) }

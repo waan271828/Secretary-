@@ -265,17 +265,15 @@ internal fun Phase.display()=when(this){Phase.FOCUS->tr("Focus","集中");Phase.
  })
 }
 
-@Composable internal fun FocusOptions(timer:FocusTimer,categories:List<TaskCategory>,busy:Boolean){
+@Composable internal fun FocusOptions(timer:FocusTimer,categories:List<TaskCategory>,busy:Boolean,openFullScreen:()->Unit){
     val context=androidx.compose.ui.platform.LocalContext.current
     val settings=DeviceFeatures.prefs(context)
     var options by remember{mutableStateOf(false)}
-    var full by rememberSaveable{mutableStateOf(false)}
     Strip{
         TextButton({options=true}){Text("Focus options")}
-        TextButton({full=true},enabled=!busy||timer.running||timer.remaining!=timer.duration){Text("Full screen")}
+        TextButton(openFullScreen,enabled=!busy||timer.running||timer.remaining!=timer.duration){Text("Full screen")}
         if(timer.running||timer.remaining!=timer.duration)TextButton({timer.finishEarly()}){Text("Finish & log")}
     }
-    if(full) FocusDisplay(timer){full=false}
     if(options) ToolPanel("Focus options",{options=false}){
         var auto by remember{mutableStateOf(settings.getBoolean("autoBreak",false))}
         SettingToggle("Auto-start next phase","Continue when alarms finish on time. Stop after a long break.",auto,{

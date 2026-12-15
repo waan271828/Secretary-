@@ -2,6 +2,10 @@
 
 Historical release notes below describe each release at its time, not current limitations.
 
+## v0.30.7 — Fullscreen focus display
+
+- Show the timer edge to edge with smoother Manrope numerals, a slim progress line and compact controls.
+
 ## v0.30.6 — Agenda and postponed tasks
 
 - Keep one occurrence when a snoozed copy moves onto a scheduled day in its series.

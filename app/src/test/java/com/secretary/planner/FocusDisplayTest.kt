@@ -42,13 +42,27 @@ class FocusDisplayTest {
         ui.runOnUiThread {
             val timer=FocusTimer(activity)
             timer.configure(180,5,15,4)
-            activity.setContent{if(open)FocusDisplay(timer){open=false}}
+            activity.setContent{
+                var turns by remember{mutableIntStateOf(0)}
+                if(open)FocusDisplay(activity.window,timer,turns,{turns++}){open=false}
+            }
         }
         ui.onNodeWithText("180:00").assertIsDisplayed()
         ui.onNodeWithContentDescription("Rotate display").performClick()
         ui.onNodeWithText("180:00").assertIsDisplayed()
-        ui.onNodeWithText("Close").performClick()
+        ui.onNodeWithContentDescription("Close").performClick()
         ui.onNodeWithText("180:00").assertDoesNotExist()
+    }
+
+    @Test fun fullscreenReplacesTheFocusPage(){
+        ui.waitUntil(15000){ui.onAllNodesWithText("Focus").fetchSemanticsNodes().isNotEmpty()}
+        ui.onNodeWithText("Focus").performClick()
+        ui.onNodeWithText("Full screen").performClick()
+        ui.onNodeWithText("Focus options").assertDoesNotExist()
+        ui.onNodeWithContentDescription("Rotate display").performClick()
+        ui.onNodeWithText("Focus options").assertDoesNotExist()
+        ui.runOnUiThread{ui.activity.onBackPressedDispatcher.onBackPressed()}
+        ui.onNodeWithText("Full screen").assertIsDisplayed()
     }
 
     @Test fun pickerSearchRetainsOrderAndSelectsTask(){
