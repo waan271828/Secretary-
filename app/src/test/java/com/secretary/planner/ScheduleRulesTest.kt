@@ -81,4 +81,27 @@ class ScheduleRulesTest {
         val p=AiPlanner.parse("""{"answer":"OK","actions":[{"type":"create","title":"Math homework","date":"$due","deadline":"$due"}]}""",ctx,sunday)
         assertEquals(prep,p.changes.single().after.date)
     }
+
+    @Test fun snoozedDailyCopyMovedToTomorrowUsesExistingOccurrence(){
+        val tomorrow=sunday.plusDays(1)
+        val rows=daily.postpone(sunday,sunday.atTime(14,0))
+        val copy=rows.last()
+        assertEquals(daily.id,TaskDetails.read(copy.details.json()).extra.postponedFrom)
+        val state=State(tasks=rows)
+        val dayMove=state.replaceScheduledTask(copy,reschedule(copy,sunday,tomorrow))
+        val timeMove=state.replaceScheduledTask(copy,copy.postpone(sunday,tomorrow.atTime(15,0)))
+        for(result in listOf(dayMove,timeMove)){
+            assertEquals(listOf(rows.first()),tasksOn(result.tasks,tomorrow))
+            assertEquals(copy,result.trash.single().task)
+        }
+        val context=AiPlanner.context(state,setOf(AiScope.TODAY),sunday)
+        val proposal=AiPlanner.parse("""{"answer":"Ready","actions":[{"type":"move","id":"${copy.id}","date":"$tomorrow"}]}""",context,sunday)
+        val applied=AiPlanner.apply(state,proposal,setOf(0))!!
+        assertEquals(dayMove,applied)
+        assertEquals(state,proposal.operations.single().reverse(applied))
+        val legacy=copy.copy(date=tomorrow,time=daily.time).withExtra(copy.extra.copy(postponedFrom=""))
+        assertTrue(legacy.postponedDuplicateOf(rows.first()))
+        assertFalse(legacy.withExtra(Extras()).postponedDuplicateOf(rows.first()))
+        assertFalse(legacy.copy(completed=setOf(tomorrow)).postponedDuplicateOf(rows.first()))
+    }
 }

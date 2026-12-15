@@ -111,7 +111,7 @@ fun reschedule(task: Task, occurrence: LocalDate, target: LocalDate): List<Task>
     return if (task.repeat == Repeat.NONE) listOf(task.copy(date = target)) else {
         val list = task.source.filterKeys { it == "Список" || it == "ID списка (источник)" }
         val moved = task.copy(details=task.details.copy(habit=false),id = UUID.randomUUID().toString(), date = target, repeat = Repeat.NONE, completed = emptySet(), skipped = emptySet(), interval=1, weekdays=emptySet(), until=null, maxOccurrences=null, monthDay=null, monthWeek=null, monthWeekday=null, source=list)
-        listOf(task.copy(skipped = task.skipped + occurrence), moved)
+        listOf(task.copy(skipped = task.skipped + occurrence), moved.withExtra(moved.extra.copy(postponedFrom=task.id)))
     }
 }
 fun suggestions(state: State, date: LocalDate): List<String> {

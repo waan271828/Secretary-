@@ -2,6 +2,12 @@
 
 Historical release notes below describe each release at its time, not current limitations.
 
+## v0.30.6 — Agenda and postponed tasks
+
+- Keep one occurrence when a snoozed copy moves onto a scheduled day in its series.
+- Offer to review and remove older possible duplicates from the agenda.
+- List reminders alongside tasks and habits in time order.
+
 ## v0.30.5 — Focus display and task picker
 
 - Use pure black, hide system bars, keep the running countdown awake and support manual rotation.

@@ -154,7 +154,14 @@ internal object AiPlanner{
                         require(!task.isDone(occurrence) && (task.occurs(occurrence) || task.unscheduled && task.date==occurrence))
                         val moved=if(o.has("time"))task.postpone(occurrence,target.atTime(LocalTime.parse(string(o,"time",5)))) else reschedule(task,occurrence,target)
                         require(moved.size==1 || moved.size==2)
-                        if(moved.size==2){
+                        val destination=moved.singleOrNull()
+                        if(destination!=null && context.snapshot.canMergePostponedCopy(task,destination)){
+                            operations+=AiOperation("Keep scheduled ${task.title} · $target","task:$id",
+                                valid={s,p->task in s.tasks && id !in p &&
+                                    s.canMergePostponedCopy(task,destination)},
+                                apply={s->s.removeTask(task)},
+                                reverse={s->s.trash.find{it.task==task}?.let{s.restoreItem(it)}})
+                        }else if(moved.size==2){
                             operations+=AiOperation("Move ${task.title} · $occurrence → $target ${moved.last().time?:""}","task:$id",
                                 valid={s,p->task in s.tasks && id !in p},
                                 apply={s->s.copy(tasks=s.tasks.map{if(it==task)moved.first() else it}+moved.last())},

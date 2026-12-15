@@ -11,14 +11,14 @@ data class Extras(
     val waiting:String="", val dependency:String="", val links:String="", val routine:String="",
     val template:Boolean=false, val archived:Boolean=false, val moves:Int=0, val buffer:Int=0,
     val target:Int=1, val unit:String="", val weekly:Int=0, val monthly:Int=0,
-    val vacation:String="", val progress:Map<String,Int> = emptyMap(), val review:Boolean=false,val vacationFrom:String=""
+    val vacation:String="", val progress:Map<String,Int> = emptyMap(), val review:Boolean=false,val vacationFrom:String="", val postponedFrom:String=""
 ) {
     fun json() = JSONObject().put("deadline",deadline).put("pin",pinned).put("tags",tags)
         .put("checklist",checklist).put("waiting",waiting).put("dependency",dependency)
         .put("links",links).put("routine",routine).put("template",template).put("archived",archived)
         .put("moves",moves).put("buffer",buffer).put("target",target).put("unit",unit)
         .put("weekly",weekly).put("monthly",monthly).put("vacation",vacation)
-        .put("progress",JSONObject(progress)).put("review",review).put("vacationFrom",vacationFrom)
+        .put("progress",JSONObject(progress)).put("review",review).put("vacationFrom",vacationFrom).put("postponedFrom",postponedFrom)
     companion object {
         fun read(o:JSONObject?):Extras {
             if(o==null)return Extras()
@@ -28,7 +28,7 @@ data class Extras(
                 o.optBoolean("template"),o.optBoolean("archived"),o.optInt("moves"),o.optInt("buffer").coerceIn(0,240),
                 o.optInt("target",1).coerceIn(1,100000),o.optString("unit"),o.optInt("weekly").coerceIn(0,7),
                 o.optInt("monthly").coerceIn(0,31),o.optString("vacation"),
-                p?.keys()?.asSequence()?.associateWith { p.getInt(it) } ?: emptyMap(),o.optBoolean("review"),o.optString("vacationFrom"))
+                p?.keys()?.asSequence()?.associateWith { p.getInt(it) } ?: emptyMap(),o.optBoolean("review"),o.optString("vacationFrom"),o.optString("postponedFrom"))
         }
     }
 }
@@ -41,7 +41,7 @@ internal fun Task.blocked(tasks:List<Task>) = extra.waiting.isNotBlank() ||
 internal fun Task.fresh(day:LocalDate) = copy(id=UUID.randomUUID().toString(), date=day,unscheduled=false,
     source=source.filterKeys { it=="Список" || it=="ID списка (источник)" }, completed=emptySet(),
     skipped=emptySet(),until=null).withExtra(extra.copy(archived=false,template=false,progress=emptyMap(),
-        checklist=extra.checklist.replace("[x] ","[ ] "),moves=0,vacation=""))
+        checklist=extra.checklist.replace("[x] ","[ ] "),moves=0,vacation="",postponedFrom=""))
 internal fun State.restoreItem(item:Trashed):State {
     if(item !in trash || tasks.any { it.id==item.task.id })return this
     val task=item.task
@@ -70,7 +70,7 @@ internal fun Task.postpone(day:LocalDate,target:LocalDateTime):List<Task>{
     } else reschedule(this,day,target.toLocalDate())
     val last=moved.last()
     return moved.dropLast(1)+last.copy(time=target.toLocalTime().withNano(0).withSecond(0))
-        .withExtra(last.extra.copy(moves=extra.moves+1))
+        .withExtra(last.extra.copy(moves=extra.moves+1,postponedFrom=if(repeat!=Repeat.NONE && last.id!=id)id else last.extra.postponedFrom))
 }
 internal fun Task.withCount(day:LocalDate,count:Int):Task {
     if(!occurs(day))return this

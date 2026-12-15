@@ -5,7 +5,7 @@
 <p align="center">A personal planner for Android — organize your day, focus, and move toward your goals.</p>
 <p align="center"><a href="README.md">English</a> · <a href="README.zh-CN.md">简体中文</a> · <a href="README.ja.md">日本語</a> · <a href="README.ru.md">Русский</a></p>
 
-> Version 0.30.5 adds a black fullscreen focus timer and groups tasks by schedule.
+> Version 0.30.6 puts reminders in agenda time order and helps resolve duplicate postponed tasks.
 
 ## Focus timer
 

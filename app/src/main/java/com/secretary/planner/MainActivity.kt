@@ -442,9 +442,7 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
         else when(intent.getStringExtra("operation")){
             "focus"->!t.reminder&&timer.startForTask(t.id,t.categoryKey())
             "complete"->{toggleTask(t.id,date);state.tasks.any{it.id==t.id&&it.isDone(date)}}
-            "postpone"->commit(state.copy(tasks=state.tasks.flatMap{
-                if(it==t)t.postpone(date,java.time.LocalDateTime.now().plusMinutes(15))else listOf(it)
-            }),track=true)
+            "postpone"->commit(state.replaceScheduledTask(t,t.postpone(date,java.time.LocalDateTime.now().plusMinutes(15))),track=true)
             else->false
         }
     })
@@ -822,7 +820,7 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
         ){targetDay->
         val displayDay=targetDay?:day
         val recentIds=recent.filterValues{it==displayDay}.keys.toSet()
-        val onDay = remember(actionable,displayDay,recentIds) { actionable.filter{it.occurs(displayDay)}.sortedWith(compareBy<Task>{it.isDone(displayDay)&&it.id !in recentIds}.thenByDescending{it.extra.pinned}.thenBy{it.time?:LocalTime.MAX}.thenByDescending{it.priority}) }
+        val onDay = remember(actionable,displayDay,recentIds) { actionable.filter{it.occurs(displayDay)}.sortedWith(compareBy<Task>{it.isDone(displayDay)&&it.id !in recentIds}.thenBy{it.time?:LocalTime.MAX}.thenByDescending{it.extra.pinned}.thenByDescending{it.priority}) }
         val overdue=remember(actionable,displayDay,recent.toMap()){actionable.mapNotNull{task->task.overdueOn(displayDay,recent[task.id])?.let{task to it}}}
         val backlog=remember(actionable,recent.toMap()){actionable.filter{it.unscheduled&&(!it.isDone(it.date)||recent[it.id]==it.date)}}
         val suggestionsForDay=remember(state,displayDay,appLanguage){localizedSuggestions(state,displayDay)}
@@ -910,6 +908,15 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
                     if(unfinished.isEmpty())item{
                         Text(if(onDay.isEmpty())tr("Nothing scheduled. Tap + to add a task.","予定はありません。＋で追加できます。")else tr("No remaining scheduled tasks.","未完了の予定タスクはありません。"),color=muted,style=MaterialTheme.typography.bodyMedium)
                     }
+                    val seriesOnDay=onDay.filter{it.repeat!=Repeat.NONE}
+                    val possibleCopies=unfinished.filter{copy->
+                        copy.id !in protectedFocusIds() && seriesOnDay.count{copy.postponedDuplicateOf(it)}==1
+                    }
+                    if(possibleCopies.isNotEmpty())item{
+                        OutlinedButton({remove=possibleCopies.first()}){
+                            Text(tr("Review possible duplicate","重複の可能性を確認")+" · "+possibleCopies.first().displayTitle())
+                        }
+                    }
                     if(focused){
                         item{FlowSectionTitle(tr("Main priorities","主な優先事項"),priorities.size)}
                         items(priorities,key={it.id}){task->TaskCard(taskOptions,task,displayDay,{skipOccurrence(task,displayDay)},{toggleTask(task.id,displayDay)},{editor=task;editOpen=true},{move=task},{remove=task},Modifier.animateItem(fadeInSpec=null,placementSpec=secretarySpring(),fadeOutSpec=secretaryTween(155)),highlight=true,start=if(focusBusy)null else ({startFocus(task)}))}
@@ -922,15 +929,7 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
                             if(showOtherFocusTasks)items(flexible,key={it.id}){task->TaskCard(taskOptions,task,displayDay,{skipOccurrence(task,displayDay)},{toggleTask(task.id,displayDay)},{editor=task;editOpen=true},{move=task},{remove=task},Modifier.animateItem(fadeInSpec=null,placementSpec=secretarySpring(),fadeOutSpec=secretaryTween(155)))}
                         }
                     }else{
-                        val groups=if(screen!=0||minimal)listOf("" to unfinished) else listOf(
-                            "Tasks" to unfinished.filterNot{it.reminder||it.details.habit},
-                            "Reminders" to unfinished.filter{it.reminder},
-                            "Habits" to unfinished.filter{it.details.habit&&!it.reminder})
-                        for((label,group) in groups){
-                            if(group.isEmpty())continue
-                            if(label=="Reminders"||label=="Habits")item{FlowSectionTitle(label,group.size)}
-                            items(group,key={it.id}){task->TaskCard(taskOptions,task,displayDay,{skipOccurrence(task,displayDay)},{toggleTask(task.id,displayDay)},{editor=task;editOpen=true},{move=task},{remove=task},Modifier.animateItem(fadeInSpec=null,placementSpec=secretarySpring(),fadeOutSpec=secretaryTween(155)),highlight=screen==0&&task.id==next?.id,start=if(screen==0 && !focusBusy && !task.reminder && !task.isDone(displayDay)) ({startFocus(task)}) else null)}
-                        }
+                        items(unfinished,key={it.id}){task->TaskCard(taskOptions,task,displayDay,{skipOccurrence(task,displayDay)},{toggleTask(task.id,displayDay)},{editor=task;editOpen=true},{move=task},{remove=task},Modifier.animateItem(fadeInSpec=null,placementSpec=secretarySpring(),fadeOutSpec=secretaryTween(155)),highlight=screen==0&&task.id==next?.id,start=if(screen==0 && !focusBusy && !task.reminder && !task.isDone(displayDay)) ({startFocus(task)}) else null)}
                     }
                     if(screen==1) item {
                         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceEvenly) {
@@ -1063,7 +1062,7 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
         closeTool();creating=new;editor=t;editOpen=true
     }
     fun replaceTask(t:Task,changed:List<Task>){
-        if(taskStillCurrent(t)&&commit(state.copy(tasks=state.tasks.flatMap{if(it.id==t.id)changed else listOf(it)}),track=true))toolsFor=null
+        if(taskStillCurrent(t)&&commit(state.replaceScheduledTask(t,changed),track=true))toolsFor=null
     }
     if(tool.startsWith("revision:")){
         val t=state.tasks.find{it.id==tool.removePrefix("revision:")}
@@ -1126,7 +1125,7 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
         MoveDialog(maxOf(LocalDate.now(), occurrence), { move = null }, { target ->
             if (taskStillCurrent(t) && !t.isDone(occurrence) && (t.occurs(occurrence)||t.unscheduled)) {
                 val changed = reschedule(t,occurrence,target).map { if(target>occurrence && (it.id!=t.id || t.repeat==Repeat.NONE) && !t.unscheduled) it.withExtra(it.extra.copy(moves=t.extra.moves+1)) else it }
-                if (commit(state.copy(tasks = state.tasks.filterNot { it.id == t.id } + changed),track=true)) showSavedDate(changed.last().copy(date=target))
+                if (commit(state.replaceScheduledTask(t,changed),track=true)) showSavedDate(changed.last().copy(date=target))
             }
             move = null
         })

@@ -317,7 +317,7 @@ class ReminderReceiver:BroadcastReceiver(){
                                 else if(notice)task.postpone(day,LocalDateTime.now().plusMinutes(15))
                                 else listOfNotNull(widgetPostpone(task,day,LocalDateTime.now()))
                             if(changes.isNotEmpty() && changes!=listOf(task)){
-                                val next=state.copy(tasks=state.tasks.flatMap{if(it.id==task.id)changes else listOf(it)})
+                                val next=state.replaceScheduledTask(task,changes)
                                 val tracked=if(SheetsConnection(c).configured)TwoWaySync.track(state,next)else next
                                 val saved = store.updateInactive(state,tracked)
                                 if(saved != null){dismiss();DeviceFeatures.refresh(c,saved);BackgroundSync.schedule(c,immediate=true)}
