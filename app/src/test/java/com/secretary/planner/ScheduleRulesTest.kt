@@ -98,7 +98,7 @@ class ScheduleRulesTest {
         val proposal=AiPlanner.parse("""{"answer":"Ready","actions":[{"type":"move","id":"${copy.id}","date":"$tomorrow"}]}""",context,sunday)
         val applied=AiPlanner.apply(state,proposal,setOf(0))!!
         assertEquals(dayMove,applied)
-        assertEquals(state,proposal.operations.single().reverse(applied))
+        assertEquals(state,proposal.operations.single().reverse?.invoke(applied))
         val legacy=copy.copy(date=tomorrow,time=daily.time).withExtra(copy.extra.copy(postponedFrom=""))
         assertTrue(legacy.postponedDuplicateOf(rows.first()))
         assertFalse(legacy.withExtra(Extras()).postponedDuplicateOf(rows.first()))
