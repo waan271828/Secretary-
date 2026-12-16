@@ -58,14 +58,14 @@ internal fun Checkin.capacity(): Int {
     }
 }
 
-internal fun Task.effortPenalty(check: Checkin?): Int {
-    if (check==null || check.capacity()>5) return 0
-    val effort = details.difficulty.takeIf { it>0 } ?: when {
+internal fun Task.planningEffort(): Int =
+    details.difficulty.takeIf { it > 0 } ?: when {
         minutes>=60 -> 3
         minutes in 1..15 -> 1
         else -> 2
     }
-    return effort-1
-}
+
+internal fun Task.effortPenalty(check: Checkin?): Int =
+    if (check == null || check.capacity() > 5) 0 else planningEffort() - 1
 
 internal fun Task.categoryLabel() = details.category.ifBlank { area.display() }
