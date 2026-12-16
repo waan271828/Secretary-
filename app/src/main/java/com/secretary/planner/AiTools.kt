@@ -109,7 +109,7 @@ internal object AiTools {
             "archive","unarchive"->{o.fields("id");return t.withExtra(t.extra.copy(archived=type=="archive"))}
             "duplicate"->{o.fields("id","date","title")
                 return t.fresh(o.text("date",day.toString()).date()).copy(title=o.text("title",t.title).also{require(it.isNotBlank())})}
-            "unskip"->{o.fields("id","occurrence");require(date in t.skipped);return t.copy(skipped=t.skipped-date)}
+            "unskip"->{o.fields("id","occurrence");require(t.isSkipped(date));return t.unskip(date)}
             "skip"->{o.fields("id","occurrence");return requireNotNull(t.skipOccurrence(date))}
             "progress"->{o.fields("id","occurrence","count");require(t.details.habit&&t.occurs(date)&&o.has("count"))
                 return t.withCount(date,o.number("count",0,0..t.extra.target))}

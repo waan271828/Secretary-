@@ -48,7 +48,7 @@ private val occasion = Regex(
 )
 
 internal fun Task.suggestible() = isActionable() && !reminder && area!=Area.REST &&
-    !details.exclude && !extra.archived && extra.waiting.isBlank() && !occasion.containsMatchIn(title)
+    !details.exclude && !extra.archived && !skippedOneOff() && extra.waiting.isBlank() && !occasion.containsMatchIn(title)
 
 internal fun Checkin.capacity(): Int {
     val strain = listOf(sleep<6, motivation<=3, (concentration?:6)<=3, stress>=8).count { it }

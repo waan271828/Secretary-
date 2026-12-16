@@ -1,6 +1,10 @@
 package com.secretary.planner
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.*
@@ -33,7 +37,7 @@ internal fun libraryResults(tasks:List<Task>,query:String,list:String?,filter:Li
             if (task.unscheduled) "" else task.date.toString()
         ).joinToString(" ")
         (list==null||libraryList(task)==list)&&words.all{text.contains(it,ignoreCase=true)}&&when(filter){
-            LibraryFilter.ACTIVE->!libraryCompleted(task)
+            LibraryFilter.ACTIVE->!libraryCompleted(task)&&!task.skippedOneOff()
             LibraryFilter.ALL->true
             LibraryFilter.COMPLETED->libraryCompleted(task)
             LibraryFilter.RECURRING->task.repeat!=Repeat.NONE
@@ -42,8 +46,10 @@ internal fun libraryResults(tasks:List<Task>,query:String,list:String?,filter:Li
     }.sortedWith(compareBy<Task>{libraryCompleted(it)}.thenBy{if(it.unscheduled)LocalDate.MAX else it.date}.thenBy{it.time?:LocalTime.MAX}.thenBy{it.title.lowercase()})
 }
 
-@Composable internal fun TaskLibrary(tasks:List<Task>,pending:Set<String>,modifier:Modifier=Modifier,reset:Int=0,categories:List<TaskCategory> = emptyList(),edit:(Task)->Unit,openDay:(Task)->Unit,remove:(Task)->Unit,toggle:(Task)->Unit){
+@OptIn(ExperimentalFoundationApi::class)
+@Composable internal fun TaskLibrary(tasks:List<Task>,pending:Set<String>,modifier:Modifier=Modifier,reset:Int=0,categories:List<TaskCategory> = emptyList(),edit:(Task)->Unit,openDay:(Task)->Unit,remove:(Task)->Unit,toggle:(Task)->Unit,skip:(Task,LocalDate)->Unit,restoreSkipped:(Task,LocalDate)->Unit){
     val tools=LocalTaskTools.current
+    val haptic=LocalHapticFeedback.current
     var query by rememberSaveable(reset){mutableStateOf("")}
     var list by rememberSaveable(reset){mutableStateOf<String?>(null)}
     var filter by rememberSaveable(reset){mutableStateOf(LibraryFilter.ACTIVE)}
@@ -95,7 +101,14 @@ internal fun libraryResults(tasks:List<Task>,query:String,list:String?,filter:Li
                 }
             }
             items(results,key={it.id}){task->
-                Surface(shape=RoundedCornerShape(22.dp),color=if(task.reminder)MaterialTheme.colorScheme.surfaceContainerHighest else MaterialTheme.colorScheme.surfaceContainer,modifier=Modifier.fillMaxWidth().clickable{edit(task)}){
+                var menu by remember{mutableStateOf(false)}
+                val day=if(task.repeat==Repeat.NONE)task.date else LocalDate.now()
+                val skipped=task.isSkipped(day)
+                val canSkip=task.isActionable()&&!task.extra.archived&&!task.isDone(day)&&!skipped&&
+                    (task.occurs(day)||task.unscheduled)
+                Surface(shape=RoundedCornerShape(22.dp),color=if(task.reminder)MaterialTheme.colorScheme.surfaceContainerHighest else MaterialTheme.colorScheme.surfaceContainer,modifier=Modifier.fillMaxWidth().combinedClickable(onClick={edit(task)},
+                    onLongClickLabel=tr("Task options","タスクのオプション"),
+                    onLongClick={haptic.performHapticFeedback(HapticFeedbackType.LongPress);menu=true})){
                     Row(Modifier.padding(14.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
                         Icon(if(libraryCompleted(task))Icons.Default.CheckCircle else if(task.reminder)Icons.Default.NotificationsNone else if(task.repeat!=Repeat.NONE)Icons.Default.Repeat else Icons.Default.RadioButtonUnchecked,null,tint=MaterialTheme.colorScheme.primary)
                         Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)){
@@ -107,18 +120,22 @@ internal fun libraryResults(tasks:List<Task>,query:String,list:String?,filter:Li
                             }
                             val schedule=if(task.unscheduled)tr("Unscheduled","日付なし")else task.date.toString()+(task.time?.format(DateTimeFormatter.ofPattern(" HH:mm"))?:"")
                             Text(listOf(when(val name=libraryList(task)) { "タスク" -> tr("Tasks","タスク"); "宿題" -> tr("Homework","宿題"); else -> name },schedule,if(task.repeat!=Repeat.NONE)task.repeat.label()else "").filter{it.isNotBlank()}.joinToString(" · "),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                            if(skipped)Text(tr("Skipped","スキップ済み"),style=MaterialTheme.typography.labelSmall)
                             if(task.id in pending)Text(tr("Pending sync","同期待ち"),style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.primary)
                         }
-                        var menu by remember{mutableStateOf(false)}
                         Box{
-                            IconButton(onClick={menu=true}){Icon(Icons.Default.MoreVert,tr("Task actions","タスク操作"))}
+                            if(canSkip)IconButton(onClick={skip(task,day)}){
+                                Icon(Icons.Default.SkipNext,tr("Skip task","タスクをスキップ")+": "+task.displayTitle(),Modifier.size(20.dp))
+                            }
                             DropdownMenu(expanded=menu,onDismissRequest={menu=false}){
-                                if (task.repeat == Repeat.NONE || task.occurs(LocalDate.now())) {
+                                if(skipped)DropdownMenuItem(text={Text(tr("Restore skipped task","スキップを取り消す"))},
+                                    onClick={menu=false;restoreSkipped(task,day)})
+                                if (!skipped && (task.repeat == Repeat.NONE || task.occurs(LocalDate.now()))) {
                                     DropdownMenuItem(text={Text("Postpone & more")},onClick={
                                         menu=false;tools(task,if(task.repeat==Repeat.NONE)task.date else LocalDate.now())
                                     })
                                 }
-                                if (task.repeat == Repeat.NONE) {
+                                if (!skipped && task.repeat == Repeat.NONE) {
                                     DropdownMenuItem(
                                         text={Text(if (libraryCompleted(task)) tr("Reopen task","未完了に戻す") else tr("Complete task","完了にする"))},
                                         onClick={menu=false;toggle(task)}

@@ -38,6 +38,7 @@ import androidx.compose.ui.platform.LocalContext
 import android.os.Build
 import android.content.Context
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
@@ -436,8 +437,9 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
             )
             if (result == SnackbarResult.ActionPerformed) {
                 val current = state.tasks.find { it.id == task.id }
-                if (current != null && current.sameRevision(skipped)) {
-                    replace(current.copy(skipped = current.skipped - occurrence))
+                val expected=if(current?.unscheduled==true && skipped.unscheduled) skipped.copy(date=current.date) else skipped
+                if (current != null && current.sameRevision(expected)) {
+                    replace(current.unskip(if(current.unscheduled)current.date else occurrence))
                 } else error = tr("This task changed. Open it again to see the latest version.","タスクが変更されました。開き直して最新版を確認してください。")
             }
         }
@@ -810,7 +812,13 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
                 openChild(1)
             },
             remove={remove=it},
-            toggle={task->toggleTask(task.id,task.date)}
+            toggle={task->toggleTask(task.id,task.date)},
+            skip=::skipOccurrence,
+            restoreSkipped={task,slot->
+                val saved=state.tasks.find{it.id==task.id}
+                if(saved!=null && saved.sameRevision(task) && saved.isSkipped(slot))
+                    commit(state.copy(tasks=state.tasks.map{if(it.id==saved.id)saved.unskip(slot) else it}),track=true)
+            }
         ) }
         else {
         screens.SaveableStateProvider(tab){
@@ -832,7 +840,7 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
         val recentIds=recent.filterValues{it==displayDay}.keys.toSet()
         val onDay = remember(actionable,displayDay,recentIds) { actionable.filter{it.occurs(displayDay)}.sortedWith(compareBy<Task>{it.isDone(displayDay)&&it.id !in recentIds}.thenBy{it.time?:LocalTime.MAX}.thenByDescending{it.extra.pinned}.thenByDescending{it.priority}) }
         val overdue=remember(actionable,displayDay,recent.toMap()){actionable.mapNotNull{task->task.overdueOn(displayDay,recent[task.id])?.let{task to it}}}
-        val backlog=remember(actionable,recent.toMap()){actionable.filter{it.unscheduled&&(!it.isDone(it.date)||recent[it.id]==it.date)}}
+        val backlog=remember(actionable,recent.toMap()){actionable.filter{it.unscheduled&&!it.skippedOneOff()&&(!it.isDone(it.date)||recent[it.id]==it.date)}}
         val suggestionsForDay=remember(state,displayDay,appLanguage){localizedSuggestions(state,displayDay)}
         val scroll = androidx.compose.foundation.lazy.rememberLazyListState()
         var lastReselection by remember { mutableIntStateOf(reselected) }
@@ -862,18 +870,33 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
                     val nextBreak = if (screen == 0) AgendaBreak.next(agendaOrder, displayDay, breakAcknowledged) else null
                     val breakAfter = nextBreak?.remaining?.lastOrNull()?.id
 
+                    fun advanceBreak(skip: Boolean) {
+                        val fresh = AgendaBreak.next(agendaOrder, displayDay, breakAcknowledged) ?: return
+                        if(!skip && !fresh.ready)return
+                        val previous=breakAcknowledged
+                        val updated=previous+(fresh.completed+fresh.remaining).map{it.id}
+                        fun saveBreak(ids:Set<String>){
+                            breakAcknowledged=ids
+                            prefs.edit().putString("agendaBreakDate",displayDay.toString())
+                                .putStringSet("agendaBreakTasks",ids).apply()
+                        }
+                        saveBreak(updated)
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        if(skip){
+                            snackbar.currentSnackbarData?.dismiss()
+                            scope.launch {
+                                val result=snackbar.showSnackbar(tr("Break skipped","休憩をスキップしました"),
+                                    actionLabel=tr("Undo","元に戻す"),duration=SnackbarDuration.Long)
+                                if(result==SnackbarResult.ActionPerformed &&
+                                    prefs.getString("agendaBreakDate",null)==displayDay.toString() &&
+                                    prefs.getStringSet("agendaBreakTasks",emptySet())==updated)saveBreak(previous)
+                            }
+                        }
+                    }
                     fun LazyListScope.breakCard() {
                         val rest = nextBreak ?: return
                         item(key = "agenda-break") {
-                            AgendaBreakCard(rest, onDone = {
-                                val fresh = AgendaBreak.next(agendaOrder, displayDay, breakAcknowledged)
-                                if (fresh?.ready == true) {
-                                    breakAcknowledged = breakAcknowledged + fresh.completed.map { it.id }
-                                    prefs.edit().putString("agendaBreakDate", displayDay.toString())
-                                        .putStringSet("agendaBreakTasks", breakAcknowledged).apply()
-                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                }
-                            }, modifier = Modifier.animateItem(fadeInSpec=null,placementSpec=secretarySpring(),fadeOutSpec=null))
+                            AgendaBreakCard(rest, onDone = {advanceBreak(false)}, onSkip={advanceBreak(true)}, modifier = Modifier.animateItem(fadeInSpec=null,placementSpec=secretarySpring(),fadeOutSpec=null))
                         }
                     }
 
@@ -991,7 +1014,7 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
                     if(!minimal && screen == 0) {
                         if(backlog.isNotEmpty()) {
                             item { FlowSectionTitle(tr("Unscheduled","日付なし"),backlog.size,showBacklog,{showBacklog=!showBacklog}) }
-                            if(showBacklog)items(backlog,key={"backlog-${it.id}"}) { task -> TaskCard(taskOptions,task,task.date,null,{toggleTask(task.id,task.date)},{editor=task;editOpen=true},{move=task},{remove=task},Modifier.animateItem(fadeInSpec=null,placementSpec=secretarySpring(),fadeOutSpec=secretaryTween(155))) }
+                            if(showBacklog)items(backlog,key={"backlog-${it.id}"}) { task -> TaskCard(taskOptions,task,task.date,{skipOccurrence(task,task.date)},{toggleTask(task.id,task.date)},{editor=task;editOpen=true},{move=task},{remove=task},Modifier.animateItem(fadeInSpec=null,placementSpec=secretarySpring(),fadeOutSpec=secretaryTween(155))) }
                         }
                     }
                     if(!minimal&&screen==0&&displayDay==adaptiveDay&&adaptive.enabled)item{
@@ -1294,9 +1317,12 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
 
 @Composable private fun Section(content: @Composable ColumnScope.() -> Unit) { Surface(color = panel, shape = RoundedCornerShape(28.dp), modifier = Modifier.fillMaxWidth()) { Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp), content = content) } }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable private fun TaskCard(taskOptions:List<TaskCategory>,t:Task,day:LocalDate,skip:(()->Unit)?,toggle:()->Unit,edit:()->Unit,move:()->Unit,remove:()->Unit,modifier:Modifier=Modifier,highlight:Boolean=false,start:(()->Unit)?=null) {
     val done=t.isDone(day)
     val tools=LocalTaskTools.current
+    val haptic=LocalHapticFeedback.current
+    var expanded by remember(t.id,day){mutableStateOf(false)}
     val swipe=Modifier.pointerInput(t,day){
         var dragged=0f
         detectHorizontalDragGestures(onDragStart={dragged=0f},onDragEnd={
@@ -1321,7 +1347,9 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
             Box(Modifier.graphicsLayer{scaleX=checkScale.value;scaleY=checkScale.value}){
                 IconToggleButton(checked=done,onCheckedChange={toggle()}){Icon(if(done)Icons.Outlined.CheckCircle else if(t.reminder)Icons.Outlined.NotificationsNone else Icons.Outlined.RadioButtonUnchecked,(if(done)tr("Reopen task","未完了に戻す")else if(t.reminder)tr("Dismiss reminder","リマインダーを完了")else tr("Complete task","タスクを完了"))+": "+t.displayTitle(),tint=if(done)colorScheme.primary else colorScheme.onSurfaceVariant)}
             }
-            Column(Modifier.weight(1f).clickable(onClick=edit).heightIn(min=48.dp),verticalArrangement=Arrangement.spacedBy(2.dp,Alignment.CenterVertically)){
+            Column(Modifier.weight(1f).combinedClickable(onClick=edit,
+                onLongClickLabel=tr("Task options","タスクのオプション"),
+                onLongClick={haptic.performHapticFeedback(HapticFeedbackType.LongPress);expanded=true}).heightIn(min=48.dp),verticalArrangement=Arrangement.spacedBy(2.dp,Alignment.CenterVertically)){
                 Text(t.displayTitle(),color=titleColor,style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.SemiBold,textDecoration=if(done)TextDecoration.LineThrough else TextDecoration.None)
                 val late = day < LocalDate.now() && !t.unscheduled && !done
                 val details = listOfNotNull(
@@ -1342,16 +1370,14 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
             if(highlight && !done && start!=null) IconButton(onClick=start) {
                 Icon(Icons.Outlined.PlayCircle,tr("Start focus","集中を開始"),Modifier.size(30.dp),tint=colorScheme.primary)
             }
-            var expanded by remember{mutableStateOf(false)}
             Box {
-                IconButton(onClick={expanded=true}){Icon(Icons.Outlined.MoreHoriz,contentDescription=tr("Task options","タスクのオプション"),modifier=Modifier.size(20.dp))}
+                if(skip!=null && !done)IconButton(onClick=skip){
+                    Icon(Icons.Outlined.SkipNext,tr("Skip task","タスクをスキップ")+": "+t.displayTitle(),Modifier.size(20.dp))
+                }
                 DropdownMenu(expanded=expanded,onDismissRequest={expanded=false}){
                     DropdownMenuItem(text={Text("Postpone & more")},onClick={expanded=false;tools(t,day)},leadingIcon={Icon(Icons.Outlined.Schedule,null)})
                     if(start!=null && !done) DropdownMenuItem(text={Text(tr("Start focus","集中を開始"))},onClick={expanded=false;start()},leadingIcon={Icon(Icons.Outlined.PlayArrow,null)})
                     DropdownMenuItem(text={Text(if(t.repeat!=Repeat.NONE)tr("Edit series","シリーズを編集")else tr("Edit","編集"))},onClick={expanded=false;edit()},leadingIcon={Icon(Icons.Default.Edit,null)})
-                    if (skip != null && t.repeat != Repeat.NONE && !done) DropdownMenuItem(
-                        text={Text(tr("Skip this occurrence","今回のみスキップ"))},
-                        onClick={expanded=false;skip()},leadingIcon={Icon(Icons.Default.SkipNext,null)})
                     DropdownMenuItem(text={Text(tr("Reschedule","日付を変更"))},enabled=!done,onClick={expanded=false;move()},leadingIcon={Icon(Icons.Default.DateRange,null)})
                     DropdownMenuItem(text={Text(tr("Delete","削除"))},onClick={expanded=false;remove()},leadingIcon={Icon(Icons.Default.Delete,null)})
                 }

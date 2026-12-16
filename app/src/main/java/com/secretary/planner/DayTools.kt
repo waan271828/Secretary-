@@ -204,7 +204,7 @@ private fun blockConflict(items:List<Task>)=items.sortedBy{it.time}.zipWithNext(
         "Archive"->it.extra.archived
         "Inbox"->!it.extra.archived&&it.unscheduled&&!libraryCompleted(it)
         "Waiting"->!it.extra.archived&&it.blocked(all)
-        "Deadlines"->!it.extra.archived&&DailyPlanner.deadline(it)!=null&&!libraryCompleted(it)
+        "Deadlines"->!it.extra.archived&&DailyPlanner.deadline(it)!=null&&!libraryCompleted(it)&&!it.skippedOneOff()
         else->!it.extra.archived
     }}.let{if(filter=="Deadlines")it.sortedBy(DailyPlanner::deadline)else it}
     fun apply(transform:(Task)->Task){
@@ -274,7 +274,7 @@ private fun blockConflict(items:List<Task>)=items.sortedBy{it.time}.zipWithNext(
         Text("${today.count{it.isDone(day)}} of ${today.size} done · ${today.filterNot{it.isDone(day)}.sumOf{it.minutes}} min left")
         Button(plan){Text(tr("Prepare tomorrow","明日の準備"))}
         Text("Needs attention",style=MaterialTheme.typography.titleMedium)
-        tasks.filter{!libraryCompleted(it)&&(it.extra.moves>=3||DailyPlanner.deadline(it)?.let{d->d<=day.plusDays(2)}==true||
+        tasks.filter{!libraryCompleted(it)&&!it.skippedOneOff()&&(it.extra.moves>=3||DailyPlanner.deadline(it)?.let{d->d<=day.plusDays(2)}==true||
             it.overdueOn(day)!=null)}.forEach{task->
             TextButton({edit(task)}){Text(task.title+" · "+(if(task.extra.moves>=3)"Try a smaller first step" else DailyPlanner.deadline(task)?.toString()?:"Overdue"))}
         }

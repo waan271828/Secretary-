@@ -3,6 +3,8 @@ package com.secretary.planner
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -12,6 +14,8 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.*
@@ -37,30 +41,44 @@ private fun durationText(minutes: Int): String {
 }
 
 @Composable
-internal fun AgendaBreakCard(rest: AgendaBreak, onDone: () -> Unit, modifier: Modifier = Modifier) {
+internal fun AgendaBreakCard(rest: AgendaBreak, onDone: () -> Unit, onSkip: () -> Unit, modifier: Modifier = Modifier) {
+    var menu by remember { mutableStateOf(false) }
+    val haptic=LocalHapticFeedback.current
+    val openOptions = { haptic.performHapticFeedback(HapticFeedbackType.LongPress);menu=true }
     val dark = MaterialTheme.colorScheme.background.luminance() < .35f
     val background = if (dark) Color(0xFF164D34) else Color(0xFFCBF3D8)
     val foreground = if (dark) Color(0xFFCBF3D8) else Color(0xFF10492D)
     Surface(
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth()
+            .pointerInput(haptic){detectTapGestures(onLongPress={openOptions()})}
+            .semantics { onLongClick(label=tr("Break options", "休憩のオプション")) { openOptions();true } },
         shape = RoundedCornerShape(18.dp),
         color = background,
         contentColor = foreground
     ) {
         Row(
-            Modifier.padding(start = 16.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            Modifier.padding(horizontal = 4.dp, vertical = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(Icons.Outlined.Coffee, contentDescription = null)
+            IconButton(onClick = onDone, enabled = rest.ready, colors = IconButtonDefaults.iconButtonColors(
+                contentColor = foreground, disabledContentColor = foreground.copy(alpha = .45f)
+            )) {
+                Icon(Icons.Outlined.Coffee, contentDescription = tr("Complete break", "休憩を完了"))
+            }
             Column(Modifier.weight(1f)) {
                 Text(tr("Break", "休憩"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 Text(minutesLabel(rest.minutes), style = MaterialTheme.typography.bodySmall)
             }
-            IconButton(onClick = onDone, enabled = rest.ready, colors = IconButtonDefaults.iconButtonColors(
-                contentColor = foreground, disabledContentColor = foreground.copy(alpha = .45f)
-            )) {
-                Icon(Icons.Outlined.CheckCircle, contentDescription = tr("Complete break", "休憩を完了"))
+            Box {
+                IconButton(onClick = onSkip) {
+                    Icon(Icons.Outlined.SkipNext, tr("Skip break", "休憩をスキップ"), Modifier.size(20.dp), tint = foreground)
+                }
+                DropdownMenu(expanded = menu, onDismissRequest = { menu=false }) {
+                    DropdownMenuItem(text={Text(tr("Complete break", "休憩を完了"))}, enabled=rest.ready,
+                        onClick={menu=false;onDone()})
+                    DropdownMenuItem(text={Text(tr("Skip break", "休憩をスキップ"))}, onClick={menu=false;onSkip()})
+                }
             }
         }
     }

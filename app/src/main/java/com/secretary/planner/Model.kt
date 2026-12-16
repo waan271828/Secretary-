@@ -64,16 +64,20 @@ data class Task(val id: String = UUID.randomUUID().toString(), val title: String
         return count <= limit
     }
     fun isDone(day: LocalDate) = day in completed
+    internal fun isSkipped(day: LocalDate) = skipKey(day) in skipped
+    private fun skipKey(day: LocalDate) = if(unscheduled && day==date) LocalDate.ofEpochDay(0) else day
+    internal fun unskip(day: LocalDate) = copy(skipped=skipped-skipKey(day))
+    internal fun skipOccurrence(day: LocalDate): Task? {
+        if(isDone(day) || isSkipped(day) || extra.archived || (!occurs(day) && !(unscheduled && day==date)))return null
+        return copy(skipped=skipped+skipKey(day))
+    }
     fun toggle(day: LocalDate): Task {
-        if (!occurs(day) && !(unscheduled && day == date)) return this
+        if (isSkipped(day) || (!occurs(day) && !(unscheduled && day == date))) return this
         if (details.habit && extra.target>1) return withCount(day,if(isDone(day))0 else extra.target)
         return copy(completed = if (isDone(day)) completed - day else completed + day)
     }
 }
-internal fun Task.skipOccurrence(day: LocalDate): Task? {
-    if (repeat == Repeat.NONE || !occurs(day) || isDone(day)) return null
-    return copy(skipped = skipped + day)
-}
+internal fun Task.skippedOneOff() = repeat==Repeat.NONE && isSkipped(date)
 
 // A successful Sheets push can replace the raw row while the editor is open.
 // Preserve the latest row, and reject changes to any user-visible task fields.

@@ -2,6 +2,11 @@
 
 Historical release notes below describe each release at its time, not current limitations.
 
+## v0.30.9 — Agenda actions
+
+- Complete breaks from the coffee icon. Use Skip to pass a break or cancel a task occurrence without crediting completion.
+- Long-press a card to open its options with haptic feedback.
+
 ## v0.30.8 — Adaptive breaks and fullscreen focus
 
 - Bring the adaptive Break card and daily planning changes into the latest Secretary version.

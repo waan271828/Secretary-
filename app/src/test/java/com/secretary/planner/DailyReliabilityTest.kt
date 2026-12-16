@@ -47,7 +47,7 @@ class DailyReliabilityTest {
 
     @Test fun skipIsLimitedToOneOpenOccurrenceAndSurvivesBackup() {
         val series = task.copy(repeat=Repeat.DAILY, completed=setOf(day.minusDays(1)))
-        assertNull(task.skipOccurrence(day))
+        assertTrue(task.skipOccurrence(day)!!.isSkipped(day))
         assertNull(series.toggle(day).skipOccurrence(day))
         val skipped = series.skipOccurrence(day)!!
         val restored = Store.decode(Store.encode(State(tasks=listOf(skipped)))).tasks.single()

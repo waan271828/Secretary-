@@ -19,7 +19,7 @@ internal data class FocusChoice(val task:Task,val group:FocusGroup,val date:Loca
 internal fun focusChoices(tasks:List<Task>,today:LocalDate):List<FocusChoice> =
     tasks.mapNotNull{task->
         if(!task.isActionable() || task.extra.archived || task.reminder ||
-            libraryCompleted(task) || task.isDone(today))return@mapNotNull null
+            libraryCompleted(task) || task.skippedOneOff() || task.isDone(today))return@mapNotNull null
         when {
             task.unscheduled -> FocusChoice(task,FocusGroup.UNDATED,null)
             task.occurs(today) -> FocusChoice(task,FocusGroup.TODAY,today)

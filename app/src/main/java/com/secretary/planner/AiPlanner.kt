@@ -57,10 +57,10 @@ internal object AiPlanner{
         }
         if(AiScope.TODAY in scopes)addTasks("today_tasks",tasksOn(actionable,day),100)
         if(AiScope.BACKLOG in scopes){
-            val backlog=actionable.filter{(it.unscheduled&&!it.isDone(it.date))||it.overdueOn(day)!=null}
+            val backlog=actionable.filter{(it.unscheduled&&!it.isDone(it.date)&&!it.skippedOneOff())||it.overdueOn(day)!=null}
                 .sortedWith(compareBy<Task>{DailyPlanner.deadline(it)?:LocalDate.MAX}.thenByDescending{it.priority}.thenBy{it.date})
             addTasks("backlog",backlog,100)
-            val upcoming=actionable.filter{!it.unscheduled&&it.repeat==Repeat.NONE&&it.date>day&&!it.isDone(it.date)}.sortedBy{it.date}
+            val upcoming=actionable.filter{!it.unscheduled&&it.repeat==Repeat.NONE&&it.date>day&&!it.isDone(it.date)&&!it.skippedOneOff()}.sortedBy{it.date}
             addTasks("upcoming",upcoming,50)
         }
         if(AiScope.WEEK in scopes){

@@ -8,17 +8,16 @@ internal data class AgendaBreak(val remaining: List<Task>, val completed: List<T
 
     companion object {
         fun next(agenda: List<Task>, day: LocalDate, acknowledged: Set<String>): AgendaBreak? {
-            val (completed, pending) = agenda.filter { it.suggestible() && it.occurs(day) }
+            val (completed, pending) = agenda.filter { it.id !in acknowledged && it.suggestible() && it.occurs(day) }
                 .partition { it.isDone(day) }
-            val workSinceBreak = completed.filterNot { it.id in acknowledged }
-            if (workSinceBreak.isEmpty() && pending.isEmpty()) return null
+            if (completed.isEmpty() && pending.isEmpty()) return null
 
             val remaining = mutableListOf<Task>()
             for (task in pending) {
-                if (dueBefore(workSinceBreak + remaining, task)) break
+                if (dueBefore(completed + remaining, task)) break
                 remaining.add(task)
             }
-            return AgendaBreak(remaining, workSinceBreak)
+            return AgendaBreak(remaining, completed)
         }
 
         fun dueBefore(group: List<Task>, next: Task): Boolean =

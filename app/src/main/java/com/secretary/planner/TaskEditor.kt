@@ -107,7 +107,12 @@ import java.util.Locale
             title=title.trim(),date=anchor,time=time.takeIf { plannedDate != null },minutes=duration?:0,reminder=reminder,area=area,repeat=repeat,priority=priority,
             unscheduled=plannedDate==null,interval=if(history)task?.interval?:1 else if(repeat==Repeat.NONE)1 else every?:1,
             weekdays=if(history)task?.weekdays?:emptySet() else if(repeat==Repeat.WEEKLY)weekdays else emptySet(),
-            skipped=if (repeat==Repeat.NONE) emptySet() else task?.skipped.orEmpty(),
+            skipped=when {
+                repeat!=Repeat.NONE -> task?.skipped.orEmpty()
+                task?.skippedOneOff()==true && task.unscheduled==(plannedDate==null) &&
+                    (task.unscheduled || task.date==anchor) -> task.skipped
+                else -> emptySet()
+            },
             until=if(preserve)task?.until else null,maxOccurrences=if(preserve)task?.maxOccurrences else null,
             monthDay=if(preserve)task?.monthDay else null,monthWeek=if(preserve)task?.monthWeek else null,monthWeekday=if(preserve)task?.monthWeekday else null
         ))
