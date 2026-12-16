@@ -42,6 +42,7 @@ import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.shape.CircleShape
@@ -193,6 +194,10 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
     var catalogSupported by remember { mutableStateOf<Boolean?>(null) }
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("secretary-settings",Context.MODE_PRIVATE) }
+    var breakAcknowledged by remember(currentDate) {
+        mutableStateOf(if (prefs.getString("agendaBreakDate", null) == currentDate.toString())
+            prefs.getStringSet("agendaBreakTasks", emptySet()).orEmpty().toSet() else emptySet())
+    }
     val proactive=remember{ProactivePreferences(prefs)}
     val adaptive=remember{AdaptivePreferences(context)}
     var adaptiveMinute by remember{mutableStateOf(LocalTime.now().withSecond(0).withNano(0))}
@@ -498,6 +503,7 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
     val taskOptions=remember(state.tasks,state.taskCategories){state.taskOptions(prefs)}
     val actionable=remember(state.tasks){state.tasks.filter{it.isActionable()&&!it.extra.archived}}
     var minimal by remember { mutableStateOf(prefs.getBoolean("minimal",false)) }
+    val legacyBreakIds=remember(state.tasks,state.taskAudit){state.legacyPlannerBreakIds()}
     val referenceItems=remember(state.tasks){state.tasks.filterNot{it.isActionable()}}
     BackHandler(enabled=tab!=0 && tab!=7){back()}
     val aiSettings=settings&&settingsPage=="ai"
@@ -712,10 +718,10 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
         else error=tr("The plan changed. Review the latest adjustments.","計画が変更されました。最新の調整を確認してください。")
     })}
     if(planOpen) DailyPlanDialog(state,day,{planOpen=false},{plan->
-        val next=if(plan.slots.any{it.task?.id in protectedFocusIds()})null else DailyPlanner.apply(state,plan)
+        val next=if(plan.slots.any{it.task.id in protectedFocusIds()})null else DailyPlanner.apply(state,plan)
         if(next!=null&&commit(next,track=true,origin="Daily plan")){
             planOpen=false
-            scope.launch{snackbar.showSnackbar(tr("Plan applied · ","計画を適用しました・")+plan.slots.count{it.task!=null}+tr(" tasks scheduled","件のタスク"))}
+            scope.launch{snackbar.showSnackbar(tr("Plan applied · ","計画を適用しました・")+plan.slots.size+tr(" tasks scheduled","件のタスク"))}
         }else {planOpen=false;error=tr("Tasks changed or saving failed. Generate the plan again.","タスクが変更されたか、保存に失敗しました。計画を再作成してください。")}
     },openWeek={planOpen=false;weekOpenedFromDay=true;weekPlanOpen=true},protectedIds=protectedFocusIds())
     else if(weekPlanOpen) WeeklyPlanDialog(state,maxOf(day,LocalDate.now()),{weekPlanOpen=false;planOpen=weekOpenedFromDay;weekOpenedFromDay=false},{plan->
@@ -839,8 +845,9 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
         LazyColumn(Modifier.fillMaxSize(), state=scroll, contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 8.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(if(compactTasks)6.dp else 12.dp)) {
             when(screen) {
                 0, 1 -> {
-                    val unfinished = onDay.filter { !it.isDone(displayDay) || it.id in recentIds }
-                    val completed = onDay.filter { it.isDone(displayDay) && it.id !in recentIds }
+                    val agenda = if (screen == 0) onDay.filterNot { it.id in legacyBreakIds && !it.isDone(displayDay) } else onDay
+                    val unfinished = agenda.filter { !it.isDone(displayDay) || it.id in recentIds }
+                    val completed = agenda.filter { it.isDone(displayDay) && it.id !in recentIds }
                     val focusRequested = screen==0 && dayFocus.enabled(displayDay)
                     val focused = focusRequested && !timer.running && timer.remaining==timer.duration
                     val priorityIds = if (adaptive.enabled && displayDay==adaptiveDay && !focusBusy && preferredIds.isEmpty())
@@ -848,8 +855,43 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
                     val eligible = unfinished.filter { !it.reminder && !it.isDone(displayDay) }
                     val priorities = priorityIds.mapNotNull { id -> eligible.find { it.id==id } }
                     val next = suggestion?.task
+                    val other = unfinished.filter { it !in priorities }
+                    val scheduled = other.filter { it.reminder || it.time != null }
+                    val flexible = other.filter { it !in scheduled }
+                    val agendaOrder = if (focused) priorities + scheduled + flexible + completed else agenda
+                    val nextBreak = if (screen == 0) AgendaBreak.next(agendaOrder, displayDay, breakAcknowledged) else null
+                    val breakAfter = nextBreak?.remaining?.lastOrNull()?.id
+
+                    fun LazyListScope.breakCard() {
+                        val rest = nextBreak ?: return
+                        item(key = "agenda-break") {
+                            AgendaBreakCard(rest, onDone = {
+                                val fresh = AgendaBreak.next(agendaOrder, displayDay, breakAcknowledged)
+                                if (fresh?.ready == true) {
+                                    breakAcknowledged = breakAcknowledged + fresh.completed.map { it.id }
+                                    prefs.edit().putString("agendaBreakDate", displayDay.toString())
+                                        .putStringSet("agendaBreakTasks", breakAcknowledged).apply()
+                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                }
+                            }, modifier = Modifier.animateItem(fadeInSpec=null,placementSpec=secretarySpring(),fadeOutSpec=null))
+                        }
+                    }
+
                     val startFocus: (Task) -> Unit = { task ->
                         if (focused) openFocus.start(task.id,displayDay) else timer.startForTask(task.id,task.categoryKey())
+                    }
+                    fun LazyListScope.agendaEntries(entries: List<Task>, priority: Boolean = false, allowFocus: Boolean = false) {
+                        for (task in entries) {
+                            item(key = task.id) {
+                                val canFocus = allowFocus && !focusBusy && !task.reminder && !task.isDone(displayDay)
+                                TaskCard(taskOptions,task,displayDay,{skipOccurrence(task,displayDay)},{toggleTask(task.id,displayDay)},{editor=task;editOpen=true},
+                                    {move=task},{remove=task},
+                                    Modifier.animateItem(fadeInSpec=null,placementSpec=secretarySpring(),fadeOutSpec=secretaryTween(155)),
+                                    highlight=priority || (!focused && screen==0 && task.id==next?.id),
+                                    start=if(canFocus) ({startFocus(task)}) else null)
+                            }
+                            if (task.id == breakAfter) breakCard()
+                        }
                     }
                     if (screen==0) {
                         if (!pinTask && (focusBusy || suggestion!=null)) item { nowCard() }
@@ -874,7 +916,7 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
                             if(adaptiveMinute.hour>=19)TextButton({tool="review"}){Text("Evening review · prepare tomorrow")}
                         }
                         if(!minimal)item {
-                            DaySummary(displayDay,onDay,focusRequested,state.checkins.any{it.date==displayDay},
+                            DaySummary(displayDay,agenda,focusRequested,state.checkins.any{it.date==displayDay},
                                 plan={if(focusRequested){weekOpenedFromDay=false;weekPlanOpen=true}else planOpen=true},
                                 checkIn={checkOpen=true},statistics={openChild(3)})
                         }
@@ -909,8 +951,9 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
                             }
                         }
                     }
-                    if(unfinished.isEmpty())item{
-                        Text(if(onDay.isEmpty())tr("Nothing scheduled. Tap + to add a task.","予定はありません。＋で追加できます。")else tr("No remaining scheduled tasks.","未完了の予定タスクはありません。"),color=muted,style=MaterialTheme.typography.bodyMedium)
+                    if (breakAfter == null) breakCard()
+                    if(unfinished.isEmpty() && nextBreak == null)item{
+                        Text(if(agenda.isEmpty())tr("Nothing scheduled. Tap + to add a task.","予定はありません。＋で追加できます。")else tr("No remaining scheduled tasks.","未完了の予定タスクはありません。"),color=muted,style=MaterialTheme.typography.bodyMedium)
                     }
                     val seriesOnDay=onDay.filter{it.repeat!=Repeat.NONE}
                     val possibleCopies=unfinished.filter{copy->
@@ -923,18 +966,17 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
                     }
                     if(focused){
                         item{FlowSectionTitle(tr("Main priorities","主な優先事項"),priorities.size)}
-                        items(priorities,key={it.id}){task->TaskCard(taskOptions,task,displayDay,{skipOccurrence(task,displayDay)},{toggleTask(task.id,displayDay)},{editor=task;editOpen=true},{move=task},{remove=task},Modifier.animateItem(fadeInSpec=null,placementSpec=secretarySpring(),fadeOutSpec=secretaryTween(155)),highlight=true,start=if(focusBusy)null else ({startFocus(task)}))}
-                        val other=unfinished.filter{it.id !in priorities.map{p->p.id}}
-                        val scheduled=other.filter{it.reminder||it.time!=null}
-                        val flexible=other.filter{it !in scheduled}
-                        if(scheduled.isNotEmpty()){item{FlowSectionTitle(tr("Scheduled & reminders","予定・リマインダー"),scheduled.size)};items(scheduled,key={it.id}){task->TaskCard(taskOptions,task,displayDay,{skipOccurrence(task,displayDay)},{toggleTask(task.id,displayDay)},{editor=task;editOpen=true},{move=task},{remove=task},Modifier.animateItem(fadeInSpec=null,placementSpec=secretarySpring(),fadeOutSpec=secretaryTween(155)))}}
+                        agendaEntries(priorities, priority = true, allowFocus = true)
+                        if(scheduled.isNotEmpty()){
+                            item{FlowSectionTitle(tr("Scheduled & reminders","予定・リマインダー"),scheduled.size)}
+                            agendaEntries(scheduled)
+                        }
                         if(flexible.isNotEmpty()){
                             item{FlowSectionTitle(tr("Other tasks","その他のタスク"),flexible.size,showOtherFocusTasks,{showOtherFocusTasks=!showOtherFocusTasks})}
-                            if(showOtherFocusTasks)items(flexible,key={it.id}){task->TaskCard(taskOptions,task,displayDay,{skipOccurrence(task,displayDay)},{toggleTask(task.id,displayDay)},{editor=task;editOpen=true},{move=task},{remove=task},Modifier.animateItem(fadeInSpec=null,placementSpec=secretarySpring(),fadeOutSpec=secretaryTween(155)))}
+                            if(showOtherFocusTasks) agendaEntries(flexible)
+                            else agendaEntries(flexible.take(flexible.indexOfFirst { it.id == breakAfter } + 1))
                         }
-                    }else{
-                        items(unfinished,key={it.id}){task->TaskCard(taskOptions,task,displayDay,{skipOccurrence(task,displayDay)},{toggleTask(task.id,displayDay)},{editor=task;editOpen=true},{move=task},{remove=task},Modifier.animateItem(fadeInSpec=null,placementSpec=secretarySpring(),fadeOutSpec=secretaryTween(155)),highlight=screen==0&&task.id==next?.id,start=if(screen==0 && !focusBusy && !task.reminder && !task.isDone(displayDay)) ({startFocus(task)}) else null)}
-                    }
+                    } else agendaEntries(unfinished, allowFocus = screen == 0)
                     if(screen==1) item {
                         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceEvenly) {
                             if(displayDay>=currentDate) TextButton(onClick={planOpen=true}) { Text(tr("Plan day","一日の計画")) }

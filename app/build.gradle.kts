@@ -6,7 +6,7 @@ plugins {
 android {
     namespace = "com.secretary.planner"
     compileSdk = 35
-    defaultConfig { applicationId = "com.secretary.planner"; minSdk = 26; targetSdk = 35; versionCode = 62; versionName = "0.30.7" }
+    defaultConfig { applicationId = "com.secretary.planner"; minSdk = 26; targetSdk = 35; versionCode = 63; versionName = "0.30.8" }
     // CI uses one persistent signing certificate so installed APKs can be updated.
     defaultConfig.testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     val persistentKey = System.getenv("SECRETARY_KEYSTORE_PATH")

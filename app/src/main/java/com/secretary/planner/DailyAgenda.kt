@@ -37,6 +37,36 @@ private fun durationText(minutes: Int): String {
 }
 
 @Composable
+internal fun AgendaBreakCard(rest: AgendaBreak, onDone: () -> Unit, modifier: Modifier = Modifier) {
+    val dark = MaterialTheme.colorScheme.background.luminance() < .35f
+    val background = if (dark) Color(0xFF164D34) else Color(0xFFCBF3D8)
+    val foreground = if (dark) Color(0xFFCBF3D8) else Color(0xFF10492D)
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(18.dp),
+        color = background,
+        contentColor = foreground
+    ) {
+        Row(
+            Modifier.padding(start = 16.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(Icons.Outlined.Coffee, contentDescription = null)
+            Column(Modifier.weight(1f)) {
+                Text(tr("Break", "休憩"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Text(minutesLabel(rest.minutes), style = MaterialTheme.typography.bodySmall)
+            }
+            IconButton(onClick = onDone, enabled = rest.ready, colors = IconButtonDefaults.iconButtonColors(
+                contentColor = foreground, disabledContentColor = foreground.copy(alpha = .45f)
+            )) {
+                Icon(Icons.Outlined.CheckCircle, contentDescription = tr("Complete break", "休憩を完了"))
+            }
+        }
+    }
+}
+
+@Composable
 internal fun DaySummary(
     day: LocalDate, tasks: List<Task>, weekly: Boolean, checkedIn: Boolean,
     plan: () -> Unit, checkIn: () -> Unit, statistics: () -> Unit

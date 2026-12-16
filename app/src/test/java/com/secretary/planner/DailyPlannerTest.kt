@@ -4,6 +4,16 @@ import org.junit.Test
 import org.junit.Assert.*
 class DailyPlannerTest{
     val day=LocalDate.of(2026,12,10)
+    @Test fun reservesRecoveryGapsWithoutCreatingRestTasks(){
+        val tasks = (1..4).map { index ->
+            Task(id = "task$index", title = "Task $index", date = day, minutes = 25,
+                details = TaskDetails(difficulty = if (index == 3) 3 else 1))
+        }
+        val state = State(tasks = tasks)
+        val plan = DailyPlanner.create(state, day, 480, 720, 240, 8)
+        assertEquals(listOf(480, 505, 540, 585), plan.slots.map { it.start })
+        assertEquals(tasks.map { it.id }, DailyPlanner.apply(state, plan)!!.tasks.map { it.id })
+    }
     @Test fun preservesAppointmentsAndReferenceLists(){
         val fixed=Task(id="fixed",title="Appointment",date=day,time=LocalTime.of(9,0),minutes=60)
         val flexible=Task(id="a",title="Study",date=day,minutes=60,priority=3)
