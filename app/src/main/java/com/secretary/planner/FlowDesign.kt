@@ -145,7 +145,7 @@ internal val SecretaryTypography = Typography().let { base ->
 @Composable internal fun SecretaryPanel(onDismissRequest:()->Unit,title:@Composable ()->Unit,text:@Composable ()->Unit,confirmButton:@Composable ()->Unit,dismissButton:(@Composable ()->Unit)?=null,scrollContent:Boolean=true,actionsAtTop:Boolean=true){
  val viewport=(LocalConfiguration.current.screenHeightDp.dp-32.dp).coerceAtLeast(120.dp)
  Dialog(onDismissRequest=onDismissRequest,properties=DialogProperties(usePlatformDefaultWidth=false,decorFitsSystemWindows=true)){
-  Surface(Modifier.fillMaxSize(),color=MaterialTheme.colorScheme.background){
+  Surface(Modifier.fillMaxSize().secretaryArrival(),color=MaterialTheme.colorScheme.background){
    Column(Modifier.fillMaxWidth().heightIn(max=viewport).fillMaxHeight().safeDrawingPadding().imePadding().padding(horizontal=16.dp)){
     Row(Modifier.fillMaxWidth().padding(vertical=6.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)){
      IconButton(onClick=onDismissRequest){Icon(Icons.Outlined.ArrowBack,tr("Back","戻る"))}
