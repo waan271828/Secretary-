@@ -20,17 +20,17 @@ import kotlin.math.*
 // Read the clock only during drawing. Each shader is cached until size or colors
 // change. Translate the canvas under the shader without remeasuring any text.
 @Composable
-private fun lightPhase(): androidx.compose.runtime.State<Float> {
-    if(!ValueAnimator.areAnimatorsEnabled()) return remember { mutableFloatStateOf(.16f) }
+private fun lightPhase(enabled:Boolean=ValueAnimator.areAnimatorsEnabled()): androidx.compose.runtime.State<Float> {
+    if(!enabled) return remember { mutableFloatStateOf(.16f) }
     return rememberInfiniteTransition(label="Light").animateFloat(0f, 6.2831855f,
         infiniteRepeatable(tween(15700,easing=LinearEasing)),label="Drift")
 }
 
 @Composable
-internal fun Modifier.colorWash(featured:Boolean=false):Modifier {
+internal fun Modifier.colorWash(featured:Boolean=false, animated:Boolean=ValueAnimator.areAnimatorsEnabled()):Modifier {
     val c=MaterialTheme.colorScheme
     val dark=c.background.luminance()<.35f
-    val phase=lightPhase()
+    val phase=lightPhase(animated)
     return drawWithCache {
         val w=size.width.coerceAtLeast(1f)
         val h=size.height.coerceAtLeast(1f)
@@ -142,8 +142,8 @@ internal fun Prism(sizeDp:Int=42) {
 /** Slice a live row along a diagonal. The two clips carry the actual content,
  * then small facets scatter with initial velocity, drag and downward acceleration. */
 @Composable
-internal fun Modifier.iceCut(trigger:Boolean):Modifier {
-    if(!trigger || !ValueAnimator.areAnimatorsEnabled())return this
+internal fun Modifier.iceCut(trigger:Boolean, animated:Boolean=ValueAnimator.areAnimatorsEnabled()):Modifier {
+    if(!trigger || !animated)return this
     val p=remember { Animatable(0f) }
     LaunchedEffect(Unit){ p.animateTo(1f,tween(385,easing=LinearEasing)) }
     val c=MaterialTheme.colorScheme
