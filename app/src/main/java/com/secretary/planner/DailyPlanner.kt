@@ -18,7 +18,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 
 internal data class PlanSlot(val task:Task,val start:Int,val minutes:Int)
-internal data class DailyPlan(val day:LocalDate,val slots:List<PlanSlot>,val deferred:List<Task>,val snapshot:List<Task>,val workLimit:Int,val fixedWork:Int,val estimatedCount:Int=0,val goalAware:Boolean=false,val goalSnapshot:List<Goal> = emptyList(),val fixedTasks:List<Task> = emptyList())
+internal data class DailyPlan(val day:LocalDate,val slots:List<PlanSlot>,val deferred:List<Task>,val snapshot:List<Task>,val workLimit:Int,val fixedWork:Int,val estimatedCount:Int=0,val goalAware:Boolean=false,val goalSnapshot:List<Goal> = emptyList(),val fixedTasks:List<Task> = emptyList(),val checkinSnapshot:Checkin?=null)
 internal object DailyPlanner{
     private fun time(t:LocalTime)=t.hour*60+t.minute
     private fun at(n:Int)=LocalTime.of(n/60,n%60)
@@ -69,10 +69,10 @@ internal object DailyPlanner{
             slots.add(PlanSlot(task,pos,duration));cursor=pos+duration+task.extra.buffer;remaining-=duration
             workSinceBreak.add(task)
         }
-        return DailyPlan(day,slots,deferred,state.tasks,limit,fixedWork,fixed.count{it.area!=Area.REST&&it.minutes==0},goalAware,state.goals,fixed)
+        return DailyPlan(day,slots,deferred,state.tasks,limit,fixedWork,fixed.count{it.area!=Area.REST&&it.minutes==0}+slots.count{it.task.minutes==0},goalAware,state.goals,fixed,state.checkins.find{it.date==day})
     }
     fun apply(state:State,plan:DailyPlan):State?{
-        if(state.tasks!=plan.snapshot||(plan.goalAware&&state.goals!=plan.goalSnapshot))return null
+        if(state.tasks!=plan.snapshot||(plan.goalAware&&state.goals!=plan.goalSnapshot)||state.checkins.find{it.date==plan.day}!=plan.checkinSnapshot)return null
         val changes=plan.slots.associate{slot->
             slot.task.id to slot.task.copy(date=plan.day,time=at(slot.start),minutes=slot.minutes,unscheduled=false)
         }
@@ -107,10 +107,10 @@ internal object DailyPlanner{
         title={Column{Text(tr("Daily routine","毎日のルーティン"),maxLines=1);Text(day.toString(),style=MaterialTheme.typography.bodySmall)}},
         action={
             if(current==null)Button(onClick={generate()},enabled=canPlan){Text(tr("Preview","プレビュー"))}
-            else Button(onClick={apply(current)},enabled=current.slots.isNotEmpty()){Text(tr("Apply plan","計画を適用"))}
+            else Button(onClick={apply(current)}){Text(tr("Apply plan","計画を適用"))}
         },
         content={
-                if(current==null)LazyColumn(Modifier.fillMaxSize(),contentPadding=PaddingValues(start=20.dp,end=20.dp,top=16.dp,bottom=36.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
+                if(current==null)LazyColumn(Modifier.fillMaxSize().secretaryArrival(),contentPadding=PaddingValues(start=20.dp,end=20.dp,top=16.dp,bottom=36.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
                   if(day==LocalDate.now())item{
                     ElevatedCard(Modifier.fillMaxWidth()){
                         Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
@@ -164,19 +164,18 @@ internal object DailyPlanner{
                             Text(tr("Adjusted work limit","調整後の作業上限")+": "+minutesLabel(limit))
                             Text(tr("Protected work","固定作業")+": "+minutesLabel(fixed))
                             Text(tr("Available for more tasks","追加できる作業")+": "+minutesLabel((limit-fixed).coerceAtLeast(0)),style=MaterialTheme.typography.titleMedium)
-                            if(fixed>=limit)Text(tr("Existing work already fills the budget. You can keep your schedule, or adjust the budget if realistic.","現在の予定が上限に達しています。予定を維持するか、無理のない範囲で上限を調整してください。"),color=MaterialTheme.colorScheme.error)
+                            if(fixed>=limit)Text(tr("Existing work already fills the budget. You can still preview and confirm your current schedule.","現在の予定が上限に達しています。プレビューして現在の予定を確定できます。"),color=MaterialTheme.colorScheme.error)
                             Text(tr("Tasks without a duration are estimated at 30 minutes.","所要時間がないタスクは30分と推定します。"),style=MaterialTheme.typography.bodySmall)
                         }
                     }
                   }
-                }else LazyColumn(Modifier.fillMaxSize(),contentPadding=PaddingValues(start=20.dp,end=20.dp,top=16.dp,bottom=36.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
+                }else LazyColumn(Modifier.fillMaxSize().secretaryArrival(),contentPadding=PaddingValues(start=20.dp,end=20.dp,top=16.dp,bottom=36.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
                     item{
                         val count=current.slots.size
-                        Text(if(count>0)tr("Ready to apply","適用できます")else tr("No changes to apply","適用する変更はありません"),style=MaterialTheme.typography.headlineSmall)
-                        Text(if(count>0)tr("Tap Apply plan at the top to save these proposed times to your calendar. Your protected tasks will stay unchanged.","上部の「計画を適用」を押すと、提案された時刻がカレンダーに保存されます。固定タスクは変更されません。")else tr("Your calendar has not changed. Apply plan is disabled because no new tasks fit. Review the reason below, adjust settings, or keep your schedule.","カレンダーは変更されていません。追加可能なタスクがないため適用できません。下の理由を確認し、設定を調整するか、現在の予定を維持してください。"),style=MaterialTheme.typography.bodyMedium)
+                        Text(if(count>0)tr("Ready to apply","適用できます")else tr("Ready to confirm","確認できます"),style=MaterialTheme.typography.headlineSmall)
+                        Text(if(count>0)tr("Tap Apply plan at the top to save these proposed times to your calendar. Your protected tasks will stay unchanged.","上部の「計画を適用」を押すと、提案された時刻がカレンダーに保存されます。固定タスクは変更されません。")else tr("No additional tasks fit. Apply plan to confirm your existing schedule and finish planning without moving tasks.","追加できるタスクがありません。計画を適用すると、タスクを移動せず現在の予定を確定できます。"),style=MaterialTheme.typography.bodyMedium)
                         Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
                             OutlinedButton(onClick={preview=null}){Text(tr("Adjust settings","設定を調整"))}
-                            if(count==0)TextButton(onClick=keepSchedule){Text(tr("Keep schedule","予定を維持"))}
                         }
                         Card(Modifier.fillMaxWidth()){
                             Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
@@ -187,7 +186,7 @@ internal object DailyPlanner{
                                 if(current.estimatedCount>0)Text(tr("Estimated tasks (30 min each): ","30分と推定したタスク：")+current.estimatedCount,style=MaterialTheme.typography.bodySmall)
                                 if(count==0)Text(when{
                                     current.deferred.isEmpty()->tr("No eligible flexible tasks. Timed tasks, recurring tasks, reminders, completed tasks, and active focus tasks are not moved.","対象の柔軟なタスクがありません。時刻指定、繰り返し、通知、完了済み、集中中のタスクは移動しません。")
-                                    current.fixedWork>=current.workLimit->tr("Protected work already uses the entire work budget. Keep the schedule or increase the budget only if realistic.","固定作業が作業上限に達しています。現在の予定を維持するか、無理のない範囲で上限を増やしてください。")
+                                    current.fixedWork>=current.workLimit->tr("Protected work already uses the entire work budget. Applying this plan will keep those tasks and add no more work.","固定作業が作業上限に達しています。適用しても作業は追加されず、現在の予定が維持されます。")
                                     else->tr("Flexible tasks exist, but none fit the remaining time window and work budget.","柔軟なタスクはありますが、残り時間と作業上限に収まるものがありません。")
                                 },color=MaterialTheme.colorScheme.error)
                             }
@@ -196,7 +195,7 @@ internal object DailyPlanner{
                     item{Text(tr("Protected tasks · unchanged","固定タスク・変更なし")+" ("+current.fixedTasks.size+")",style=MaterialTheme.typography.titleMedium)}
                     items(current.fixedTasks,key={"fixed:"+it.id}){task->Text((task.time?.toString()?.plus(" · ")?:"")+task.displayTitle()+" · "+minutesLabel(task.minutes.takeIf{it>0}?:30),style=MaterialTheme.typography.bodyMedium)}
                     item{Text(tr("Proposed additions","追加提案")+" ("+current.slots.size+")",style=MaterialTheme.typography.titleMedium)}
-                    items(current.slots){slot->
+                    items(current.slots,key={"new:"+it.task.id}){slot->
                         ElevatedCard(Modifier.fillMaxWidth()){
                             Row(Modifier.padding(16.dp),horizontalArrangement=Arrangement.spacedBy(16.dp)){
                                 Text(DailyPlanner.label(slot.start)+"\n"+DailyPlanner.label(slot.start+slot.minutes),color=MaterialTheme.colorScheme.primary)
