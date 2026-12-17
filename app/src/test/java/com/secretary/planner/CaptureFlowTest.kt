@@ -35,4 +35,9 @@ class CaptureFlowTest {
 // Robolectric does not run the merged AndroidX Startup provider on this test path.
 class CaptureTestApp : android.app.Application(), androidx.work.Configuration.Provider {
     override val workManagerConfiguration = androidx.work.Configuration.Builder().build()
+    override fun onCreate() {
+        super.onCreate()
+        // Navigation tests exercise unrelated screens; suppress the daily auto-launch.
+        DeviceFeatures.prefs(this).edit().putBoolean("morningRoutine", false).commit()
+    }
 }
