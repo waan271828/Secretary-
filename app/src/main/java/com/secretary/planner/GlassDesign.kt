@@ -100,7 +100,7 @@ import java.util.Locale
         }
         val interaction=remember{MutableInteractionSource()}
         IconButton(onClick=onPlay,enabled=enabled,interactionSource=interaction,modifier=Modifier.size(56.dp).secretaryPress(interaction)){
-            Icon(if(running)Icons.Outlined.Pause else Icons.Outlined.PlayArrow,tr(if(running)"Pause"else "Play",if(running)"一時停止"else "開始"),Modifier.size(34.dp),tint=if(enabled)c.onSurface else c.onSurface.copy(alpha=.38f))
+            SecretaryPlayIcon(running,Modifier.size(34.dp),tint=if(enabled)c.onSurface else c.onSurface.copy(alpha=.38f),playLabel=tr("Play","開始"))
         }
     }
 }
