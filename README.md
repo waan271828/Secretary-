@@ -5,7 +5,7 @@
 <p align="center">A personal planner for Android — organize your day, focus, and move toward your goals.</p>
 <p align="center"><a href="README.md">English</a> · <a href="README.zh-CN.md">简体中文</a> · <a href="README.ja.md">日本語</a> · <a href="README.ru.md">Русский</a></p>
 
-> Version 0.31.0 adds responsive buttons, directional navigation, swipe feedback and smoother focus controls.
+> Version 0.32.0 introduces a new visual style across all themes and three levels of touch feedback. Find them in Settings → Appearance & language.
 
 ## Focus timer
 

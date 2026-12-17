@@ -379,15 +379,15 @@ class TodayWidget:AppWidgetProvider(){
                         .putExtra(Settings.EXTRA_APP_PACKAGE,c.packageName))
                 }
             }){Text(tr("Allow notifications","通知を許可"))}
-            Row(verticalAlignment=Alignment.CenterVertically){Text(tr("Task & reminder notifications","タスク・リマインダー通知"),Modifier.weight(1f));Switch(task,{task=it;save()})}
-            Row(verticalAlignment=Alignment.CenterVertically){Text(tr("Focus timer alarm","集中タイマーアラーム"),Modifier.weight(1f));Switch(focus,{focus=it;save()})}
+            Row(verticalAlignment=Alignment.CenterVertically){Text(tr("Task & reminder notifications","タスク・リマインダー通知"),Modifier.weight(1f));TouchSwitch(task,{task=it;save()})}
+            Row(verticalAlignment=Alignment.CenterVertically){Text(tr("Focus timer alarm","集中タイマーアラーム"),Modifier.weight(1f));TouchSwitch(focus,{focus=it;save()})}
             Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                GlassTonalButton(onClick={DeviceFeatures.testAlarm(c)},enabled=permission,modifier=Modifier.weight(1f)){Text(tr("Test sound","音のテスト"))}
-                GlassTonalButton(onClick={DeviceFeatures.alarmSettings(c)},modifier=Modifier.weight(1f)){Text(tr("Sound settings","音の設定"))}
+                TonalAction(onClick={DeviceFeatures.testAlarm(c)},enabled=permission,modifier=Modifier.weight(1f)){Text(tr("Test sound","音のテスト"))}
+                TonalAction(onClick={DeviceFeatures.alarmSettings(c)},modifier=Modifier.weight(1f)){Text(tr("Sound settings","音の設定"))}
             }
-            Row(verticalAlignment=Alignment.CenterVertically){Text(tr("Background sync","バックグラウンド同期"),Modifier.weight(1f));Switch(bg,{bg=it;save()})}
+            Row(verticalAlignment=Alignment.CenterVertically){Text(tr("Background sync","バックグラウンド同期"),Modifier.weight(1f));TouchSwitch(bg,{bg=it;save()})}
             Text(tr("Background sync is approximate (15 minutes or longer). Exact alarms require Android permission; without it alerts may be delayed.","バックグラウンド同期は約15分以上の間隔です。正確な通知には権限が必要です。"),style=MaterialTheme.typography.bodySmall)
-            if(Build.VERSION.SDK_INT>=31&&!exact)GlassTonalButton(onClick={runCatching{settings.launch(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,Uri.parse("package:"+c.packageName)))}}){Text(tr("Allow exact alarms","正確なアラームを許可"))}
+            if(Build.VERSION.SDK_INT>=31&&!exact)TonalAction(onClick={runCatching{settings.launch(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,Uri.parse("package:"+c.packageName)))}}){Text(tr("Allow exact alarms","正確なアラームを許可"))}
             HourSettings(c,"quietStart","quietEnd","Quiet hours",0,0)
             Text(tr("Home screen widgets","ホーム画面のウィジェット"),style=MaterialTheme.typography.titleMedium)
             SecretaryWidgets.PinControls(c)

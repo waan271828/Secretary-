@@ -82,7 +82,7 @@ internal class AiSharedSession{
     fun effective(id:String,ordinary:Set<AiScope>)=(ordinary-AiScope.SHARED_MEMORY)+(if(approved(id))setOf(AiScope.SHARED_MEMORY)else emptySet())
 }
 @Composable internal fun SettingsLink(icon:ImageVector,title:String,subtitle:String,onClick:()->Unit){
-    Surface(onClick=onClick,modifier=Modifier.fillMaxWidth().secretaryGlass(RoundedCornerShape(20.dp)),shape=RoundedCornerShape(20.dp),color=androidx.compose.ui.graphics.Color.Transparent){
+    Surface(onClick=onClick,modifier=Modifier.fillMaxWidth().tonalSurface(RoundedCornerShape(20.dp)),shape=RoundedCornerShape(20.dp),color=androidx.compose.ui.graphics.Color.Transparent){
         Row(Modifier.padding(15.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(14.dp)){
             Icon(icon,null,tint=MaterialTheme.colorScheme.primary,modifier=Modifier.size(24.dp))
             Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)){
@@ -96,7 +96,7 @@ internal class AiSharedSession{
 @Composable internal fun SettingToggle(title:String,subtitle:String,value:Boolean,onChange:(Boolean)->Unit){
     Row(Modifier.fillMaxWidth().padding(vertical=4.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)){
         Column(Modifier.weight(1f)){Text(title,style=MaterialTheme.typography.titleMedium);Text(subtitle,style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)}
-        Switch(value,onChange)
+        TouchSwitch(value,onChange)
     }
 }
 @Composable internal fun SettingsHub(close:()->Unit,open:(String)->Unit,connected:Boolean){

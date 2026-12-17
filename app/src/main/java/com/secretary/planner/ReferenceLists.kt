@@ -116,7 +116,7 @@ internal fun newReferenceItem(list:String,listId:String,title:String,english:Str
             OutlinedTextField(query,{query=it},modifier=Modifier.fillMaxWidth().padding(horizontal=18.dp),singleLine=true,shape=RoundedCornerShape(24.dp),placeholder={Text(tr("Find an item","項目を検索"))},leadingIcon={Icon(Icons.Default.Search,null)},trailingIcon={if(query.isNotBlank())MotionIconButton(onClick={query=""}){Icon(Icons.Default.Close,tr("Clear","クリア"))}})
             Row(Modifier.fillMaxWidth().padding(horizontal=18.dp,vertical=6.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween){
                 Text(tr("Show completed","完了済みを表示"),style=MaterialTheme.typography.bodyMedium)
-                Switch(showDone,{showDone=it})
+                TouchSwitch(showDone,{showDone=it})
             }
             LazyColumn(Modifier.weight(1f).fillMaxWidth(),contentPadding=PaddingValues(start=18.dp,end=18.dp,bottom=28.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
                 if(visible.isEmpty())item{Text(tr("No items to show","表示する項目がありません"),modifier=Modifier.padding(12.dp),color=MaterialTheme.colorScheme.onSurfaceVariant)}

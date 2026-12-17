@@ -6,8 +6,6 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Analytics
-import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -60,26 +58,6 @@ internal object ObsidianMarkdown {
         appendLine()
         appendLine("## Unscheduled")
         state.tasks.filter{it.isActionable()&&it.unscheduled&&!it.reminder&&!it.extra.archived&&!it.isDone(it.date)&&!it.isSkipped(it.date)}.forEach{appendLine("- [ ] ${clean(it.title)}")}
-    }
-}
-
-@Composable internal fun HomeStatistics(stats:AnalyticsDay,open:()->Unit){
-    ElevatedCard(onClick=open,modifier=Modifier.fillMaxWidth()){
-        Column(Modifier.padding(14.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
-            Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                Icon(Icons.Outlined.Analytics,null,tint=MaterialTheme.colorScheme.primary)
-                Text(tr("Today's statistics","今日の統計"),Modifier.weight(1f),style=MaterialTheme.typography.titleMedium)
-                Icon(Icons.Outlined.ChevronRight,tr("Statistics","統計"))
-            }
-            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                listOf(tr("Focus time","集中時間") to minutesLabel(stats.focus),tr("Rest time","休憩時間") to minutesLabel(stats.recordedRest),tr("Completed","完了") to stats.completed.toString()).forEach{(label,value)->
-                    Column(Modifier.weight(1f)){
-                        Text(value,style=MaterialTheme.typography.titleLarge)
-                        Text(label,style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                }
-            }
-        }
     }
 }
 

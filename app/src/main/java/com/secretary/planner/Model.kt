@@ -77,6 +77,11 @@ data class Task(val id: String = UUID.randomUUID().toString(), val title: String
         return copy(completed = if (isDone(day)) completed - day else completed + day)
     }
 }
+// Undo the exact change shown in the snackbar. A later habit count or edit must win.
+// Keep sync-only row metadata the server supplied in the meantime.
+internal fun Task.undoToggle(before: Task, after: Task): Task? =
+    if (before.id == id && sameRevision(after)) before.copy(source = source) else null
+
 internal fun Task.skippedOneOff() = repeat==Repeat.NONE && isSkipped(date)
 
 // A successful Sheets push can replace the raw row while the editor is open.

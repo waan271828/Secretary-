@@ -105,14 +105,14 @@ internal object WeeklyPlanner {
                         Text(start.toString()+" — "+start.plusDays(6),style=MaterialTheme.typography.titleMedium)
                         Text(tr("Protect uninterrupted work. Assign dates, not start or finish times. Timed appointments, recurring tasks, reminders and existing rest stay unchanged.","時間制限のない作業を確保します。時刻ではなく日付を割り当てます。時刻指定、繰り返し、通知、休憩は変更しません。"))
                         Text(tr("Daily time budget","一日の時間予算")+": "+minutesLabel(budget.toInt()))
-                        Slider(budget,{budget=it},valueRange=60f..720f,steps=21)
+                        TouchSlider(budget,{budget=it},valueRange=60f..720f,steps=21)
                         Text(tr("Expected energy","予想活力")+": "+energy.toInt()+"/10")
-                        Slider(energy,{energy=it},valueRange=1f..10f,steps=8)
+                        TouchSlider(energy,{energy=it},valueRange=1f..10f,steps=8)
                         Text(tr("Recovery reserve","回復時間の確保")+": "+minutesLabel(recovery.toInt()))
-                        Slider(recovery,{recovery=it},valueRange=0f..120f,steps=7)
+                        TouchSlider(recovery,{recovery=it},valueRange=0f..120f,steps=7)
                         Row(verticalAlignment=Alignment.CenterVertically){
                             Text(tr("Allow two main priorities","主な優先事項を2件まで許可"),Modifier.weight(1f))
-                            Switch(two,{two=it})
+                            TouchSwitch(two,{two=it})
                         }
                         Text(tr("Daily check-ins override expected energy. Low sleep reduces capacity. Durations are estimates, not countdowns.","日々の記録を優先し、睡眠不足では作業量を減らします。所要時間は目安です。"),style=MaterialTheme.typography.bodySmall)
                     }

@@ -2,6 +2,14 @@
 
 Historical release notes below describe each release at its time, not current limitations.
 
+## v0.32.0 — New look and touch feedback
+
+- A shared visual style for light, dark and system modes, all five accent palettes and Android dynamic colors. Removed the Ocean glass shortcut. Saved color choices are kept.
+- Today combines daily progress, focus and rest in one card. Refined the calendar, timer, workspace, editors, widgets and AI message field.
+- Choose Off, Essential or Full in Settings → Appearance & language → Touch feedback. Android controls the physical response. Timer alarms remain separate.
+- Protect later edits and habit progress when undoing a completion. Validate restored timer settings, handle invalid saved cycles and avoid pausing a newly started break on a late tap.
+- Use the selected palette on the first frame. Fit long timer values to narrow windows and avoid pinning tall cards on compact screens.
+
 ## v0.31.0 — Motion and touch feedback
 
 - Buttons and chips compress on contact. Tabs glide between destinations, and the calendar and guide follow the direction of travel.

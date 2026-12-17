@@ -142,11 +142,11 @@ internal object DailyPlanner{
                   }
                   item{Column{
                     Text(tr("Base work budget","基本作業時間")+": "+minutesLabel(budget.toInt()),style=MaterialTheme.typography.titleMedium)
-                    Slider(budget,{budget=it},valueRange=60f..720f,steps=21)
+                    TouchSlider(budget,{budget=it},valueRange=60f..720f,steps=21)
                   }}
                   item{Column{
                     Text(tr("Energy","活力")+": "+energy.toInt()+"/10",style=MaterialTheme.typography.titleMedium)
-                    Slider(energy,{energy=it},valueRange=1f..10f,steps=8)
+                    TouchSlider(energy,{energy=it},valueRange=1f..10f,steps=8)
                   }}
                   item{
                     Row(verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){
@@ -154,7 +154,7 @@ internal object DailyPlanner{
                             Text(tr("Goal-aware planning","目標を考慮した計画"),style=MaterialTheme.typography.titleMedium)
                             Text(tr("Prefer unfinished goal areas when deadlines and priorities are equal.","期限と優先度が同じ場合に未達成の目標分野を優先します。"),style=MaterialTheme.typography.bodySmall)
                         }
-                        Switch(goalAware,{goalAware=it})
+                        TouchSwitch(goalAware,{goalAware=it})
                     }
                   }
                   item{

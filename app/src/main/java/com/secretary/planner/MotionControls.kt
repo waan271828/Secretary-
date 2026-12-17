@@ -3,6 +3,7 @@ package com.secretary.planner
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -37,7 +38,9 @@ internal fun MotionOutlinedButton(
     content: @Composable RowScope.() -> Unit
 ) {
     val source = remember { MutableInteractionSource() }
-    OutlinedButton(onClick, modifier.secretaryPress(source), enabled, interactionSource = source, content = content)
+    OutlinedButton(onClick, modifier.secretaryPress(source), enabled, border = null,
+        colors = ButtonDefaults.outlinedButtonColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+            contentColor = MaterialTheme.colorScheme.onSurface), interactionSource = source, content = content)
 }
 
 @Composable
@@ -64,6 +67,12 @@ internal fun MotionFilterChip(
     modifier: Modifier = Modifier, enabled: Boolean = true, leadingIcon: (@Composable () -> Unit)? = null
 ) {
     val source = remember { MutableInteractionSource() }
-    FilterChip(selected, onClick, label, modifier.secretaryPress(source), enabled = enabled,
+    val feedback = rememberFeedback()
+    val colors = MaterialTheme.colorScheme
+    FilterChip(selected, { feedback.play(Cue.Select); onClick() }, label, modifier.secretaryPress(source),
+        enabled = enabled, shape = CircleShape, border = null,
+        colors = FilterChipDefaults.filterChipColors(containerColor = colors.surfaceContainerHigh,
+            selectedContainerColor = colors.primary, selectedLabelColor = colors.onPrimary,
+            selectedLeadingIconColor = colors.onPrimary),
         leadingIcon = leadingIcon, interactionSource = source)
 }

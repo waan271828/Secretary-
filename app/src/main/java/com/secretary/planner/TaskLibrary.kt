@@ -3,8 +3,6 @@ package com.secretary.planner
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.*
@@ -49,7 +47,7 @@ internal fun libraryResults(tasks:List<Task>,query:String,list:String?,filter:Li
 @OptIn(ExperimentalFoundationApi::class)
 @Composable internal fun TaskLibrary(tasks:List<Task>,pending:Set<String>,modifier:Modifier=Modifier,reset:Int=0,categories:List<TaskCategory> = emptyList(),edit:(Task)->Unit,openDay:(Task)->Unit,remove:(Task)->Unit,toggle:(Task)->Unit,skip:(Task,LocalDate)->Unit,restoreSkipped:(Task,LocalDate)->Unit){
     val tools=LocalTaskTools.current
-    val haptic=LocalHapticFeedback.current
+    val haptic=rememberFeedback()
     var query by rememberSaveable(reset){mutableStateOf("")}
     var list by rememberSaveable(reset){mutableStateOf<String?>(null)}
     var filter by rememberSaveable(reset){mutableStateOf(LibraryFilter.ACTIVE)}
@@ -68,10 +66,13 @@ internal fun libraryResults(tasks:List<Task>,query:String,list:String?,filter:Li
     }
     Column(modifier.fillMaxSize()){
         Column(Modifier.fillMaxWidth().padding(horizontal=18.dp,vertical=10.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
-            OutlinedTextField(query,{query=it},modifier=Modifier.fillMaxWidth(),singleLine=true,
+            TextField(query,{query=it},modifier=Modifier.fillMaxWidth(),singleLine=true,
                 keyboardOptions=androidx.compose.foundation.text.KeyboardOptions(imeAction=androidx.compose.ui.text.input.ImeAction.Search),
                 keyboardActions=androidx.compose.foundation.text.KeyboardActions(onSearch={focusManager.clearFocus()}),
-                shape=RoundedCornerShape(20.dp),placeholder={Text(tr("Search tasks","タスクを検索"))},leadingIcon={Icon(Icons.Default.Search,null)},trailingIcon={if(query.isNotBlank())MotionIconButton(onClick={query=""}){Icon(Icons.Default.Close,tr("Clear search","検索を消去"))}})
+                colors=TextFieldDefaults.colors(
+                    unfocusedContainerColor=MaterialTheme.colorScheme.surfaceContainerLow,focusedContainerColor=MaterialTheme.colorScheme.surfaceContainerLow,
+                    unfocusedIndicatorColor=androidx.compose.ui.graphics.Color.Transparent,focusedIndicatorColor=androidx.compose.ui.graphics.Color.Transparent),
+                shape=RoundedCornerShape(30.dp),placeholder={Text(tr("Search tasks","タスクを検索"))},leadingIcon={Icon(Icons.Default.Search,null)},trailingIcon={if(query.isNotBlank())MotionIconButton(onClick={query=""}){Icon(Icons.Default.Close,tr("Clear search","検索を消去"))}})
             Row(horizontalArrangement=Arrangement.spacedBy(8.dp),verticalAlignment=Alignment.CenterVertically){
                 Box(Modifier.weight(1f)){
                     MotionOutlinedButton(onClick={listsOpen=true},modifier=Modifier.fillMaxWidth()){
@@ -106,9 +107,9 @@ internal fun libraryResults(tasks:List<Task>,query:String,list:String?,filter:Li
                 val skipped=task.isSkipped(day)
                 val canSkip=task.isActionable()&&!task.extra.archived&&!task.isDone(day)&&!skipped&&
                     (task.occurs(day)||task.unscheduled)
-                Surface(shape=RoundedCornerShape(22.dp),color=if(task.reminder)MaterialTheme.colorScheme.surfaceContainerHighest else MaterialTheme.colorScheme.surfaceContainer,modifier=rowMotion().fillMaxWidth().combinedClickable(onClick={edit(task)},
+                Surface(shape=RoundedCornerShape(22.dp),color=if(task.reminder)MaterialTheme.colorScheme.surfaceContainerHighest else MaterialTheme.colorScheme.surfaceContainerLow,modifier=rowMotion().fillMaxWidth().combinedClickable(onClick={edit(task)},
                     onLongClickLabel=tr("Task options","タスクのオプション"),
-                    onLongClick={haptic.performHapticFeedback(HapticFeedbackType.LongPress);menu=true})){
+                    onLongClick={haptic.play(Cue.Hold);menu=true})){
                     Row(Modifier.padding(14.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
                         Icon(if(libraryCompleted(task))Icons.Default.CheckCircle else if(task.reminder)Icons.Default.NotificationsNone else if(task.repeat!=Repeat.NONE)Icons.Default.Repeat else Icons.Default.RadioButtonUnchecked,null,tint=MaterialTheme.colorScheme.primary)
                         Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)){

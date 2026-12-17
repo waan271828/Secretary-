@@ -6,7 +6,7 @@ import org.json.JSONArray
 
 internal object PlannerBackup {
     // No auth tokens, sync credentials, chat data, biometric flags or running deadlines.
-    private val settings=setOf("theme","accent","dynamic","language","compactTasks","times","categories","hiddenCategories",
+    private val settings=setOf("theme","accent","touchFeedback","dynamic","language","compactTasks","times","categories","hiddenCategories",
         "workingStart","workingEnd","quietStart","quietEnd","minimal","adaptiveEnabled","proactiveSuggestions","autoBreak")
     private fun allowed(group:String,k:String)=when(group){
         "settings"->k in settings || k.startsWith("preset:")
@@ -34,14 +34,23 @@ internal object PlannerBackup {
             for(k in o.keys()){
                 require(allowed(group,k))
                 when {
-                    k=="hiddenCategories" -> o.getJSONArray(k)
+                    k=="hiddenCategories" -> {
+                        val values=o.getJSONArray(k)
+                        require((0 until values.length()).all{values.get(it) is String})
+                    }
+                    k=="touchFeedback" -> require(FeedbackMode.entries.any{it.name==o.get(k)})
                     k.startsWith("activity:") -> ActivityEntry.from(JSONObject(o.getString(k)))
                     k in setOf("dynamic","compactTasks","minimal","adaptiveEnabled","proactiveSuggestions","autoBreak") || k.startsWith("enabled:") -> require(o.get(k) is Boolean)
                     k in setOf("theme","accent","language","times","categories") || k.startsWith("priorities:") -> require(o.get(k) is String)
                     else -> {
                         val n=o.get(k)
                         require(n is Int && n>=0)
-                        if(k in setOf("focus","short","long","cycle","defaultFocus")||k.startsWith("preset:"))require(n in 1..180)
+                        when {
+                            k=="cycle" -> require(n in 1..12)
+                            k=="short" -> require(n in 1..60)
+                            k=="long" -> require(n in 1..120)
+                            k=="focus" || k=="defaultFocus" || k.startsWith("preset:") -> require(n in 1..180)
+                        }
                         if(k in setOf("workingStart","workingEnd","quietStart","quietEnd"))require(n<=24)
                     }
                 }

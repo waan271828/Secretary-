@@ -6,6 +6,7 @@ import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.Undo
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -14,9 +15,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -33,7 +32,7 @@ internal fun SwipeTask(
 ) {
     val currentToggle by rememberUpdatedState(toggle)
     val currentTools by rememberUpdatedState(tools)
-    val haptic = LocalHapticFeedback.current
+    val haptic = rememberFeedback()
     val scope = rememberCoroutineScope()
     val settle = remember { Animatable(0f) }
     var returnJob by remember { mutableStateOf<Job?>(null) }
@@ -74,8 +73,7 @@ internal fun SwipeTask(
             // Re-grab a moving row at its current location without inheriting its action.
             contact = resistedDrag(distance, done) + origin * (1f - abs(distance) * 2f).coerceAtLeast(0f)
             val next = swipeAction(distance, done)
-            if (next != action && next != SwipeAction.None)
-                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            if (next != action) haptic.play(if (next == SwipeAction.None) Cue.Disarm else Cue.Arm)
             action = next
         }
     }
@@ -91,7 +89,7 @@ internal fun SwipeTask(
             scaleY = scaleX
             translationX = sign * (amount * 42.dp.toPx() - size.width / 2)
         }
-        Icon(if (done) Icons.Outlined.Undo else Icons.Outlined.CheckCircle, null,
+        Icon(if (done) Icons.AutoMirrored.Outlined.Undo else Icons.Outlined.CheckCircle, null,
             Modifier.align(AbsoluteAlignment.CenterLeft).then(reveal(1)).size(26.dp), tint = colors.primary)
         if (!done) Icon(Icons.Outlined.Schedule, null,
             Modifier.align(AbsoluteAlignment.CenterRight).then(reveal(-1)).size(26.dp), tint = colors.primary)

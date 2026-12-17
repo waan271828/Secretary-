@@ -121,7 +121,16 @@ class ScreenReviewTest {
                 expect("Quick add")
                 scenario.onActivity { appTheme="dark" }
                 picture("today-dark")
-                scenario.onActivity { appTheme="system" }
+                val savedAccent=accentChoice
+                val savedDynamic=dynamicPalette
+                for(palette in secretaryPalettes) {
+                    for(mode in listOf("light","dark")) {
+                        scenario.onActivity { dynamicPalette=false; accentChoice=palette.id; appTheme=mode }
+                        expect("Quick add")
+                        picture("palette-"+palette.id+"-"+mode)
+                    }
+                }
+                scenario.onActivity { appTheme="system"; dynamicPalette=savedDynamic; accentChoice=savedAccent }
                 val selected = topTitle()
                 tab("Done")
                 expect("Undo")
@@ -152,6 +161,11 @@ class ScreenReviewTest {
                 icon("Settings")
                 expect("Planning & focus")
                 assertFalse(device.hasObject(By.text("Task categories")))
+                tab("Appearance & language")
+                expect("Appearance")
+                assertFalse(device.hasObject(By.textContains("Ocean glass")))
+                picture("appearance")
+                icon("Back")
                 tab("Planning & focus")
                 expect("Add category")
                 expect("Planning & focus")

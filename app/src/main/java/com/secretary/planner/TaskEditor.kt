@@ -130,8 +130,8 @@ import java.util.Locale
     val focus = remember { FocusRequester() }
     Dialog(onDismissRequest={close()},properties=DialogProperties(usePlatformDefaultWidth=false,decorFitsSystemWindows=true)){
         Surface(Modifier.fillMaxWidth().heightIn(max=(LocalConfiguration.current.screenHeightDp.dp-32.dp).coerceAtLeast(120.dp)).fillMaxHeight().safeDrawingPadding().imePadding(),color=MaterialTheme.colorScheme.background){
-            Scaffold(modifier=Modifier.fillMaxSize().secretaryArrival(),contentWindowInsets=WindowInsets(0,0,0,0),
-                topBar={TopAppBar(windowInsets=WindowInsets(0,0,0,0),title={Text(if(task==null)tr("New item","新規項目") else tr("Edit item","項目を編集"),fontWeight=FontWeight.SemiBold)},
+            Scaffold(modifier=Modifier.fillMaxSize().colorWash().secretaryArrival(),containerColor=androidx.compose.ui.graphics.Color.Transparent,contentColor=MaterialTheme.colorScheme.onSurface,contentWindowInsets=WindowInsets(0,0,0,0),
+                topBar={TopAppBar(colors=TopAppBarDefaults.topAppBarColors(containerColor=androidx.compose.ui.graphics.Color.Transparent),windowInsets=WindowInsets(0,0,0,0),title={Text(if(task==null)tr("New item","新規項目") else tr("Edit item","項目を編集"),fontWeight=FontWeight.SemiBold)},
                     navigationIcon={MotionIconButton(onClick={close()}){Icon(Icons.Default.Close,tr("Close","閉じる"))}},
                     actions={MotionButton(enabled=valid,onClick={submit()},modifier=Modifier.padding(end=12.dp)){Text(tr("Save","保存"))}})}
             ){padding->
@@ -198,7 +198,7 @@ import java.util.Locale
                         }
                         Row(verticalAlignment=Alignment.CenterVertically) {
                             Text(tr("Exclude from suggestions","提案から除外"),Modifier.weight(1f))
-                            Switch(exclude,{exclude=it})
+                            TouchSwitch(exclude,{exclude=it})
                         }
                     }
                     EditorGroup(tr("Category","カテゴリ"),Icons.Default.Label){

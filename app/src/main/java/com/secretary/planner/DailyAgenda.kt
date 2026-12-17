@@ -16,8 +16,6 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.*
@@ -45,8 +43,8 @@ private fun durationText(minutes: Int): String {
 @Composable
 internal fun AgendaBreakCard(rest: AgendaBreak, onDone: () -> Unit, onSkip: () -> Unit, modifier: Modifier = Modifier) {
     var menu by remember { mutableStateOf(false) }
-    val haptic=LocalHapticFeedback.current
-    val openOptions = { haptic.performHapticFeedback(HapticFeedbackType.LongPress);menu=true }
+    val haptic=rememberFeedback()
+    val openOptions = { haptic.play(Cue.Hold);menu=true }
     val dark = MaterialTheme.colorScheme.background.luminance() < .35f
     val background = if (dark) Color(0xFF164D34) else Color(0xFFCBF3D8)
     val foreground = if (dark) Color(0xFFCBF3D8) else Color(0xFF10492D)
@@ -95,7 +93,7 @@ private fun ProgressPercent(value: () -> Float, ink: Color) {
 
 @Composable
 internal fun DaySummary(
-    day: LocalDate, tasks: List<Task>, checkedIn: Boolean, reviewed: Boolean,
+    day: LocalDate, tasks: List<Task>, stats: AnalyticsDay, upcoming: Task?, checkedIn: Boolean, reviewed: Boolean,
     routine: () -> Unit, statistics: () -> Unit
 ) {
     val remaining = tasks.filterNot { it.isDone(day) }
@@ -110,23 +108,11 @@ internal fun DaySummary(
     ).joinToString("  ·  ")
 
     val colors = MaterialTheme.colorScheme
-    Column(Modifier.fillMaxWidth().secretaryGlass(RoundedCornerShape(20.dp)).padding(horizontal=12.dp,vertical=6.dp)) {
-        Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
-            Column(Modifier.weight(1f)) {
-                val count = remaining.size
-                Text(when {
-                    tasks.isEmpty() -> tr("Open day","予定なし")
-                    count==0 -> tr("All done","すべて完了")
-                    count==1 -> tr("1 task left","残り1件")
-                    else -> tr("Remaining","残り")+" · "+count
-                },style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold)
-                Text(detail.ifBlank {
-                    if(tasks.isEmpty()) tr("Tap + to add a task","＋でタスクを追加")
-                    else tr("Completed","完了")+" $done / ${tasks.size}"
-                },style=MaterialTheme.typography.bodySmall,color=colors.onSurfaceVariant)
-            }
+    Column(Modifier.fillMaxWidth().tonalSurface().padding(horizontal=14.dp,vertical=10.dp)) {
+        Row(Modifier.fillMaxWidth().clickable(role=Role.Button,onClick=statistics),
+            verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
             val ink = colors.primary
-            Box(Modifier.size(52.dp).clip(CircleShape).clickable(role=Role.Button,onClick=statistics)
+            Box(Modifier.size(56.dp).clip(CircleShape)
                 .semantics {
                     contentDescription=tr("Statistics","統計")
                     stateDescription=tr("Completed","完了")+" $done / ${tasks.size}"
@@ -138,15 +124,29 @@ internal fun DaySummary(
                 }
                 ProgressPercent({ progress }, ink)
             }
+            Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)) {
+                Text(when {
+                    tasks.isEmpty() -> tr("Open day","予定なし")
+                    remaining.isEmpty() -> tr("All done","すべて完了")
+                    else -> tr("Completed","完了")+" $done / ${tasks.size}"
+                },style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.SemiBold)
+                Text(tr("Focus time","集中時間")+" "+durationText(stats.focus)+"  ·  "+
+                    tr("Rest time","休憩時間")+" "+durationText(stats.recordedRest),
+                    style=MaterialTheme.typography.bodySmall,color=colors.onSurfaceVariant)
+            }
+            Icon(Icons.Outlined.ChevronRight,null,tint=colors.onSurfaceVariant)
         }
-        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceAround) {
-            MotionTextButton(onClick=routine) {
-                Icon(if (checkedIn && reviewed) Icons.Outlined.CheckCircle else Icons.Outlined.AutoAwesome,null,Modifier.size(18.dp))
+        Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                if (detail.isNotBlank()) Text(detail,style=MaterialTheme.typography.labelMedium,color=colors.onSurfaceVariant)
+                if (upcoming!=null) Text("${upcoming.time}  ${upcoming.displayTitle()}",maxLines=1,
+                    overflow=TextOverflow.Ellipsis,style=MaterialTheme.typography.labelMedium)
+                if (tasks.isEmpty()) Text(tr("Tap + to add a task","＋でタスクを追加"),style=MaterialTheme.typography.bodySmall)
+            }
+            MotionTextButton(onClick=routine,contentPadding=PaddingValues(horizontal=6.dp)) {
+                Icon(if (checkedIn && reviewed) Icons.Outlined.CheckCircle else Icons.Outlined.AutoAwesome,null,Modifier.size(17.dp))
                 Spacer(Modifier.width(6.dp))
                 Text(tr("Daily routine","毎日のルーティン"))
-            }
-            MotionTextButton(onClick=statistics) {
-                Text(tr("Statistics","統計"))
             }
         }
     }
@@ -166,23 +166,27 @@ internal fun DoNowCard(
     val detail = listOfNotNull(whenLabel, task.time?.toString(),task.minutes.takeIf { it>0 }?.let(::durationText),
         if(task.dailyHabit()) tr("Streak","連続日数")+" "+task.streak(LocalDate.now()).current else null)
         .joinToString("  ·  ")
-    val primary = MaterialTheme.colorScheme.primary
-    val base = if (primary.luminance() > .2f) lerp(primary, Color(0xFF10203D), .52f) else primary
-    val ink = Color.White
-    val gradient = Brush.linearGradient(listOf(lerp(base, Color(0xFF111843), .47f), base))
-    Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(gradient)) {
+    val colors = MaterialTheme.colorScheme
+    val ink = colors.onSurface
+    Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(30.dp)).colorWash(featured=true)) {
         Canvas(Modifier.matchParentSize()) {
-            val origin = Offset(size.width * .94f, -size.height * .26f)
-            repeat(8) { i ->
-                drawCircle(ink.copy(alpha=.085f), size.height * (.7f + .094f*i), origin, style=Stroke(1.dp.toPx()))
+            val w = size.width
+            val h = size.height
+            val ribbon = Path().apply {
+                moveTo(w*.27f,h)
+                cubicTo(w*.72f,h*.98f,w*.67f,-h*.1f,w*1.04f,h*.28f)
+                lineTo(w*1.04f,h*.64f)
+                cubicTo(w*.78f,h*.16f,w*.79f,h*1.06f,w*.27f,h)
+                close()
             }
+            drawPath(ribbon,Brush.horizontalGradient(listOf(Color.Transparent,colors.primary.copy(.09f),colors.tertiary.copy(.14f))))
         }
-        Column(Modifier.padding(horizontal=16.dp,vertical=10.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
+        Column(Modifier.padding(start=18.dp,end=14.dp,top=14.dp,bottom=12.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment=Alignment.CenterVertically) {
                 Column(Modifier.weight(1f).clickable(onClick=edit).heightIn(min=48.dp).secretaryArrival(task.id,1)) {
-                    Text(detail,color=ink.copy(alpha=.88f),style=MaterialTheme.typography.labelLarge)
+                    Text(detail,color=ink.copy(alpha=.82f),style=MaterialTheme.typography.labelMedium)
                     Text(task.displayTitle(),color=ink,style=MaterialTheme.typography.titleLarge,
-                        maxLines=3,overflow=TextOverflow.Ellipsis,fontWeight=FontWeight.Bold)
+                        maxLines=3,overflow=TextOverflow.Ellipsis,fontWeight=FontWeight.Medium)
                 }
                 if (skip!=null) MotionIconButton(onClick=skip) {
                     Icon(Icons.Outlined.SkipNext,tr("Suggest another task","別のタスクを提案"),tint=ink)
@@ -190,12 +194,13 @@ internal fun DoNowCard(
             }
             Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                 MotionButton(onClick=start,modifier=Modifier.weight(1.25f),contentPadding=PaddingValues(6.dp),
-                    colors=ButtonDefaults.buttonColors(containerColor=ink,contentColor=lerp(base,Color.Black,.22f))) {
+                    colors=ButtonDefaults.buttonColors(containerColor=colors.primary,contentColor=colors.onPrimary)) {
                     Icon(Icons.Outlined.PlayArrow,null,Modifier.size(20.dp))
+                    Spacer(Modifier.width(4.dp))
                     Text(tr("Start focus","集中を開始"))
                 }
                 MotionButton(onClick=complete,modifier=Modifier.weight(1f),contentPadding=PaddingValues(6.dp),
-                    colors=ButtonDefaults.buttonColors(containerColor=ink.copy(alpha=.15f),contentColor=ink)) {
+                    colors=ButtonDefaults.buttonColors(containerColor=colors.surfaceContainerLow,contentColor=ink)) {
                     Icon(Icons.Outlined.Check,null,Modifier.size(18.dp))
                     Spacer(Modifier.width(4.dp))
                     Text(tr("Done","完了"))
@@ -207,6 +212,7 @@ internal fun DoNowCard(
 
 @Composable
 internal fun ActiveSession(timer: FocusTimer, session: OpenFocus, tasks: List<Task>, open: () -> Unit) {
+    val feedback=rememberFeedback()
     val running = if (session.active) session.running else timer.running
     val seconds = if (session.active) session.elapsed else timer.remaining
     val id = if (session.active) session.taskId else timer.taskId
@@ -218,7 +224,7 @@ internal fun ActiveSession(timer: FocusTimer, session: OpenFocus, tasks: List<Ta
             Icon(Icons.Outlined.Timer,tr("Open timer","タイマーを開く"))
             Text(label,Modifier.weight(1f),maxLines=3,overflow=TextOverflow.Ellipsis)
             Text(String.format(Locale.ROOT,"%02d:%02d",seconds/60,seconds%60),fontWeight=FontWeight.Bold)
-            MotionIconButton(onClick={ if (session.active) session.toggle() else timer.startPause() }) {
+            MotionIconButton(onClick={ feedback.play(if(running) Cue.Stop else Cue.Start); if (session.active) session.toggle() else timer.startPause() }) {
                 SecretaryPlayIcon(running, Modifier.size(24.dp), playLabel=tr("Resume","再開"))
             }
         }
@@ -250,6 +256,7 @@ internal fun MonthHeader(day: LocalDate, today: LocalDate, select: (LocalDate) -
 
 @Composable
 internal fun MonthCalendar(day: LocalDate, today: LocalDate, tasks: List<Task>, select: (LocalDate) -> Unit) {
+    val feedback=rememberFeedback()
     val month = YearMonth.from(day)
     val start = month.atDay(1).dayOfWeek.value - 1
     val dates = remember(month) { (1..month.lengthOfMonth()).map { month.atDay(it) } }
@@ -257,7 +264,7 @@ internal fun MonthCalendar(day: LocalDate, today: LocalDate, tasks: List<Task>, 
         dates.filter { date -> tasks.any { it.occurs(date) && !it.isDone(date) } }.toSet()
     }
     val colors = MaterialTheme.colorScheme
-    Column(Modifier.fillMaxWidth().secretaryGlass(RoundedCornerShape(22.dp)).padding(6.dp)) {
+    Column(Modifier.fillMaxWidth().tonalSurface(RoundedCornerShape(22.dp)).padding(6.dp)) {
         Row {
             val names = java.time.DayOfWeek.values().map { it.getDisplayName(java.time.format.TextStyle.SHORT,Locale.forLanguageTag(appLanguage)).takeLast(3) }
             names.forEach { name ->
@@ -275,7 +282,7 @@ internal fun MonthCalendar(day: LocalDate, today: LocalDate, tasks: List<Task>, 
                         val ink = if (selected) colors.onPrimary else if (date==today) colors.primary else colors.onSurface
                         val description = agendaDate(date) + if (date in pending) tr(", pending tasks","、未完了あり") else ""
                         Box(Modifier.weight(1f).height(44.dp).clip(CircleShape)
-                            .selectable(selected,role=Role.Button,onClick={select(date)})
+                            .selectable(selected,role=Role.Button,onClick={if(!selected)feedback.play(Cue.Select);select(date)})
                             .semantics { contentDescription=description },contentAlignment=Alignment.Center) {
                             Box(Modifier.size(38.dp).clip(CircleShape)
                                 .background(if (selected) colors.primary else Color.Transparent)

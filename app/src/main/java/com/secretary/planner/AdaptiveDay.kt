@@ -32,7 +32,7 @@ internal class AdaptivePreferences(context:Context){
         LoadLevel.MODERATE->tr("Elevated recorded load","記録負荷：中")
         LoadLevel.HIGH->tr("High recorded load","記録負荷：高")
     }
-    Surface(shape=RoundedCornerShape(24.dp),color=androidx.compose.ui.graphics.Color.Transparent,modifier=Modifier.fillMaxWidth().secretaryGlass(RoundedCornerShape(24.dp))){
+    Surface(shape=RoundedCornerShape(24.dp),color=androidx.compose.ui.graphics.Color.Transparent,modifier=Modifier.fillMaxWidth().tonalSurface(RoundedCornerShape(24.dp))){
         Column(Modifier.padding(14.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
             Text(tr("Adaptive day","適応型の一日"),style=MaterialTheme.typography.titleMedium)
             Text(label,style=MaterialTheme.typography.titleSmall)

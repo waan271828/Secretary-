@@ -28,7 +28,7 @@ internal fun categories(raw:String) = raw.lines().map { it.trim() }.filter { it.
     MotionTextButton(onClick={times=DEFAULT_TIMES;prefs.edit().remove("times").apply()}) { Text(tr("Reset durations","時間をリセット")) }
     Row(verticalAlignment=androidx.compose.ui.Alignment.CenterVertically) {
         Text(tr("Automatic ChatGPT task details","ChatGPTによるタスク詳細の自動作成"),Modifier.weight(1f))
-        Switch(assist,{assist=it;prefs.edit().putBoolean("taskAi",it).apply()})
+        TouchSwitch(assist,{assist=it;prefs.edit().putBoolean("taskAi",it).apply()})
     }
     Text(tr("Sends the title, type and language to your connected ChatGPT account for missing details. Offline estimates are available without a connection.","不足情報のため、タイトル・種類・言語を接続中のChatGPTに送ります。オフラインでも見積もれます。"),style=MaterialTheme.typography.bodySmall)
     HorizontalDivider()

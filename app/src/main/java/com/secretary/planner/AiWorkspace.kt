@@ -1,6 +1,11 @@
 package com.secretary.planner
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.background
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.items
@@ -197,6 +202,9 @@ private fun AiScope.label()=when(this){
             confirmButton={MotionButton({translateOpen=false;send(titles)},enabled=titles.isNotEmpty()&&!disabled&&selected!=null){Text("Translate")}},
             dismissButton={MotionTextButton({translateOpen=false}){Text(tr("Cancel","キャンセル"))}})
     }
+    val feedback = rememberFeedback()
+    val colors = MaterialTheme.colorScheme
+    val typing = WindowInsets.ime.getBottom(LocalDensity.current)>0
     val chatScroll=rememberLazyListState()
     LaunchedEffect(history.size,memory.activeId,asking,settingsOnly){if(settingsOnly)return@LaunchedEffect;if(asking)chatScroll.scrollToItem(if(history.isEmpty())1 else history.size)else if(history.isNotEmpty())chatScroll.scrollToItem(history.size-1)}
     if(!settingsOnly)Column(Modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(8.dp)){
@@ -209,12 +217,14 @@ private fun AiScope.label()=when(this){
             MotionIconButton(onClick={saveMemory(memory.copy(activeId=null)){resetProposal();prompt=""}},enabled=!disabled){Icon(Icons.Outlined.Edit,tr("New chat","新しい会話"))}
             MotionIconButton(onClick=onOpenSettings,enabled=!disabled){Icon(Icons.Outlined.Settings,tr("AI settings","AI設定"))}
         }
-        LazyColumn(Modifier.weight(1f).fillMaxWidth(),state=chatScroll,contentPadding=PaddingValues(vertical=12.dp),verticalArrangement=Arrangement.spacedBy(18.dp)){
+        LazyColumn(Modifier.weight(1f).fillMaxWidth(),state=chatScroll,contentPadding=PaddingValues(vertical=12.dp),verticalArrangement=Arrangement.spacedBy(18.dp, if(history.isEmpty()&&!asking) Alignment.CenterVertically else Alignment.Top)){
             if(history.isEmpty())item{
                 Column(Modifier.fillMaxWidth().padding(vertical=24.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(10.dp)){
-                    Icon(Icons.Outlined.AutoAwesome,null,Modifier.size(38.dp),tint=MaterialTheme.colorScheme.primary)
-                    Text(tr("How can I help?","何をお手伝いしましょうか？"),style=MaterialTheme.typography.headlineSmall)
-                    Text(tr("Ask about your plans, goals or next steps.","予定や目標、次の行動について質問してください。"),style=MaterialTheme.typography.bodySmall)
+                    Box(Modifier.size(68.dp).clip(RoundedCornerShape(50)).colorWash(featured=true),contentAlignment=Alignment.Center){
+                        Icon(Icons.Outlined.AutoAwesome,null,Modifier.size(32.dp),tint=colors.primary)
+                    }
+                    Text(tr("How can I help?","何をお手伝いしましょうか？"),style=MaterialTheme.typography.headlineMedium,textAlign=TextAlign.Center)
+                    Text(tr("Ask about your plans, goals or next steps.","予定や目標、次の行動について質問してください。"),style=MaterialTheme.typography.bodyMedium,textAlign=TextAlign.Center,color=colors.onSurfaceVariant)
                 }
             }
             items(history){turn->
@@ -264,16 +274,13 @@ private fun AiScope.label()=when(this){
                 })}
             }
         }
-        if(history.isEmpty())Column(verticalArrangement=Arrangement.spacedBy(4.dp)){
-          Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
-            GlassTonalButton(onClick={prompt=tr("Analyze today's workload and suggest priorities.","今日の作業量を分析し優先順位を提案して。")},enabled=!disabled,modifier=Modifier.weight(1f),contentPadding=PaddingValues(8.dp)){Text(tr("Analyze","分析"),maxLines=1)}
-            GlassTonalButton(onClick={prompt=tr("Propose a realistic schedule for my remaining tasks, including recovery breaks.","残りのタスクと休憩の現実的な計画を提案して。")},enabled=!disabled,modifier=Modifier.weight(1f),contentPadding=PaddingValues(8.dp)){Text(tr("Plan day","計画"),maxLines=1)}
-            GlassTonalButton(onClick={prompt=tr("Review my goals and propose specific next tasks.","目標に向けたタスクを提案して。");selection.replace(selection.ordinary+setOf(AiScope.GOALS,AiScope.BACKLOG,AiScope.TODAY))},enabled=!disabled,modifier=Modifier.weight(1f),contentPadding=PaddingValues(8.dp)){Text(tr("Goals","目標"),maxLines=1)}
-        }
-          Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
-            GlassTonalButton(onClick={prompt=tr("Propose a realistic seven-day plan with one or two main priorities per day. Protect appointments and leave recovery time.","固定予定と休憩を確保し、毎日1〜2件の優先事項を含む週間計画を提案して。");selection.replace(selection.ordinary+setOf(AiScope.WEEK,AiScope.TODAY,AiScope.BACKLOG,AiScope.GOALS))},enabled=!disabled,modifier=Modifier.weight(1f)){Text(tr("Plan week","週間計画"))}
-            GlassTonalButton(onClick={prompt=tr("Analyze my recorded work, recovery and wellbeing. Suggest realistic improvements and distinguish missing data from zero activity.","記録した作業、休憩、体調を分析し改善を提案して。未記録とゼロを区別して。");selection.replace(selection.ordinary+setOf(AiScope.STATS,AiScope.CHECKINS))},enabled=!disabled,modifier=Modifier.weight(1f)){Text(tr("Insights","分析"))}
-          }
+        if(history.isEmpty() && !typing && !asking && prompt.isBlank())Strip{
+            TonalAction(onClick={prompt=tr("Analyze today's workload and suggest priorities.","今日の作業量を分析し優先順位を提案して。")},enabled=!disabled,contentPadding=PaddingValues(horizontal=14.dp)){Text(tr("Analyze","分析"),maxLines=1)}
+            TonalAction(onClick={prompt=tr("Propose a realistic schedule for my remaining tasks, including recovery breaks.","残りのタスクと休憩の現実的な計画を提案して。")},enabled=!disabled,contentPadding=PaddingValues(horizontal=14.dp)){Text(tr("Plan day","計画"),maxLines=1)}
+            TonalAction(onClick={prompt=tr("Review my goals and propose specific next tasks.","目標に向けたタスクを提案して。");selection.replace(selection.ordinary+setOf(AiScope.GOALS,AiScope.BACKLOG,AiScope.TODAY))},enabled=!disabled,contentPadding=PaddingValues(horizontal=14.dp)){Text(tr("Goals","目標"),maxLines=1)}
+
+            TonalAction(onClick={prompt=tr("Propose a realistic seven-day plan with one or two main priorities per day. Protect appointments and leave recovery time.","固定予定と休憩を確保し、毎日1〜2件の優先事項を含む週間計画を提案して。");selection.replace(selection.ordinary+setOf(AiScope.WEEK,AiScope.TODAY,AiScope.BACKLOG,AiScope.GOALS))},enabled=!disabled,contentPadding=PaddingValues(horizontal=14.dp)){Text(tr("Plan week","週間計画"))}
+            TonalAction(onClick={prompt=tr("Analyze my recorded work, recovery and wellbeing. Suggest realistic improvements and distinguish missing data from zero activity.","記録した作業、休憩、体調を分析し改善を提案して。未記録とゼロを区別して。");selection.replace(selection.ordinary+setOf(AiScope.STATS,AiScope.CHECKINS))},enabled=!disabled,contentPadding=PaddingValues(horizontal=14.dp)){Text(tr("Insights","分析"))}
         }
         if(canUndo)MotionTextButton(onClick={undoReview=true},enabled=!disabled){Text(tr("Undo last AI changes","最後のAIタスク変更を取り消す"))}
         Text(tr("Context: ","共有データ：")+scopes.size+" "+tr("categories","項目")+(if(AiScope.SHARED_MEMORY in scopes)" · "+tr("Sheets memory","Sheets共有メモリ")else "")+(if(shareHistory)" · "+tr("Chat history","会話履歴")else ""),style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant,modifier=Modifier.clickable(enabled=!disabled,onClick=onOpenSettings))
@@ -284,10 +291,13 @@ private fun AiScope.label()=when(this){
         }
         if(attachmentLoading)Text(tr("Reading attachments…","添付を読み込み中…"),style=MaterialTheme.typography.bodySmall)
         if(sharedSession.loadingSubject==subject)Text(tr("Refreshing shared memory…","共有メモリを更新中…"),style=MaterialTheme.typography.bodySmall)
-        Row(Modifier.fillMaxWidth().padding(bottom=6.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)){
-            MotionIconButton(onClick={attachmentPicker.launch(arrayOf("image/jpeg","image/png","image/webp","application/pdf","text/*","application/json","application/xml"))},enabled=!disabled&&!attachmentLoading&&attachments.size<4){Icon(Icons.Outlined.AttachFile,tr("Attach photos or files","写真・ファイルを添付"))}
-            OutlinedTextField(prompt,{prompt=it.take(4000)},placeholder={Text(tr("Ask Secretary","Secretaryに質問"))},modifier=Modifier.weight(1f),shape=RoundedCornerShape(26.dp),minLines=1,maxLines=5,enabled=!disabled)
-            MotionFilledIconButton(onClick={send()},enabled=!disabled&&!attachmentLoading&&selected!=null&&(prompt.isNotBlank()||attachments.isNotEmpty())&&sharedSession.loadingSubject!=subject,modifier=Modifier.size(48.dp)){Icon(Icons.Outlined.ArrowUpward,tr("Send","送信"))}
+        Row(Modifier.fillMaxWidth().padding(bottom=8.dp).tonalSurface(RoundedCornerShape(32.dp)).padding(4.dp),verticalAlignment=Alignment.CenterVertically){
+            MotionIconButton(onClick={attachmentPicker.launch(arrayOf("image/jpeg","image/png","image/webp","application/pdf","text/*","application/json","application/xml"))},enabled=!disabled&&!attachmentLoading&&attachments.size<4){Icon(Icons.Outlined.Add,tr("Attach photos or files","写真・ファイルを添付"))}
+            TextField(prompt,{prompt=it.take(4000)},colors=TextFieldDefaults.colors(
+                focusedContainerColor=Color.Transparent,unfocusedContainerColor=Color.Transparent,disabledContainerColor=Color.Transparent,
+                focusedIndicatorColor=Color.Transparent,unfocusedIndicatorColor=Color.Transparent,disabledIndicatorColor=Color.Transparent),
+                placeholder={Text(tr("Ask Secretary","Secretaryに質問"))},modifier=Modifier.weight(1f),shape=RoundedCornerShape(26.dp),minLines=1,maxLines=5,enabled=!disabled)
+            MotionFilledIconButton(onClick={feedback.play(Cue.Start);send()},enabled=!disabled&&!attachmentLoading&&selected!=null&&(prompt.isNotBlank()||attachments.isNotEmpty())&&sharedSession.loadingSubject!=subject,modifier=Modifier.size(48.dp)){Icon(Icons.Outlined.ArrowUpward,tr("Send","送信"))}
         }
     }
     if(settingsOnly)Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom=24.dp),verticalArrangement=Arrangement.spacedBy(15.dp)){
@@ -307,7 +317,7 @@ private fun AiScope.label()=when(this){
         MenuGroup{
             CompactMenuRow(Icons.Outlined.Tune,tr("Choose context","共有データを選択"),scopes.size.toString()+" "+tr("categories selected","項目を選択済み"),{sharingOpen=true},!disabled)
             MenuDivider()
-            Row(Modifier.padding(horizontal=14.dp,vertical=8.dp),verticalAlignment=Alignment.CenterVertically){Column(Modifier.weight(1f)){Text(tr("Recent chat history","最近の会話"),style=MaterialTheme.typography.titleSmall);Text(tr("Include previous messages","以前のメッセージを含める"),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)};Switch(shareHistory,selection::includeChatHistory,enabled=!disabled)}
+            Row(Modifier.padding(horizontal=14.dp,vertical=8.dp),verticalAlignment=Alignment.CenterVertically){Column(Modifier.weight(1f)){Text(tr("Recent chat history","最近の会話"),style=MaterialTheme.typography.titleSmall);Text(tr("Include previous messages","以前のメッセージを含める"),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)};TouchSwitch(shareHistory,selection::includeChatHistory,enabled=!disabled)}
         }
         Text(tr("Memory","記憶"),style=MaterialTheme.typography.titleMedium)
         MenuGroup{
@@ -315,7 +325,7 @@ private fun AiScope.label()=when(this){
             MenuDivider()
             CompactMenuRow(Icons.Outlined.CloudDownload,tr("Shared Sheets memory","Sheets共有メモリ"),if(sharedSession.loadingSubject==subject)tr("Refreshing…","更新中…")else if(sharedMemory!=null)tr("Loaded","取得済み")+" · "+sharedMemory.size else tr("Load and approve before sharing","取得・確認してから共有"),{loadShared()},!disabled)
             MenuDivider()
-            Row(Modifier.padding(horizontal=14.dp,vertical=8.dp),verticalAlignment=Alignment.CenterVertically){Column(Modifier.weight(1f)){Text(tr("Automatically refresh on open","起動時に自動更新"),style=MaterialTheme.typography.titleSmall);Text(tr("Reload checked rows for this account each time.","このアカウントのチェック済み行を毎回取得します。"),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)};Switch(autoMemory,{on->if(on){if(sharedMemory!=null){sharedSession.setAuto(context,subject,true);autoMemory=true}else loadShared()}else{sharedSession.setAuto(context,subject,false);autoMemory=false}},enabled=!disabled)}
+            Row(Modifier.padding(horizontal=14.dp,vertical=8.dp),verticalAlignment=Alignment.CenterVertically){Column(Modifier.weight(1f)){Text(tr("Automatically refresh on open","起動時に自動更新"),style=MaterialTheme.typography.titleSmall);Text(tr("Reload checked rows for this account each time.","このアカウントのチェック済み行を毎回取得します。"),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)};TouchSwitch(autoMemory,{on->if(on){if(sharedMemory!=null){sharedSession.setAuto(context,subject,true);autoMemory=true}else loadShared()}else{sharedSession.setAuto(context,subject,false);autoMemory=false}},enabled=!disabled)}
             sharedSession.failureFor(subject)?.let{Text(it,Modifier.padding(horizontal=14.dp),color=MaterialTheme.colorScheme.error,style=MaterialTheme.typography.bodySmall)}
             sharedMemory?.let{rows->MenuDivider();CompactMenuRow(Icons.Outlined.Visibility,tr("Review shared memory","共有メモリを確認"),rows.size.toString()+" "+tr("records","件"),{previewRows=rows;sharedOpen=true})}
         }
@@ -368,7 +378,7 @@ private fun AiScope.label()=when(this){
             items(memory.chats.sortedByDescending{it.updated},key={it.id}){chat->
                 val active=memory.activeId==chat.id
                 var menu by remember(chat.id){mutableStateOf(false)}
-                Surface(shape=RoundedCornerShape(17.dp),color=androidx.compose.ui.graphics.Color.Transparent,modifier=Modifier.fillMaxWidth().secretaryGlass(RoundedCornerShape(17.dp),highlighted=active,subtle=true)){
+                Surface(shape=RoundedCornerShape(17.dp),color=androidx.compose.ui.graphics.Color.Transparent,modifier=Modifier.fillMaxWidth().tonalSurface(RoundedCornerShape(17.dp),highlighted=active)){
                     Row(Modifier.padding(start=12.dp,end=3.dp),verticalAlignment=Alignment.CenterVertically){
                         Icon(Icons.Outlined.ChatBubbleOutline,null,Modifier.size(20.dp),tint=MaterialTheme.colorScheme.primary)
                         Column(Modifier.weight(1f).clickable(enabled=!disabled){saveMemory(memory.open(chat.id)){resetProposal();prompt=memory.active?.pending.orEmpty();chatsOpen=false}}.padding(horizontal=12.dp,vertical=12.dp),verticalArrangement=Arrangement.spacedBy(3.dp)){
@@ -386,7 +396,7 @@ private fun AiScope.label()=when(this){
                 }
             }
         }
-    },confirmButton={GlassTonalButton(onClick={saveMemory(memory.copy(activeId=null)){resetProposal();prompt="";chatsOpen=false}},enabled=!disabled,contentPadding=PaddingValues(horizontal=12.dp)){Icon(Icons.Outlined.Add,null,Modifier.size(18.dp));Spacer(Modifier.width(4.dp));Text(tr("New chat","新しい会話"))}})
+    },confirmButton={TonalAction(onClick={saveMemory(memory.copy(activeId=null)){resetProposal();prompt="";chatsOpen=false}},enabled=!disabled,contentPadding=PaddingValues(horizontal=12.dp)){Icon(Icons.Outlined.Add,null,Modifier.size(18.dp));Spacer(Modifier.width(4.dp));Text(tr("New chat","新しい会話"))}})
     renameChat?.let{chat->
         var name by remember(chat.id){mutableStateOf(chat.title)}
         AlertDialog(onDismissRequest={renameChat=null},title={Text(tr("Rename conversation","会話名を変更"))},text={OutlinedTextField(name,{name=it.take(100)},singleLine=true,label={Text(tr("Title","タイトル"))})},confirmButton={MotionTextButton(enabled=name.isNotBlank()&&!disabled,onClick={saveMemory(memory.replace(chat.copy(title=name.trim()))){renameChat=null}}){Text(tr("Save","保存"))}},dismissButton={MotionTextButton(onClick={renameChat=null}){Text(tr("Cancel","キャンセル"))}})

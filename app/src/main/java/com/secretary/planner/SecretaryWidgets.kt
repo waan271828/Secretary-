@@ -18,6 +18,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import java.time.LocalDate
 import java.util.Locale
+import androidx.compose.ui.graphics.toArgb
 
 internal object SecretaryWidgets{
     private data class Palette(val dark:Boolean,val text:Int,val secondary:Int,val accent:Int){
@@ -28,12 +29,10 @@ internal object SecretaryWidgets{
         val p=DeviceFeatures.prefs(c)
         val dark=when(p.getString("theme","system")){"dark"->true;"light"->false;else->(c.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK)==Configuration.UI_MODE_NIGHT_YES}
         val dynamic=p.getBoolean("dynamic",true)&&android.os.Build.VERSION.SDK_INT>=31
-        val accent=if(dynamic)c.getColor(if(dark)android.R.color.system_accent1_200 else android.R.color.system_accent1_600)else when(p.getString("accent","blue")){
-            "violet"->if(dark)0xFFBE91FF.toInt()else 0xFF7831D5.toInt()
-            "teal"->if(dark)0xFF38E4CA.toInt()else 0xFF007E78.toInt()
-            "rose"->if(dark)0xFFFFA34D.toInt()else 0xFFC43B35.toInt()
-            "graphite"->if(dark)0xFFE0E0E0.toInt()else 0xFF454545.toInt()
-            else->if(dark)0xFF8DBBFF.toInt()else 0xFF004DEB.toInt()
+        val accent=if(dynamic)c.getColor(if(dark)android.R.color.system_accent1_200 else android.R.color.system_accent1_600)else {
+            val id=p.getString("accent","blue")
+            val selected=secretaryPalettes.firstOrNull { it.id==id } ?: secretaryPalettes.first()
+            (if(dark) selected.dark else selected.light).toArgb()
         }
         return Palette(dark,if(dark)0xFFF4F7FF.toInt()else 0xFF172238.toInt(),if(dark)0xFFBBC8E0.toInt()else 0xFF54627B.toInt(),accent)
     }
@@ -171,7 +170,7 @@ internal object SecretaryWidgets{
     @Composable fun PinControls(c:Context){
         val manager=AppWidgetManager.getInstance(c)
         val widgets=listOf(CaptureWidget::class.java to "Quick capture",NextWidget::class.java to "Next task",HabitsWidget::class.java to "Habit tracker",WeekWidget::class.java to "Week ahead",PriorityWidget::class.java to "Daily priorities",DeadlineWidget::class.java to "Next deadline",TodayWidget::class.java to tr("Today tasks","今日のタスク"),PomodoroWidget::class.java to tr("Pomodoro timer","ポモドーロ"),AddTaskWidget::class.java to tr("New task shortcut","新規タスク"),CheckInWidget::class.java to tr("Daily check-in shortcut","振り返り"),ProgressWidget::class.java to tr("Daily progress","今日の進捗"))
-        widgets.forEach{(type,title)->GlassTonalButton(onClick={manager.requestPinAppWidget(ComponentName(c,type),null,null)},enabled=manager.isRequestPinAppWidgetSupported,modifier=Modifier.fillMaxWidth()){Text(title)}}
+        widgets.forEach{(type,title)->TonalAction(onClick={manager.requestPinAppWidget(ComponentName(c,type),null,null)},enabled=manager.isRequestPinAppWidgetSupported,modifier=Modifier.fillMaxWidth()){Text(title)}}
     }
 }
 abstract class SecretaryMiniWidget:AppWidgetProvider(){

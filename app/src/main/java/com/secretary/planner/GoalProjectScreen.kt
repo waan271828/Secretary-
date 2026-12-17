@@ -21,7 +21,7 @@ import java.time.LocalDate
     var menu by remember(g.id){mutableStateOf(false)}
     val progress=GoalProjects.progress(g,tasks,today)
     val links=GoalProjects.linked(g,tasks)
-    Column(Modifier.fillMaxWidth().secretaryGlass(RoundedCornerShape(24.dp),highlighted=expanded).padding(15.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
+    Column(Modifier.fillMaxWidth().tonalSurface(RoundedCornerShape(24.dp),highlighted=expanded).padding(15.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
         Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(9.dp)){
             Icon(if(g.kind==GoalKind.PROJECT)Icons.Outlined.FolderOpen else Icons.Outlined.Flag,null,tint=MaterialTheme.colorScheme.primary)
             Column(Modifier.weight(1f)){Text(g.title,style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.SemiBold);Text((if(g.kind==GoalKind.PROJECT)tr("Project","プロジェクト")else tr("Time goal","時間目標"))+" · "+g.area.display()+(if(g.archived)" · "+tr("Archived","保管済み")else ""),style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)}
@@ -39,8 +39,8 @@ import java.time.LocalDate
         g.due?.let{Text(tr("Target date","目標日")+": "+it+(if(it<today&&!progress.complete&&!g.archived)" · "+tr("Overdue","期限超過")else ""),style=MaterialTheme.typography.bodySmall,color=if(it<today&&!progress.complete&&!g.archived)MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)}
         if(progress.missing>0)Text("${progress.missing} "+tr("linked tasks unavailable. Review links.","リンクしたタスクが見つかりません。"),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.error)
         Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
-            GlassTonalButton({expanded=!expanded},Modifier.weight(1f)){Text(if(expanded)tr("Hide details","詳細を隠す")else tr("Details","詳細"))}
-            GlassTonalButton(onLink,Modifier.weight(1f)){Icon(Icons.Outlined.Link,null,Modifier.size(18.dp));Spacer(Modifier.width(4.dp));Text(tr("Link tasks","タスク連携"))}
+            TonalAction({expanded=!expanded},Modifier.weight(1f)){Text(if(expanded)tr("Hide details","詳細を隠す")else tr("Details","詳細"))}
+            TonalAction(onLink,Modifier.weight(1f)){Icon(Icons.Outlined.Link,null,Modifier.size(18.dp));Spacer(Modifier.width(4.dp));Text(tr("Link tasks","タスク連携"))}
         }
         if(expanded){
             if(g.notes.isNotBlank())Text(g.notes,style=MaterialTheme.typography.bodyMedium)

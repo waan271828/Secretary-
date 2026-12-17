@@ -22,6 +22,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
@@ -70,8 +71,12 @@ private fun Modifier.sideways(turns:Int)=if(turns==0)this else layout{measurable
 }
 
 @Composable private fun FocusClock(timer:FocusTimer,turns:Int,rotate:()->Unit,close:()->Unit){
+    val feedback=rememberFeedback()
     val clock=String.format(Locale.ROOT,"%02d:%02d",timer.remaining/60,timer.remaining%60)
-    val accent by animateColorAsState(if(timer.phase==Phase.FOCUS)Color(0xFFAFB9FF) else Color(0xFF98CFBB), tone(), label="Phase accent")
+    val palette = MaterialTheme.colorScheme
+    val clockColors = if(palette.background.luminance()<.35f) palette else if(dynamicPalette && android.os.Build.VERSION.SDK_INT>=31)
+        dynamicDarkColorScheme(androidx.compose.ui.platform.LocalContext.current) else secretaryScheme(true,accentChoice)
+    val accent by animateColorAsState(if(timer.phase==Phase.FOCUS)clockColors.primary else clockColors.tertiary, tone(), label="Phase accent")
     val controlInk=Color(0xFFB6B7C0)
     val remaining by focusProgress(timer)
     BoxWithConstraints(
@@ -105,7 +110,7 @@ private fun Modifier.sideways(turns:Int)=if(turns==0)this else layout{measurable
                 verticalAlignment=Alignment.CenterVertically){
                 MotionIconButton(rotate){Icon(Icons.Outlined.ScreenRotation,tr("Rotate display","表示を回転"),tint=controlInk)}
                 MotionFilledIconButton(
-                    onClick={timer.startPause()},
+                    onClick={feedback.play(if(timer.running) Cue.Stop else Cue.Start);timer.startPause()},
                     colors=IconButtonDefaults.filledIconButtonColors(containerColor=Color(0xFF202235),contentColor=accent)
                 ){
                     SecretaryPlayIcon(timer.running,Modifier.size(24.dp),playLabel=tr("Start","開始"))

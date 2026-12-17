@@ -5,7 +5,7 @@
 <p align="center">Android 个人计划工具：安排日程、专注工作、逐步实现目标。</p>
 <p align="center"><a href="README.md">English</a> · <a href="README.zh-CN.md">简体中文</a> · <a href="README.ja.md">日本語</a> · <a href="README.ru.md">Русский</a></p>
 
-> 0.31.0 版改进了按钮按压反馈、页面切换、任务滑动操作和专注计时器动画。
+> 0.32.0 版更新了所有主题的设计。可在“外观和语言”中选择触感反馈。
 
 ## 主要功能
 

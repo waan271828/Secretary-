@@ -68,7 +68,7 @@ internal fun StartupGuide(onClose: () -> Unit) {
     val index = page.coerceIn(steps.indices)
     fun back() { if (index > 0) page = index - 1 else onClose() }
     BackHandler { back() }
-    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+    Surface(Modifier.fillMaxSize().colorWash(), color = androidx.compose.ui.graphics.Color.Transparent) {
         Box(Modifier.fillMaxSize().safeDrawingPadding(), contentAlignment=Alignment.Center) {
         Column(
             Modifier.widthIn(max = 560.dp).fillMaxSize().padding(horizontal = 24.dp, vertical = 12.dp),

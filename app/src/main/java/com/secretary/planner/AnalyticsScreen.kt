@@ -54,7 +54,7 @@ import java.util.Locale
         Text(report.days.first().date.toString()+" — "+today,style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
         Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
             MotionButton(onClick={logOpen=true},modifier=Modifier.weight(1f)){Text(tr("Log activity","活動を記録"))}
-            GlassTonalButton(onClick=onCheckin,modifier=Modifier.weight(1f)){Text(tr("Daily routine","毎日のルーティン"))}
+            TonalAction(onClick=onCheckin,modifier=Modifier.weight(1f)){Text(tr("Daily routine","毎日のルーティン"))}
         }
         AnalyticsCard(tr("Completed tasks","完了タスク")){
             Row{Stat(tr("Total completed","完了合計"),report.completedTasks.toString(),Modifier.weight(1f));Stat(tr("Daily average","一日平均"),number(report.completedTasks.toDouble()/length),Modifier.weight(1f))}

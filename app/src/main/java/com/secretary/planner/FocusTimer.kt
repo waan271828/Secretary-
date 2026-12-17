@@ -42,23 +42,39 @@ internal class FocusTimer(private val context:Context) {
  fun reviewedDay():LocalDate? = p.getString("reviewDay",null)?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
  fun acknowledge(){completedSession=null;p.edit().remove("reviewTask").remove("reviewDay").apply()}
  private val activityLog=ActivityLog(context)
- var focus by mutableIntStateOf(p.getInt("focus",25)); private set
- var short by mutableIntStateOf(p.getInt("short",5)); private set
- var long by mutableIntStateOf(p.getInt("long",15)); private set
- var cycle by mutableIntStateOf(p.getInt("cycle",4)); private set
- var phase by mutableStateOf(runCatching{Phase.valueOf(p.getString("phase","FOCUS")!!)}.getOrDefault(Phase.FOCUS)); private set
- var remaining by mutableLongStateOf(p.getLong("remaining",when(phase){Phase.FOCUS->focus;Phase.SHORT->short;Phase.LONG->long}*60L)); private set
- var end by mutableLongStateOf(p.getLong("end",0)); private set
- var count by mutableIntStateOf(p.getInt("count",0)); private set
- var taskId by mutableStateOf(p.getString("task","") ?: ""); private set
+ var focus by mutableIntStateOf(25); private set
+ var short by mutableIntStateOf(5); private set
+ var long by mutableIntStateOf(15); private set
+ var cycle by mutableIntStateOf(4); private set
+ var phase by mutableStateOf(Phase.FOCUS); private set
+ var remaining by mutableLongStateOf(0L); private set
+ var end by mutableLongStateOf(0L); private set
+ var count by mutableIntStateOf(0); private set
+ var taskId by mutableStateOf(""); private set
  var revision by mutableIntStateOf(0); private set
  val duration:Long get()=when(phase){Phase.FOCUS->focus;Phase.SHORT->short;Phase.LONG->long}*60L
  val running:Boolean get()=end>0
  fun save(){p.edit().putInt("focus",focus).putInt("short",short).putInt("long",long).putInt("cycle",cycle).putString("phase",phase.name).putLong("remaining",remaining).putLong("end",end).putInt("count",count).putString("task",taskId).apply();DeviceFeatures.scheduleFocus(context,end);SecretaryWidgets.refreshTimer(context);runCatching{DeviceFeatures.session(context,this)}}
- fun reload(){completedSession=p.getString("reviewTask",null);focus=p.getInt("focus",25);short=p.getInt("short",5);long=p.getInt("long",15);cycle=p.getInt("cycle",4);phase=runCatching{Phase.valueOf(p.getString("phase","FOCUS")!!)}.getOrDefault(Phase.FOCUS);remaining=p.getLong("remaining",duration);end=p.getLong("end",0);count=p.getInt("count",0);taskId=p.getString("task","").orEmpty();revision++}
+ init { readTimer() }
+
+ // Old installations can contain inconsistent durations or an invalid cycle.
+ // Normalize both paths before tick(), including a resume after a widget action.
+ private fun readTimer() {
+  completedSession=p.getString("reviewTask",null)
+  focus=p.getInt("focus",25).takeIf { it in 1..180 } ?: 25
+  short=p.getInt("short",5).takeIf { it in 1..60 } ?: 5
+  long=p.getInt("long",15).takeIf { it in 1..120 } ?: 15
+  cycle=p.getInt("cycle",4).takeIf { it in 1..12 } ?: 4
+  phase=Phase.entries.firstOrNull { it.name==p.getString("phase",null) } ?: Phase.FOCUS
+  remaining=p.getLong("remaining",duration).takeIf { it in 1..duration } ?: duration
+  end=p.getLong("end",0).coerceAtLeast(0L)
+  count=p.getInt("count",0).coerceAtLeast(0)
+  taskId=p.getString("task","").orEmpty()
+ }
+ fun reload(){readTimer();revision++}
  fun startForTask(id:String,category:String=""):Boolean{tick();if(context.getSharedPreferences("secretary-open-focus",Context.MODE_PRIVATE).getString("task","").orEmpty().isNotBlank()||context.getSharedPreferences("secretary-day-focus",Context.MODE_PRIVATE).getBoolean("enabled:"+LocalDate.now(),false)||running||remaining!=duration)return false
   select(Phase.FOCUS);attach(id,category);startPause();return true}
- fun tick(){if(end>0){remaining=ceil((end-System.currentTimeMillis())/1000.0).toLong().coerceAtLeast(0);if(remaining==0L)finish()}}
+ fun tick(){if(end>0){remaining=ceil((end-System.currentTimeMillis())/1000.0).toLong().coerceIn(0L,duration);if(remaining==0L)finish()}}
  private fun finish(){
   DeviceFeatures.focusFinished(context,end,phase.name)
   val completedAt=java.time.Instant.ofEpochMilli(end).atZone(java.time.ZoneId.systemDefault()).toLocalDate()
@@ -93,14 +109,25 @@ internal class FocusTimer(private val context:Context) {
   }
   skip()
  }
- fun startPause(){acknowledge();if(running){tick();if(running)end=0}else end=System.currentTimeMillis()+remaining.coerceAtLeast(1)*1000;save()}
+ fun startPause(){
+  acknowledge()
+  if(running) {
+   val activeEnd=end
+   tick()
+   // A late tap belongs to the expired phase, never the newly started break.
+   if(end!=activeEnd)return
+   end=0
+  } else end=System.currentTimeMillis()+remaining.coerceAtLeast(1)*1000
+  save()
+ }
  fun skip(){end=0;phase=if(phase==Phase.FOCUS)Phase.SHORT else Phase.FOCUS;remaining=duration;save()}
  fun reset(){end=0;remaining=duration;save()}
  fun select(value:Phase){if(!running){phase=value;remaining=duration;save()}}
  fun attach(id:String,category:String=""){if(!running&&remaining==duration){
   taskId=id
   if(!p.contains("defaultFocus"))p.edit().putInt("defaultFocus",focus).apply()
-  focus=settings.getInt("preset:$category",p.getInt("defaultFocus",focus)).coerceIn(1,180)
+  focus=settings.getInt("preset:$category",0).takeIf { it in 1..180 }
+      ?: p.getInt("defaultFocus",focus).takeIf { it in 1..180 } ?: focus
   remaining=duration;save()
  }}
  fun configure(f:Int,b:Int,l:Int,c:Int){if(!running){focus=f.coerceIn(1,180);p.edit().putInt("defaultFocus",focus).apply();short=b.coerceIn(1,60);long=l.coerceIn(1,120);cycle=c.coerceIn(1,12);remaining=duration;save()}}
@@ -134,9 +161,9 @@ internal fun Phase.display()=when(this){Phase.FOCUS->tr("Focus","集中");Phase.
  var taskMenu by rememberSaveable{mutableStateOf(false)}
  Column(Modifier.fillMaxWidth(),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(16.dp)){
   Text(tr("Focus timer","集中タイマー"),Modifier.fillMaxWidth(),style=MaterialTheme.typography.headlineMedium,fontWeight=FontWeight.Bold)
-  GlassTimerDashboard(timer,tasks.find{it.id==timer.taskId}?.displayTitle(),{timer.startPause()},onStats)
+  TimerDashboard(timer,tasks.find{it.id==timer.taskId}?.displayTitle(),{timer.startPause()},onStats)
   Box(Modifier.fillMaxWidth()){
-   GlassTonalButton(onClick={taskMenu=true},enabled=!timer.running&&timer.remaining==timer.duration,modifier=Modifier.fillMaxWidth()){Text(tasks.find{it.id==timer.taskId}?.displayTitle() ?: tr("Choose task (optional)","タスクを選択（任意）"),maxLines=1)}
+   TonalAction(onClick={taskMenu=true},enabled=!timer.running&&timer.remaining==timer.duration,modifier=Modifier.fillMaxWidth()){Text(tasks.find{it.id==timer.taskId}?.displayTitle() ?: tr("Choose task (optional)","タスクを選択（任意）"),maxLines=1)}
    if(taskMenu)FocusTaskPicker(tasks,timer.taskId,{taskMenu=false},{id->timer.attach(id,tasks.find{it.id==id}?.categoryKey().orEmpty());taskMenu=false})
   }
   TimerSettingsButton(timer)
@@ -147,7 +174,7 @@ internal fun Phase.display()=when(this){Phase.FOCUS->tr("Focus","集中");Phase.
 
 @Composable internal fun TimerSettingsButton(timer:FocusTimer,modifier:Modifier=Modifier){
  var settings by remember{mutableStateOf(false)}
- GlassTonalButton(onClick={settings=true},enabled=!timer.running,modifier=modifier.fillMaxWidth(),contentPadding=PaddingValues(horizontal=8.dp,vertical=10.dp)){Text(tr("Timer settings","タイマー設定"))}
+ TonalAction(onClick={settings=true},enabled=!timer.running,modifier=modifier.fillMaxWidth(),contentPadding=PaddingValues(horizontal=8.dp,vertical=10.dp)){Text(tr("Timer settings","タイマー設定"))}
  if(settings){
   var f by remember{mutableStateOf(timer.focus.toString())};var b by remember{mutableStateOf(timer.short.toString())};var l by remember{mutableStateOf(timer.long.toString())};var c by remember{mutableStateOf(timer.cycle.toString())}
   val valid=(f.toIntOrNull()?:0) in 1..180 && (b.toIntOrNull()?:0) in 1..60 && (l.toIntOrNull()?:0) in 1..120 && (c.toIntOrNull()?:0) in 1..12

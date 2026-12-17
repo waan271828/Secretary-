@@ -102,10 +102,10 @@ internal class OpenFocus(private val context:Context){
                 }
             }
         }
-        GlassOpenFocusDashboard(session,timer,selected,day,activeTitle,onStats)
+        OpenFocusDashboard(session,timer,selected,day,activeTitle,onStats)
         if (!session.active) {
             if (eligible.isEmpty()) Text(tr("Add a task on Today to start a priority session.","今日にタスクを追加して集中を始めましょう。"))
-            else GlassTonalButton({picking=true},Modifier.fillMaxWidth()) { Text(tr("Choose priorities","優先事項を選択")) }
+            else TonalAction({picking=true},Modifier.fillMaxWidth()) { Text(tr("Choose priorities","優先事項を選択")) }
         }
         FocusSummary(timer)
     }

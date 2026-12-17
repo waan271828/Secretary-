@@ -19,7 +19,7 @@ import androidx.compose.ui.unit.dp
     content:@Composable ()->Unit
 ){
     BackHandler(onBack=onBack)
-    Surface(Modifier.fillMaxSize().secretaryArrival(),color=MaterialTheme.colorScheme.background){
+    Surface(Modifier.fillMaxSize().colorWash().secretaryArrival(),color=androidx.compose.ui.graphics.Color.Transparent){
         Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding()){
             Row(Modifier.fillMaxWidth().padding(horizontal=12.dp,vertical=8.dp),
                 verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){

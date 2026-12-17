@@ -8,6 +8,8 @@ import androidx.compose.runtime.*
 import androidx.compose.material3.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.Alignment
@@ -84,21 +86,20 @@ internal fun selectSecretaryIcon(context:android.content.Context,prefs:SharedPre
   }
  }
  Text(tr("Appearance","外観"),style=MaterialTheme.typography.titleMedium)
- GlassTonalButton(onClick={appTheme="dark";dynamicPalette=false;accentChoice="blue";prefs.edit().putString("theme","dark").putBoolean("dynamic",false).putString("accent","blue").apply()},modifier=Modifier.fillMaxWidth()){Text(tr("Ocean glass · reference theme","Ocean glass・参考テーマ"))}
- Text(tr("Glass styling adapts to your theme and Android dynamic colors.","ガラス風の外観はテーマとAndroidの動的配色に対応します。"),style=MaterialTheme.typography.bodySmall)
- Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
+ FlowRow(horizontalArrangement=Arrangement.spacedBy(6.dp)){
   listOf("system","light","dark").forEach{ mode ->
    MotionFilterChip(selected=appTheme==mode,onClick={appTheme=mode;prefs.edit().putString("theme",mode).apply()},label={Text(when(mode){"light"->tr("Light","ライト");"dark"->tr("Dark","ダーク");else->tr("System","システム")})})
   }
  }
- Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){
+ if(android.os.Build.VERSION.SDK_INT>=31)Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){
   Text(tr("Dynamic colors (Android 12+)","ダイナミックカラー（Android 12+）"),Modifier.weight(1f))
-  Switch(checked=dynamicPalette,onCheckedChange={dynamicPalette=it;prefs.edit().putBoolean("dynamic",it).apply()})
+  TouchSwitch(checked=dynamicPalette,onCheckedChange={dynamicPalette=it;prefs.edit().putBoolean("dynamic",it).apply()})
  }
  Text(tr("Accent color","アクセントカラー"),style=MaterialTheme.typography.titleMedium)
- secretaryPalettes.chunked(2).forEach{group-> Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){group.forEach{palette->
-  MotionFilterChip(selected=!dynamicPalette&&accentChoice==palette.id,onClick={accentChoice=palette.id;dynamicPalette=false;prefs.edit().putString("accent",palette.id).putBoolean("dynamic",false).apply()},label={Text(paletteName(palette.id))},leadingIcon={Box(Modifier.size(18.dp).background(palette.light,CircleShape))})
- }}}
+ FlowRow(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){secretaryPalettes.forEach{palette->
+  MotionFilterChip(selected=(!dynamicPalette||android.os.Build.VERSION.SDK_INT<31)&&accentChoice==palette.id,onClick={accentChoice=palette.id;dynamicPalette=false;prefs.edit().putString("accent",palette.id).putBoolean("dynamic",false).apply()},label={Text(paletteName(palette.id))},leadingIcon={Box(Modifier.size(18.dp).background(if(MaterialTheme.colorScheme.background.luminance()<.35f)palette.dark else palette.light,CircleShape).border(1.dp,MaterialTheme.colorScheme.onPrimary,CircleShape))})
+ }}
+ FeedbackPreferences(prefs)
  Text(tr("App icon","アプリアイコン"),style=MaterialTheme.typography.titleMedium)
  Text(tr("Blue ribbon on white is the default. Choose another launcher icon if you prefer.","既定は白地に青いリボンです。別のアイコンも選べます。"),style=MaterialTheme.typography.bodySmall)
  val context=LocalContext.current
@@ -122,7 +123,7 @@ internal fun selectSecretaryIcon(context:android.content.Context,prefs:SharedPre
  if(iconStatus.isNotBlank())Text(iconStatus,style=MaterialTheme.typography.bodySmall)
  Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
   Column(Modifier.weight(1f)){Text(tr("Compact tasks","コンパクトなタスク"));Text(tr("Fit more tasks on screen","より多くのタスクを表示"),style=MaterialTheme.typography.bodySmall)}
-  Switch(compactTasks,{compactTasks=it;prefs.edit().putBoolean("compactTasks",it).apply()})
+  TouchSwitch(compactTasks,{compactTasks=it;prefs.edit().putBoolean("compactTasks",it).apply()})
  }
  Text(tr("Task titles are not automatically translated.","タスク名は自動翻訳されません。"),style=MaterialTheme.typography.bodySmall)
  LaunchedEffect(appTheme,dynamicPalette,accentChoice,appLanguage){kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO){runCatching{DeviceFeatures.refreshWidget(context,Store(context).load())}}}

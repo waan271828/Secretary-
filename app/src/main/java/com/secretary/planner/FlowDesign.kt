@@ -52,10 +52,9 @@ internal fun flowSelected(tab:Int)=if(tab in setOf(0,1,4,5))tab else 8
 }
 @Composable internal fun FlowMore(goalCount:Int,listCount:Int,onGo:(Int)->Unit,onSettings:()->Unit,onCheckIn:()->Unit,onDevice:()->Unit){
     Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(16.dp)){
-        Text(tr("Workspace","ワークスペース"),style=MaterialTheme.typography.headlineMedium,fontWeight=FontWeight.SemiBold)
         Row(Modifier.height(IntrinsicSize.Max),horizontalArrangement=Arrangement.spacedBy(10.dp)){
             WorkspaceTile(Icons.Outlined.Flag,tr("Goals & projects","目標・プロジェクト"),goalCount.toString()+" "+tr("items","件"),{onGo(2)},Modifier.weight(1f).fillMaxHeight())
-            WorkspaceTile(Icons.Outlined.BarChart,tr("Statistics","統計"),tr("Your activity","活動記録"),{onGo(3)},Modifier.weight(1f).fillMaxHeight())
+            WorkspaceTile(Icons.Outlined.BarChart,tr("Statistics","統計"),tr("Your activity","活動記録"),{onGo(3)},Modifier.weight(1f).fillMaxHeight(),alternate=true)
         }
         Text(tr("Organize","整理"),style=MaterialTheme.typography.labelLarge,color=MaterialTheme.colorScheme.onSurfaceVariant)
         MenuGroup{
@@ -73,39 +72,6 @@ internal fun flowSelected(tab:Int)=if(tab in setOf(0,1,4,5))tab else 8
         }
     }
 }
-internal data class SecretaryPalette(val id:String,val light:Color,val dark:Color,val lightContainer:Color,val darkContainer:Color)
-internal val secretaryPalettes=listOf(
-    SecretaryPalette("blue",Color(0xFF004DEB),Color(0xFF00BFFF),Color(0xFFE6F0FF),Color(0xFF101A2A)),
-    SecretaryPalette("violet",Color(0xFF7831D5),Color(0xFFBE91FF),Color(0xFFF3EAFF),Color(0xFF20162D)),
-    SecretaryPalette("teal",Color(0xFF007E78),Color(0xFF38E4CA),Color(0xFFE4F9F5),Color(0xFF102522)),
-    SecretaryPalette("rose",Color(0xFFC43B35),Color(0xFFFFA34D),Color(0xFFFFEFE8),Color(0xFF2A1A18)),
-    SecretaryPalette("graphite",Color(0xFF454545),Color(0xFFE0E0E0),Color(0xFFF0F0F0),Color(0xFF202020))
-)
-internal fun paletteName(id:String)=when(id){"blue"->"Ocean";"rose"->"Sunset";"violet"->"Aurora";"teal"->"Lagoon";else->"Silver"}
-internal fun secretaryScheme(dark:Boolean,id:String):ColorScheme{
-    val p=secretaryPalettes.find{it.id==id}?:secretaryPalettes.first()
-    val base=if(dark) darkColorScheme(primary=p.dark,onPrimary=Color.Black,primaryContainer=p.darkContainer,onPrimaryContainer=p.lightContainer,
-        secondary=p.dark,onSecondary=Color.Black,secondaryContainer=p.darkContainer,onSecondaryContainer=Color.White,
-        tertiary=p.dark,background=Color.Black,surface=Color.Black,surfaceContainerLowest=Color.Black,surfaceContainerLow=p.darkContainer,surfaceContainer=p.darkContainer,surfaceContainerHigh=Color(0xFF252525),surfaceContainerHighest=Color(0xFF333333),onSurface=Color.White,onBackground=Color.White,onSurfaceVariant=Color(0xFFCCCCCC),surfaceVariant=Color(0xFF383838))
-    else lightColorScheme(primary=p.light,onPrimary=Color.White,primaryContainer=p.lightContainer,onPrimaryContainer=Color.Black,
-        secondary=p.light,onSecondary=Color.White,secondaryContainer=p.lightContainer,onSecondaryContainer=Color.Black,
-        tertiary=p.light,background=Color.White,surface=Color.White,surfaceContainerLowest=Color.White,surfaceContainerLow=p.lightContainer,surfaceContainer=p.lightContainer,surfaceContainerHigh=Color(0xFFEDEDED),surfaceContainerHighest=Color(0xFFE4E4E4),onSurface=Color.Black,onBackground=Color.Black,onSurfaceVariant=Color(0xFF444444),surfaceVariant=Color(0xFFD9D9D9))
-    return base
-}
-
-internal fun secretaryGlassScheme(base:ColorScheme,dark:Boolean):ColorScheme{
-    val ocean=!dynamicPalette&&accentChoice=="blue"
-    return if(dark){
-        val back=if(ocean)Color(0xFF101522)else androidx.compose.ui.graphics.lerp(base.background,base.primary,.045f)
-        val low=if(ocean)Color(0xFF1C2437)else androidx.compose.ui.graphics.lerp(back,base.onSurface,.075f)
-        val high=if(ocean)Color(0xFF222D43)else androidx.compose.ui.graphics.lerp(back,base.onSurface,.12f)
-        base.copy(background=back,surface=back,surfaceContainerLowest=back,surfaceContainerLow=low,surfaceContainer=low,surfaceContainerHigh=high,surfaceContainerHighest=high,primary=if(ocean)Color(0xFF8DBBFF)else base.primary,tertiary=if(ocean)Color(0xFF9685FF)else base.tertiary,outlineVariant=androidx.compose.ui.graphics.lerp(high,base.onSurface,.14f))
-    }else{
-        val back=androidx.compose.ui.graphics.lerp(base.background,base.primary,.025f)
-        base.copy(background=back,surface=back,surfaceContainerLowest=back,surfaceContainerLow=androidx.compose.ui.graphics.lerp(base.surfaceContainerLow,Color.White,.30f),surfaceContainerHigh=androidx.compose.ui.graphics.lerp(base.surfaceContainerHigh,base.primary,.035f))
-    }
-}
-
 @OptIn(ExperimentalTextApi::class)
 private val SecretaryFont=FontFamily(
     listOf(FontWeight.Light,FontWeight.Normal,FontWeight.Medium,FontWeight.SemiBold,FontWeight.Bold,FontWeight.ExtraBold).map{weight->
@@ -117,9 +83,9 @@ internal val SecretaryTypography = Typography().let { base ->
         displayLarge=base.displayLarge.copy(fontFamily=SecretaryFont,letterSpacing=(-0.4).sp,fontWeight=FontWeight.Medium,fontFeatureSettings="tnum"),
         displayMedium=base.displayMedium.copy(fontFamily=SecretaryFont,letterSpacing=(-0.4).sp,fontWeight=FontWeight.Medium,fontFeatureSettings="tnum"),
         displaySmall=base.displaySmall.copy(fontFamily=SecretaryFont,letterSpacing=(-0.4).sp,fontWeight=FontWeight.Medium,fontFeatureSettings="tnum"),
-        headlineLarge=base.headlineLarge.copy(fontFamily=SecretaryFont,letterSpacing=(-0.4).sp,fontWeight=FontWeight.SemiBold),
-        headlineMedium=base.headlineMedium.copy(fontFamily=SecretaryFont,letterSpacing=(-0.4).sp,fontWeight=FontWeight.SemiBold),
-        headlineSmall=base.headlineSmall.copy(fontFamily=SecretaryFont,letterSpacing=(-0.4).sp,fontWeight=FontWeight.SemiBold),
+        headlineLarge=base.headlineLarge.copy(fontFamily=SecretaryFont,letterSpacing=(-0.65).sp,fontWeight=FontWeight.Medium),
+        headlineMedium=base.headlineMedium.copy(fontFamily=SecretaryFont,letterSpacing=(-0.65).sp,fontWeight=FontWeight.Medium),
+        headlineSmall=base.headlineSmall.copy(fontFamily=SecretaryFont,letterSpacing=(-0.65).sp,fontWeight=FontWeight.Medium),
         titleLarge=base.titleLarge.copy(fontFamily=SecretaryFont,letterSpacing=0.sp,fontWeight=FontWeight.SemiBold),
         titleMedium=base.titleMedium.copy(fontFamily=SecretaryFont,letterSpacing=0.sp),
         titleSmall=base.titleSmall.copy(fontFamily=SecretaryFont,letterSpacing=0.sp),
@@ -140,7 +106,7 @@ internal val SecretaryTypography = Typography().let { base ->
 @Composable internal fun SecretaryPanel(onDismissRequest:()->Unit,title:@Composable ()->Unit,text:@Composable ()->Unit,confirmButton:@Composable ()->Unit,dismissButton:(@Composable ()->Unit)?=null,scrollContent:Boolean=true,actionsAtTop:Boolean=true){
  val viewport=(LocalConfiguration.current.screenHeightDp.dp-32.dp).coerceAtLeast(120.dp)
  Dialog(onDismissRequest=onDismissRequest,properties=DialogProperties(usePlatformDefaultWidth=false,decorFitsSystemWindows=true)){
-  Surface(Modifier.fillMaxSize().secretaryArrival(),color=MaterialTheme.colorScheme.background){
+  Surface(Modifier.fillMaxSize().colorWash().secretaryArrival(),color=Color.Transparent){
    Column(Modifier.fillMaxWidth().heightIn(max=viewport).fillMaxHeight().safeDrawingPadding().imePadding().padding(horizontal=16.dp)){
     Row(Modifier.fillMaxWidth().padding(vertical=6.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)){
      MotionIconButton(onClick=onDismissRequest){Icon(Icons.Outlined.ArrowBack,tr("Back","戻る"))}
