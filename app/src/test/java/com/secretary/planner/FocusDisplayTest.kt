@@ -72,7 +72,11 @@ class FocusDisplayTest {
             Task(title="Review today",date=day),Task(title="Review missed",date=day.minusDays(1)))
         var result=""
         val activity=ui.activity
+        // Let the initial planner finish opening before replacing its composition.
+        ui.waitUntil(15000){ui.onAllNodesWithText("Focus").fetchSemanticsNodes().isNotEmpty()}
         ui.runOnUiThread{activity.setContent{FocusTaskPicker(tasks,"",{},{result=it})}}
+        // A Dialog has a separate Android window. Its semantics can precede layout.
+        ui.waitUntil(5000){ui.onNodeWithText("Today · 1").isDisplayed()}
         ui.onNodeWithText("Today · 1").assertIsDisplayed()
         ui.onNodeWithText("Review today").assertIsDisplayed()
         ui.onNodeWithText("Overdue · 1").assertIsDisplayed()
