@@ -2,6 +2,11 @@
 
 Historical release notes below describe each release at its time, not current limitations.
 
+## v0.30.11 — Plan confirmation and motion
+- Apply a daily plan even when protected work exhausts the budget; no unnecessary task changes.
+- More consistent spring transitions, button and menu press feedback, swipe movement, and animated focus controls.
+- Correct estimated-task counts, stable preview item identities, and reject stale check-in snapshots.
+
 ## v0.30.10 — Morning routine and Obsidian
 - Obsidian Markdown export and reviewed task import.
 - Today statistics shortcut and completed-task counts by day.
