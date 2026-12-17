@@ -150,9 +150,11 @@ class ScreenReviewTest {
                     scenario.onActivity { appLanguage=language }
                     expect(label)
                     val addLabel=localized(language,"Add task","タスクを追加")
-                    assertTrue("Missing $addLabel after switching to $language",
-                        device.wait(Until.hasObject(By.desc(addLabel)),10000))
                     picture("today-$language")
+                    if (!device.wait(Until.hasObject(By.desc(addLabel)),10000)) {
+                        val nodes=device.findObjects(By.descContains("")).map{it.contentDescription}
+                        fail("Missing $addLabel after switching to $language. Descriptions $nodes")
+                    }
                 }
                 scenario.onActivity { appLanguage="en" }
                 expect("Today")

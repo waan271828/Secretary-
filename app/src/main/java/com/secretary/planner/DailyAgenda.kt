@@ -224,7 +224,11 @@ internal fun ActiveSession(timer: FocusTimer, session: OpenFocus, tasks: List<Ta
 internal fun AddButton(description: String?=null, onClick: () -> Unit) {
     // Resolve labels in a tracked composition so a live language switch updates TalkBack.
     val label=description ?: localized(appLanguage,"Add task","タスクを追加")
-    MotionFilledIconButton(onClick=onClick) { Icon(Icons.Outlined.Add,label,Modifier.size(26.dp)) }
+    key(label) {
+        MotionFilledIconButton(onClick=onClick,modifier=Modifier.semantics { contentDescription=label }) {
+            Icon(Icons.Outlined.Add,null,Modifier.size(26.dp))
+        }
+    }
 }
 
 @Composable

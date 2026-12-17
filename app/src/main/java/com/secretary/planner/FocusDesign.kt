@@ -50,10 +50,12 @@ import java.util.Locale
             Text(if(compact) shortDate else agendaDate(day),style=MaterialTheme.typography.bodySmall,
                 color=MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        MotionIconButton(onClick=onSleep){Icon(Icons.Outlined.Alarm,sleepTitle())}
-        MotionIconButton(onClick=onSearch){Icon(Icons.Outlined.Search,tr("Search tasks","タスクを検索"))}
-        MotionIconButton(onClick=onSettings){Icon(Icons.Outlined.Settings,tr("Settings","設定"))}
-        AddButton(tr("Add task","タスクを追加"),onClick=onAdd)
+        key(appLanguage) {
+            MotionIconButton(onClick=onSleep){Icon(Icons.Outlined.Alarm,sleepTitle())}
+            MotionIconButton(onClick=onSearch){Icon(Icons.Outlined.Search,tr("Search tasks","タスクを検索"))}
+            MotionIconButton(onClick=onSettings){Icon(Icons.Outlined.Settings,tr("Settings","設定"))}
+            AddButton(tr("Add task","タスクを追加"),onClick=onAdd)
+        }
     }
 }
 @Composable internal fun FocusSurface(content:@Composable ColumnScope.()->Unit){
