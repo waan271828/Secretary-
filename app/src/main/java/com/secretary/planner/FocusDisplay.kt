@@ -11,8 +11,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.Pause
-import androidx.compose.material.icons.outlined.PlayArrow
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.material.icons.outlined.ScreenRotation
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -69,20 +71,20 @@ private fun Modifier.sideways(turns:Int)=if(turns==0)this else layout{measurable
 
 @Composable private fun FocusClock(timer:FocusTimer,turns:Int,rotate:()->Unit,close:()->Unit){
     val clock=String.format(Locale.ROOT,"%02d:%02d",timer.remaining/60,timer.remaining%60)
-    val accent=if(timer.phase==Phase.FOCUS)Color(0xFFAFB9FF) else Color(0xFF98CFBB)
+    val accent by animateColorAsState(if(timer.phase==Phase.FOCUS)Color(0xFFAFB9FF) else Color(0xFF98CFBB), tone(), label="Phase accent")
     val controlInk=Color(0xFFB6B7C0)
-    val progress=(1f-timer.remaining.toFloat()/timer.duration.coerceAtLeast(1)).coerceIn(0f,1f)
+    val remaining by focusProgress(timer)
     BoxWithConstraints(
-        Modifier.fillMaxSize().background(Color.Black).displayCutoutPadding().sideways(turns).padding(14.dp),
+        Modifier.fillMaxSize().background(Color.Black).displayCutoutPadding().sideways(turns).focusTurn(turns).padding(14.dp),
         contentAlignment=Alignment.Center
     ){
         val digits=minOf(maxWidth.value/(6*0.62f),maxHeight.value*0.43f,156f).coerceAtLeast(24f)
         val fontSize=with(LocalDensity.current){digits.dp.toSp()}
         val trackWidth=(maxWidth*0.45f).coerceAtMost(220.dp)
         // Move the small, stationary elements slightly during a long session.
-        val offset=if(timer.running)((timer.remaining/60)%5).toInt()-2 else 0
+        val offset by animateFloatAsState(if(timer.running)((timer.remaining/60)%5).toFloat()-2f else 0f, travel(), label="Clock drift")
         Column(
-            Modifier.offset((offset*2).dp,(-offset).dp).verticalScroll(rememberScrollState()),
+            Modifier.graphicsLayer { translationX=(offset*2).dp.toPx(); translationY=(-offset).dp.toPx() }.verticalScroll(rememberScrollState()),
             horizontalAlignment=Alignment.CenterHorizontally,
             verticalArrangement=Arrangement.spacedBy(10.dp)
         ){
@@ -94,19 +96,21 @@ private fun Modifier.sideways(turns:Int)=if(turns==0)this else layout{measurable
                 maxLines=1,softWrap=false)
             Box(Modifier.width(trackWidth).height(2.dp)
                 .clip(CircleShape).background(Color(0xFF24242C))){
-                Box(Modifier.fillMaxHeight().fillMaxWidth(progress).background(accent))
+                Box(Modifier.fillMaxSize().graphicsLayer {
+                    transformOrigin=TransformOrigin(0f,.5f)
+                    scaleX=(1f-remaining).coerceIn(0f,1f)
+                }.background(accent))
             }
             Row(Modifier.padding(top=6.dp),horizontalArrangement=Arrangement.spacedBy(12.dp),
                 verticalAlignment=Alignment.CenterVertically){
-                IconButton(rotate){Icon(Icons.Outlined.ScreenRotation,tr("Rotate display","表示を回転"),tint=controlInk)}
-                FilledIconButton(
+                MotionIconButton(rotate){Icon(Icons.Outlined.ScreenRotation,tr("Rotate display","表示を回転"),tint=controlInk)}
+                MotionFilledIconButton(
                     onClick={timer.startPause()},
                     colors=IconButtonDefaults.filledIconButtonColors(containerColor=Color(0xFF202235),contentColor=accent)
                 ){
-                    Icon(if(timer.running)Icons.Outlined.Pause else Icons.Outlined.PlayArrow,
-                        if(timer.running)tr("Pause","一時停止")else tr("Start","開始"))
+                    SecretaryPlayIcon(timer.running,Modifier.size(24.dp),playLabel=tr("Start","開始"))
                 }
-                IconButton(close){Icon(Icons.Outlined.Close,tr("Close","閉じる"),tint=controlInk)}
+                MotionIconButton(close){Icon(Icons.Outlined.Close,tr("Close","閉じる"),tint=controlInk)}
             }
         }
     }

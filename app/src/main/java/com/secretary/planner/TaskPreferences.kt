@@ -25,7 +25,7 @@ internal fun categories(raw:String) = raw.lines().map { it.trim() }.filter { it.
     },Modifier.fillMaxWidth(),label={Text(tr("Duration shortcuts","時間の候補"))},
         isError=durationChoices(times)==null,
         supportingText={Text(tr("Enter 1–16 minute values separated by commas. Valid changes save automatically.","分数をカンマ区切りで1～16個入力。有効な変更は自動保存されます。"))})
-    TextButton(onClick={times=DEFAULT_TIMES;prefs.edit().remove("times").apply()}) { Text(tr("Reset durations","時間をリセット")) }
+    MotionTextButton(onClick={times=DEFAULT_TIMES;prefs.edit().remove("times").apply()}) { Text(tr("Reset durations","時間をリセット")) }
     Row(verticalAlignment=androidx.compose.ui.Alignment.CenterVertically) {
         Text(tr("Automatic ChatGPT task details","ChatGPTによるタスク詳細の自動作成"),Modifier.weight(1f))
         Switch(assist,{assist=it;prefs.edit().putBoolean("taskAi",it).apply()})

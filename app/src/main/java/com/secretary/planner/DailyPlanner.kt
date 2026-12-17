@@ -106,11 +106,11 @@ internal object DailyPlanner{
         onBack={if(preview!=null)preview=null else dismiss()},
         title={Column{Text(tr("Daily routine","毎日のルーティン"),maxLines=1);Text(day.toString(),style=MaterialTheme.typography.bodySmall)}},
         action={
-            if(current==null)Button(onClick={generate()},enabled=canPlan){Text(tr("Preview","プレビュー"))}
-            else Button(onClick={apply(current)}){Text(tr("Apply plan","計画を適用"))}
+            if(current==null)MotionButton(onClick={generate()},enabled=canPlan){Text(tr("Preview","プレビュー"))}
+            else MotionButton(onClick={apply(current)}){Text(tr("Apply plan","計画を適用"))}
         },
         content={
-                if(current==null)LazyColumn(Modifier.fillMaxSize().secretaryArrival(),contentPadding=PaddingValues(start=20.dp,end=20.dp,top=16.dp,bottom=36.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
+                if(current==null)LazyColumn(Modifier.fillMaxSize().secretaryArrival(direction=-1),contentPadding=PaddingValues(start=20.dp,end=20.dp,top=16.dp,bottom=36.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
                   if(day==LocalDate.now())item{
                     ElevatedCard(Modifier.fillMaxWidth()){
                         Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
@@ -120,18 +120,18 @@ internal object DailyPlanner{
                                 val saved=saveCheck(c)
                                 if(saved){energy=c.capacity().toFloat();checkExpanded=false}
                                 saved
-                            }else OutlinedButton(onClick={checkExpanded=true},modifier=Modifier.fillMaxWidth()){Text(if(check==null)tr("Check-in","振り返り")else tr("Edit check-in","振り返りを編集"))}
+                            }else MotionOutlinedButton(onClick={checkExpanded=true},modifier=Modifier.fillMaxWidth()){Text(if(check==null)tr("Check-in","振り返り")else tr("Edit check-in","振り返りを編集"))}
                         }
                     }
                   }
                   item{Column(verticalArrangement=Arrangement.spacedBy(12.dp)){
                     if(day==LocalDate.now())Text(tr("2. Plan your day","2. 一日の計画"),style=MaterialTheme.typography.titleLarge)
-                    OutlinedButton(onClick=keepSchedule,modifier=Modifier.fillMaxWidth()){Text(tr("Keep schedule","予定を維持"))}
+                    MotionOutlinedButton(onClick=keepSchedule,modifier=Modifier.fillMaxWidth()){Text(tr("Keep schedule","予定を維持"))}
                     if(busy==null)Text("Checking device calendars. If unavailable, retry or disable calendars in Planning & focus.")
                     else if(busy.isNotEmpty())Text("Reserved ${busy.size} calendar events")
                     Text(tr("Build a realistic schedule","無理のない予定を作成"),style=MaterialTheme.typography.headlineSmall)
                     if(day<LocalDate.now())Text(tr("Past days cannot be automatically replanned. Use Adaptive week to plan from today.","過去の日は自動計画できません。週間計画は今日から作成できます。"),color=MaterialTheme.colorScheme.error)
-                    OutlinedButton(onClick=openWeek,modifier=Modifier.fillMaxWidth()){Text(tr("Adaptive week · 1–2 priorities per day","週間計画・毎日1〜2件の優先事項"))}
+                    MotionOutlinedButton(onClick=openWeek,modifier=Modifier.fillMaxWidth()){Text(tr("Adaptive week · 1–2 priorities per day","週間計画・毎日1〜2件の優先事項"))}
                     Text(tr("Existing timed and recurring tasks stay in place. Flexible one-off tasks are ranked by deadline and priority.","時刻指定と繰り返しタスクを維持し、単発タスクを期限と優先度で並べます。"))
                   }}
                   item{
@@ -169,13 +169,13 @@ internal object DailyPlanner{
                         }
                     }
                   }
-                }else LazyColumn(Modifier.fillMaxSize().secretaryArrival(),contentPadding=PaddingValues(start=20.dp,end=20.dp,top=16.dp,bottom=36.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
+                }else LazyColumn(Modifier.fillMaxSize().secretaryArrival(direction=1),contentPadding=PaddingValues(start=20.dp,end=20.dp,top=16.dp,bottom=36.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
                     item{
                         val count=current.slots.size
                         Text(if(count>0)tr("Ready to apply","適用できます")else tr("Ready to confirm","確認できます"),style=MaterialTheme.typography.headlineSmall)
                         Text(if(count>0)tr("Tap Apply plan at the top to save these proposed times to your calendar. Your protected tasks will stay unchanged.","上部の「計画を適用」を押すと、提案された時刻がカレンダーに保存されます。固定タスクは変更されません。")else tr("No additional tasks fit. Apply plan to confirm your existing schedule and finish planning without moving tasks.","追加できるタスクがありません。計画を適用すると、タスクを移動せず現在の予定を確定できます。"),style=MaterialTheme.typography.bodyMedium)
                         Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                            OutlinedButton(onClick={preview=null}){Text(tr("Adjust settings","設定を調整"))}
+                            MotionOutlinedButton(onClick={preview=null}){Text(tr("Adjust settings","設定を調整"))}
                         }
                         Card(Modifier.fillMaxWidth()){
                             Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
@@ -204,10 +204,10 @@ internal object DailyPlanner{
                         }
                     }
                     item{
-                        OutlinedButton(onClick={showDeferred=!showDeferred},modifier=Modifier.fillMaxWidth()){Text(tr("Not scheduled","未計画")+" · "+current.deferred.size);Spacer(Modifier.weight(1f));Icon(if(showDeferred)Icons.Default.ExpandLess else Icons.Default.ExpandMore,null)}
+                        MotionOutlinedButton(onClick={showDeferred=!showDeferred},modifier=Modifier.fillMaxWidth()){Text(tr("Not scheduled","未計画")+" · "+current.deferred.size);Spacer(Modifier.weight(1f));Icon(Icons.Default.ExpandMore,null,Modifier.disclosure(showDeferred))}
                         Text(tr("Unscheduled tasks remain in their original positions. Nothing is deleted.","未計画タスクは元の位置に残ります。削除されません。"),style=MaterialTheme.typography.bodySmall)
                     }
-                    if(showDeferred)items(current.deferred,key={"deferred:"+it.id}){task->Column{Text(task.displayTitle(),style=MaterialTheme.typography.bodyMedium);Text(minutesLabel(task.minutes.takeIf{it>0}?:30)+" · "+tr("Does not fit the remaining time or work budget","残り時間または作業上限に収まりません"),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)}}
+                    if(showDeferred)items(current.deferred,key={"deferred:"+it.id}){task->Column(rowMotion()){Text(task.displayTitle(),style=MaterialTheme.typography.bodyMedium);Text(minutesLabel(task.minutes.takeIf{it>0}?:30)+" · "+tr("Does not fit the remaining time or work budget","残り時間または作業上限に収まりません"),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)}}
                 }
         })
 }

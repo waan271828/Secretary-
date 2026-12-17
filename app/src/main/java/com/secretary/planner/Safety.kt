@@ -31,7 +31,7 @@ internal fun Context.authenticate(success:()->Unit):CancellationSignal {
         onDispose{cancel.cancel()}
     }
     Surface(Modifier.fillMaxSize()){
-        Box(contentAlignment=Alignment.Center){Button({attempt++}){Text("Unlock Secretary")}}
+        Box(contentAlignment=Alignment.Center){MotionButton({attempt++}){Text("Unlock Secretary")}}
     }
 }
 @Composable internal fun PrivacyControl(activity:MainActivity,refresh:()->Unit){

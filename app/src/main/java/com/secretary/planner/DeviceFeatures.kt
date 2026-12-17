@@ -372,7 +372,7 @@ class TodayWidget:AppWidgetProvider(){
     fun save(){p.edit().putBoolean("taskReminders",task).putBoolean("focusAlerts",focus).putBoolean("backgroundSync",bg).apply();changed();DeviceFeatures.scheduleFocus(c,c.getSharedPreferences("secretary-focus",Context.MODE_PRIVATE).getLong("end",0))}
     SecretaryPanel(onDismissRequest=dismiss,title={Text(tr("Android integration","Android連携"))},text={
         Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(10.dp)){
-            if (!permission) Button(onClick={
+            if (!permission) MotionButton(onClick={
                 if (Build.VERSION.SDK_INT >= 33 && !requested) request.launch(Manifest.permission.POST_NOTIFICATIONS)
                 else runCatching {
                     settings.launch(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
@@ -393,5 +393,5 @@ class TodayWidget:AppWidgetProvider(){
             SecretaryWidgets.PinControls(c)
             Text(tr("Or add Secretary from your launcher widget picker.","ホーム画面のウィジェット一覧からも追加できます。"),style=MaterialTheme.typography.bodySmall)
         }
-    },confirmButton={TextButton(onClick=dismiss){Text(tr("Close","閉じる"))}})
+    },confirmButton={MotionTextButton(onClick=dismiss){Text(tr("Close","閉じる"))}})
 }

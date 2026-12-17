@@ -37,10 +37,10 @@ internal fun Task.summary()=listOfNotNull(if(unscheduled)"Inbox" else date.toStr
                 listOf("+15 min" to anchor.plusMinutes(15),"+1 hour" to anchor.plusHours(1),
                     "Tonight" to today.atTime(20,0),"Tomorrow" to today.plusDays(1).atTime(t.time?:LocalTime.of(9,0)),
                     "Next week" to maxOf(today,day).plusWeeks(1).atTime(t.time?:LocalTime.of(9,0))).forEach{(label,target)->
-                    if(target>now && target>=anchor)OutlinedButton({apply(t.postpone(day,target))}){Text(label)}
+                    if(target>now && target>=anchor)MotionOutlinedButton({apply(t.postpone(day,target))}){Text(label)}
                 }
             }
-            if(t.repeat!=Repeat.NONE)OutlinedButton({one(t)}){Text("Edit only this occurrence")}
+            if(t.repeat!=Repeat.NONE)MotionOutlinedButton({one(t)}){Text("Edit only this occurrence")}
             if(t.extra.moves>=3)Text("Postponed ${t.extra.moves} times. Try a five-minute start or split it into steps.")
             Text("Find free time · next 7 days",style=MaterialTheme.typography.titleMedium)
             val busy=rememberBusy(today,7)
@@ -49,16 +49,16 @@ internal fun Task.summary()=listOfNotNull(if(unscheduled)"Inbox" else date.toStr
             if(busy==null)Text("Checking availability. If unavailable, review calendar access.")else if(slots.isEmpty())Text("No available window during working hours.")
             slots.forEach{free->
                 val start=free.plusMinutes(t.extra.buffer.toLong())
-                OutlinedButton({apply(t.postpone(day,start))},Modifier.fillMaxWidth()){Text("${start.toLocalDate()} · ${start.toLocalTime()} – ${start.plusMinutes(WeeklyPlanner.minutes(t).toLong()).toLocalTime()}")}
+                MotionOutlinedButton({apply(t.postpone(day,start))},Modifier.fillMaxWidth()){Text("${start.toLocalDate()} · ${start.toLocalTime()} – ${start.plusMinutes(WeeklyPlanner.minutes(t).toLong()).toLocalTime()}")}
             }
         }
         HorizontalDivider()
         Strip {
-            OutlinedButton({copy(t.fresh(maxOf(day,today)))}){Text("Duplicate")}
-            OutlinedButton({apply(listOf(t.withExtra(t.extra.copy(pinned=!t.extra.pinned))))}){Text(if(t.extra.pinned)"Unpin" else "Pin")}
-            OutlinedButton({apply(listOf(t.withExtra(t.extra.copy(archived=true))))}){Text(tr("Archive","アーカイブ"))}
+            MotionOutlinedButton({copy(t.fresh(maxOf(day,today)))}){Text("Duplicate")}
+            MotionOutlinedButton({apply(listOf(t.withExtra(t.extra.copy(pinned=!t.extra.pinned))))}){Text(if(t.extra.pinned)"Unpin" else "Pin")}
+            MotionOutlinedButton({apply(listOf(t.withExtra(t.extra.copy(archived=true))))}){Text(tr("Archive","アーカイブ"))}
         }
-        OutlinedButton({
+        MotionOutlinedButton({
             val begin=maxOf(day,if(t.unscheduled)today else day).atTime(t.time?:LocalTime.of(9,0)).atZone(ZoneId.systemDefault())
             val intent=Intent(Intent.ACTION_INSERT,CalendarContract.Events.CONTENT_URI)
                 .putExtra(CalendarContract.Events.TITLE,t.title)
@@ -80,18 +80,18 @@ internal fun Task.summary()=listOfNotNull(if(unscheduled)"Inbox" else date.toStr
     val today=LocalDate.now()
     ToolPanel(tr("Week & timeline","週間予定と時間割"),close){
         Strip{
-            TextButton({start=start.minusWeeks(1);day=start}){Text(tr("← Week","← 前週"))}
-            TextButton({start=today;day=today}){Text(tr("Today","今日"))}
-            TextButton({start=start.plusWeeks(1);day=start}){Text(tr("Week →","翌週 →"))}
+            MotionTextButton({start=start.minusWeeks(1);day=start}){Text(tr("← Week","← 前週"))}
+            MotionTextButton({start=today;day=today}){Text(tr("Today","今日"))}
+            MotionTextButton({start=start.plusWeeks(1);day=start}){Text(tr("Week →","翌週 →"))}
         }
         Strip{repeat(7){i->
             val date=start.plusDays(i.toLong())
             val items=tasksOn(tasks,date)
-            FilterChip(day==date,{day=date},{Text("${date.dayOfWeek.name.take(3)} ${date.dayOfMonth}\n${items.size} · ${items.sumOf{it.minutes}}m")})
+            MotionFilterChip(day==date,{day=date},{Text("${date.dayOfWeek.name.take(3)} ${date.dayOfMonth}\n${items.size} · ${items.sumOf{it.minutes}}m")})
         }}
         if(busy==null)Text("Calendar availability pending")
         Text(day.toString(),style=MaterialTheme.typography.titleLarge)
-        onDay.filter{it.time==null}.forEach{ t->TextButton({edit(t)}){Text("Any time · ${t.title}")} }
+        onDay.filter{it.time==null}.forEach{ t->MotionTextButton({edit(t)}){Text("Any time · ${t.title}")} }
         Text("Hold a block and drag vertically to change time in 15-minute steps.",style=MaterialTheme.typography.bodySmall)
         if(timed.isEmpty())Text(tr("No timed events","時間指定の予定はありません"))
         val first=minOf(8,timed.minOfOrNull{it.time!!.hour}?:8,if(today==day)now.hour else 8)
@@ -134,8 +134,8 @@ internal fun Task.summary()=listOfNotNull(if(unscheduled)"Inbox" else date.toStr
     }
     proposed?.let{(task,target)->
         AlertDialog({proposed=null},title={Text("Move to ${target.toLocalTime()}?")},text={Text(task.title)},
-            confirmButton={TextButton({move(task,day,target);proposed=null}){Text(tr("Move","移動"))}},
-            dismissButton={TextButton({proposed=null}){Text(tr("Cancel","キャンセル"))}})
+            confirmButton={MotionTextButton({move(task,day,target);proposed=null}){Text(tr("Move","移動"))}},
+            dismissButton={MotionTextButton({proposed=null}){Text(tr("Cancel","キャンセル"))}})
     }
 }
 private fun blockConflict(items:List<Task>)=items.sortedBy{it.time}.zipWithNext().any{(a,b)->
@@ -150,13 +150,13 @@ private fun blockConflict(items:List<Task>)=items.sortedBy{it.time}.zipWithNext(
             val pending=group.filter{it.occurs(day)&&!it.isDone(day)}
             Text(name,style=MaterialTheme.typography.titleMedium)
             if(pending.isEmpty())Text("Nothing left today")
-            if(pending.isNotEmpty() && activeRoutine!=name)OutlinedButton({activeRoutine=name}){Text("Start routine · ${pending.size}")}
+            if(pending.isNotEmpty() && activeRoutine!=name)MotionOutlinedButton({activeRoutine=name}){Text("Start routine · ${pending.size}")}
             if(activeRoutine==name && pending.isNotEmpty()){
                 val t=pending.first()
                 Text("Next · ${t.title}",style=MaterialTheme.typography.titleLarge)
-                Button({update(t.toggle(day))}){Text("Done & next")}
-                TextButton({activeRoutine=""}){Text("Show all")}
-            }else pending.forEach{t->Row{Checkbox(false,{update(t.toggle(day))});TextButton({edit(t)}){Text(t.title)}}}
+                MotionButton({update(t.toggle(day))}){Text("Done & next")}
+                MotionTextButton({activeRoutine=""}){Text("Show all")}
+            }else pending.forEach{t->Row{Checkbox(false,{update(t.toggle(day))});MotionTextButton({edit(t)}){Text(t.title)}}}
         }
         val habits=tasks.filter{it.details.habit}
         if(habits.isEmpty())Text("Choose Habit in the task editor or add a routine name to any task.")
@@ -164,7 +164,7 @@ private fun blockConflict(items:List<Task>)=items.sortedBy{it.time}.zipWithNext(
             val week=day.minusDays(day.dayOfWeek.value-1L)
             val x=t.extra
             HorizontalDivider()
-            TextButton({edit(t)}){Text(t.title,style=MaterialTheme.typography.titleMedium)}
+            MotionTextButton({edit(t)}){Text(t.title,style=MaterialTheme.typography.titleMedium)}
             val weekly=t.completed.count{it in week..day}
             val monthly=t.completed.count{it in day.withDayOfMonth(1)..day}
             Text("Week $weekly"+(if(x.weekly>0)"/${x.weekly}" else "")+" · Month $monthly"+if(x.monthly>0)"/${x.monthly}" else "")
@@ -185,9 +185,9 @@ private fun blockConflict(items:List<Task>)=items.sortedBy{it.time}.zipWithNext(
                 var amount by rememberSaveable(t.id,day){mutableStateOf("1")}
                 Strip{
                     Text("$n / ${x.target} ${x.unit}")
-                    OutlinedButton({update(t.withCount(day,n-(amount.toIntOrNull()?:1)))}){Text("−")}
+                    MotionOutlinedButton({update(t.withCount(day,n-(amount.toIntOrNull()?:1)))}){Text("−")}
                     OutlinedTextField(amount,{amount=it.filter(Char::isDigit).take(5)},Modifier.width(82.dp),singleLine=true)
-                    Button({update(t.withCount(day,n+(amount.toIntOrNull()?:1)))}){Text("+")}
+                    MotionButton({update(t.withCount(day,n+(amount.toIntOrNull()?:1)))}){Text("+")}
                 }
             }
         }
@@ -212,22 +212,22 @@ private fun blockConflict(items:List<Task>)=items.sortedBy{it.time}.zipWithNext(
     }
     ToolPanel("Organize",close){
         Strip{listOf("Inbox","All","Waiting","Deadlines","Archive","Trash").forEach{label->
-            FilterChip(filter==label,{filter=label;ids=emptySet()},{Text(label)})
+            MotionFilterChip(filter==label,{filter=label;ids=emptySet()},{Text(label)})
         }}
         when(filter){
             "Trash"->{
                 Text("Deleted items are recoverable for 30 days. Synced items return as new copies.")
                 state.trash.filter{it.removed>day.minusDays(30)}.asReversed().forEach{item->
-                    Row {Text("${item.task.title}\n${item.removed}",Modifier.weight(1f));TextButton({save(state.restoreItem(item))}){Text(tr("Restore","復元"))}}
+                    Row {Text("${item.task.title}\n${item.removed}",Modifier.weight(1f));MotionTextButton({save(state.restoreItem(item))}){Text(tr("Restore","復元"))}}
                 }
             }
             else->{
                 if(ids.isNotEmpty())Strip{
                     Text("${ids.size} selected")
-                    OutlinedButton({date=true}){Text("Move one-offs")}
-                    OutlinedButton({category=true}){Text("Category")}
-                    OutlinedButton({apply{it.withExtra(it.extra.copy(archived=filter!="Archive"))}}){Text(if(filter=="Archive")"Restore" else "Archive")}
-                    TextButton({ids=emptySet()}){Text("Clear")}
+                    MotionOutlinedButton({date=true}){Text("Move one-offs")}
+                    MotionOutlinedButton({category=true}){Text("Category")}
+                    MotionOutlinedButton({apply{it.withExtra(it.extra.copy(archived=filter!="Archive"))}}){Text(if(filter=="Archive")"Restore" else "Archive")}
+                    MotionTextButton({ids=emptySet()}){Text("Clear")}
                 }
                 if(rows.isEmpty())Text(tr("Nothing here","項目がありません"))
                 if(filter=="All")Text("Hold a handle and drag up or down to reorder tasks of the same priority and time.")
@@ -250,7 +250,7 @@ private fun blockConflict(items:List<Task>)=items.sortedBy{it.time}.zipWithNext(
                             Text(if(due==null)t.summary() else "Due $due · ${ChronoUnit.DAYS.between(day,due)} days",
                                 style=MaterialTheme.typography.bodySmall)
                         }
-                        if(filter=="Archive")TextButton({save(state.copy(tasks=state.tasks.map{if(it==t)t.withExtra(t.extra.copy(archived=false))else it}))}){Text(tr("Restore","復元"))}
+                        if(filter=="Archive")MotionTextButton({save(state.copy(tasks=state.tasks.map{if(it==t)t.withExtra(t.extra.copy(archived=false))else it}))}){Text(tr("Restore","復元"))}
                     }
                 }
             }
@@ -262,7 +262,7 @@ private fun blockConflict(items:List<Task>)=items.sortedBy{it.time}.zipWithNext(
     if(category)ToolPanel("Category",{category=false}){
         val p=DeviceFeatures.prefs(LocalContext.current)
         state.taskOptions(p).filterNot{it.hidden}.forEach{option->
-            TextButton({apply{it.copy(area=option.area,details=it.details.copy(category=option.custom))};category=false}){Text(option.label())}
+            MotionTextButton({apply{it.copy(area=option.area,details=it.details.copy(category=option.custom))};category=false}){Text(option.label())}
         }
     }
 }
@@ -272,11 +272,11 @@ private fun blockConflict(items:List<Task>)=items.sortedBy{it.time}.zipWithNext(
     val today=tasksOn(tasks,day)
     ToolPanel("Daily review",close){
         Text("${today.count{it.isDone(day)}} of ${today.size} done · ${today.filterNot{it.isDone(day)}.sumOf{it.minutes}} min left")
-        Button(plan){Text(tr("Prepare tomorrow","明日の準備"))}
+        MotionButton(plan){Text(tr("Prepare tomorrow","明日の準備"))}
         Text("Needs attention",style=MaterialTheme.typography.titleMedium)
         tasks.filter{!libraryCompleted(it)&&!it.skippedOneOff()&&(it.extra.moves>=3||DailyPlanner.deadline(it)?.let{d->d<=day.plusDays(2)}==true||
             it.overdueOn(day)!=null)}.forEach{task->
-            TextButton({edit(task)}){Text(task.title+" · "+(if(task.extra.moves>=3)"Try a smaller first step" else DailyPlanner.deadline(task)?.toString()?:"Overdue"))}
+            MotionTextButton({edit(task)}){Text(task.title+" · "+(if(task.extra.moves>=3)"Try a smaller first step" else DailyPlanner.deadline(task)?.toString()?:"Overdue"))}
         }
         Text("Last 7 days · recorded time",style=MaterialTheme.typography.titleMedium)
         val byId=tasks.associateBy{it.id}

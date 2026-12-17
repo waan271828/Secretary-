@@ -28,7 +28,7 @@ internal val extraSaver=Saver<Extras,String>(save={it.json().toString()},restore
 @Composable internal fun ToolPanel(title:String,close:()->Unit,body:@Composable ColumnScope.()->Unit){
     SecretaryPanel(close,{Text(title)},text={
         Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(10.dp),content=body)
-    },confirmButton={TextButton(onClick=close){Text(tr("Done","完了"))}})
+    },confirmButton={MotionTextButton(onClick=close){Text(tr("Done","完了"))}})
 }
 @Composable internal fun Input(label:String,value:String,single:Boolean=true,set:(String)->Unit){
     OutlinedTextField(value,set,label={Text(label)},singleLine=single,modifier=Modifier.fillMaxWidth(),maxLines=if(single)1 else 8)
@@ -58,10 +58,10 @@ internal val extraSaver=Saver<Extras,String>(save={it.json().toString()},restore
         }
     }
     Strip {
-        FilterChip(x.pinned,{change(x.copy(pinned=!x.pinned))},{Text("Pin")})
-        OutlinedButton({datePicker="due"}){Text(x.deadline.ifBlank{"Deadline"})}
-        if(x.deadline.isNotBlank()) TextButton({change(x.copy(deadline=""))}){Text("Clear deadline")}
-        FilterChip(expanded,{expanded=!expanded},{Text("Checklist, tags & more")})
+        MotionFilterChip(x.pinned,{change(x.copy(pinned=!x.pinned))},{Text("Pin")})
+        MotionOutlinedButton({datePicker="due"}){Text(x.deadline.ifBlank{"Deadline"})}
+        if(x.deadline.isNotBlank()) MotionTextButton({change(x.copy(deadline=""))}){Text("Clear deadline")}
+        MotionFilterChip(expanded,{expanded=!expanded},{Text("Checklist, tags & more")})
     }
     if(expanded){
         Input("Checklist · one step per line",x.checklist,false){change(x.copy(checklist=it))}
@@ -70,7 +70,7 @@ internal val extraSaver=Saver<Extras,String>(save={it.json().toString()},restore
         Input("Waiting for",x.waiting){change(x.copy(waiting=it))}
         var menu by remember{mutableStateOf(false)}
         Box{
-            OutlinedButton({menu=true}){Text("Depends on · "+(examples.find{it.id==x.dependency}?.title?:if(x.dependency.isEmpty())"None" else "Missing task"))}
+            MotionOutlinedButton({menu=true}){Text("Depends on · "+(examples.find{it.id==x.dependency}?.title?:if(x.dependency.isEmpty())"None" else "Missing task"))}
             DropdownMenu(menu,{menu=false}){
                 DropdownMenuItem({Text("None")},{change(x.copy(dependency=""));menu=false})
                 examples.filter{it.id!=task?.id&&it.repeat==Repeat.NONE&&it.extra.dependency.isEmpty()}.forEach{other->
@@ -79,17 +79,17 @@ internal val extraSaver=Saver<Extras,String>(save={it.json().toString()},restore
             }
         }
         Input("Links · one per line",x.links,false){change(x.copy(links=it))}
-        TextButton({attach.launch(arrayOf("*/*"))}){Text("Attach file or photo")}
+        MotionTextButton({attach.launch(arrayOf("*/*"))}){Text("Attach file or photo")}
         x.links.lines().filter{it.startsWith("https://")||it.startsWith("content://")}.forEach{link->
-            TextButton({runCatching{
+            MotionTextButton({runCatching{
                 if(link.startsWith("content:"))require(c.contentResolver.persistedUriPermissions.any{it.uri==Uri.parse(link)&&it.isReadPermission})
                 c.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(link)).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
             }.onFailure{Toast.makeText(c,"File unavailable on this device",Toast.LENGTH_SHORT).show()}}){Text(link.takeLast(52))}
         }
         NumberChoice("Travel or preparation on each side (min)",x.buffer,listOf(0,5,10,15,30,45,60)){change(x.copy(buffer=it))}
         Strip {
-            FilterChip(x.template,{change(x.copy(template=!x.template))},{Text("Use as template")})
-            FilterChip(x.review,{change(x.copy(review=!x.review))},{Text("Spaced review")})
+            MotionFilterChip(x.template,{change(x.copy(template=!x.template))},{Text("Use as template")})
+            MotionFilterChip(x.review,{change(x.copy(review=!x.review))},{Text("Spaced review")})
         }
         if(x.review)Text("When you complete a one-off task, schedule the next review in 1, 3, 7 or 14 days.")
         if(description.isNotBlank())AiMarkdown(description)
@@ -104,8 +104,8 @@ internal val extraSaver=Saver<Extras,String>(save={it.json().toString()},restore
         NumberChoice("Weekly goal · days",x.weekly,(0..7).toList()){change(x.copy(weekly=it))}
         NumberChoice("Monthly goal · days",x.monthly,(0..31).toList()){change(x.copy(monthly=it))}
         Strip {
-            OutlinedButton({datePicker="vacation"}){Text("Vacation through "+x.vacation)}
-            if(x.vacation.isNotBlank())TextButton({change(x.copy(vacation=""))}){Text("Resume")}
+            MotionOutlinedButton({datePicker="vacation"}){Text("Vacation through "+x.vacation)}
+            if(x.vacation.isNotBlank())MotionTextButton({change(x.copy(vacation=""))}){Text("Resume")}
         }
     }
     if(datePicker.isNotBlank())ScheduleDatePicker(LocalDate.now(),{datePicker=""}){
@@ -115,7 +115,7 @@ internal val extraSaver=Saver<Extras,String>(save={it.json().toString()},restore
 
 @Composable internal fun NumberChoice(label:String,value:Int,values:List<Int>,change:(Int)->Unit){
     Text("$label · $value",style=MaterialTheme.typography.labelLarge)
-    Strip { values.forEach{ n->FilterChip(value==n,{change(n)},{Text(n.toString())})} }
+    Strip { values.forEach{ n->MotionFilterChip(value==n,{change(n)},{Text(n.toString())})} }
 }
 
 @Composable internal fun CapturePanel(day:LocalDate,tasks:List<Task>,close:()->Unit,save:(Task)->Unit,edit:(Task)->Unit){
@@ -131,8 +131,8 @@ internal val extraSaver=Saver<Extras,String>(save={it.json().toString()},restore
         OutlinedTextField(text,{text=it},label={Text(tr("Task, time, duration, #tag","タスク、時刻、所要時間、#タグ"))},modifier=Modifier.fillMaxWidth().focusRequester(focus),
             placeholder={Text("Anki tomorrow 18:00 20m")})
         Strip {
-            FilterChip(parse,{parse=!parse},{Text(tr("Recognize dates","日付を認識"))})
-            OutlinedButton({runCatching{speech.launch(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+            MotionFilterChip(parse,{parse=!parse},{Text(tr("Recognize dates","日付を認識"))})
+            MotionOutlinedButton({runCatching{speech.launch(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
                 .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
                 .putExtra(RecognizerIntent.EXTRA_LANGUAGE,appLanguage))}
                 .onFailure{Toast.makeText(c,"Speech recognition unavailable",Toast.LENGTH_SHORT).show()}}){Text(tr("Voice","音声"))}
@@ -142,9 +142,9 @@ internal val extraSaver=Saver<Extras,String>(save={it.json().toString()},restore
             Text(t.title,style=MaterialTheme.typography.titleLarge)
             Text(listOfNotNull(t.date.toString(),t.time?.toString(),minutesLabel(t.minutes),t.repeat.label(),t.extra.tags.takeIf{it.isNotBlank()},if(t.priority==3)"High priority" else null).joinToString(" · "))
             Strip{
-                Button({save(t)}){Text(tr("Save","保存"))}
-                OutlinedButton({edit(t)}){Text(tr("Edit","編集"))}
-                OutlinedButton({save(t.copy(date=LocalDate.ofEpochDay(0),unscheduled=true,time=null,repeat=Repeat.NONE))},enabled=t.repeat==Repeat.NONE&&t.time==null){Text(tr("Inbox","受信箱"))}
+                MotionButton({save(t)}){Text(tr("Save","保存"))}
+                MotionOutlinedButton({edit(t)}){Text(tr("Edit","編集"))}
+                MotionOutlinedButton({save(t.copy(date=LocalDate.ofEpochDay(0),unscheduled=true,time=null,repeat=Repeat.NONE))},enabled=t.repeat==Repeat.NONE&&t.time==null){Text(tr("Inbox","受信箱"))}
             }
         }else if(text.isNotBlank())Text(tr("Check the date and time or turn off recognition.","日時を確認するか、日付の認識をオフにしてください。"))
         Text("Templates",style=MaterialTheme.typography.titleMedium)
@@ -156,7 +156,7 @@ internal val extraSaver=Saver<Extras,String>(save={it.json().toString()},restore
             Task(title="Evening review",date=day,repeat=Repeat.DAILY,details=TaskDetails(habit=true,extra=Extras(routine="Evening",checklist="Review today\nPrepare tomorrow\nJournal")))
         )
         (tasks.filter{it.extra.template}+presets).forEach{task->
-            OutlinedButton({edit(task.fresh(day))},Modifier.fillMaxWidth()){Text(task.title)}
+            MotionOutlinedButton({edit(task.fresh(day))},Modifier.fillMaxWidth()){Text(task.title)}
         }
     }
 }

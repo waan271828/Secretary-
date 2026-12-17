@@ -175,7 +175,7 @@ import org.json.JSONObject
             }
             if(profiles.accounts.isNotEmpty()){
                 Box{
-                    OutlinedButton(onClick={accountMenu=true},enabled=!busy&&!asking&&loaded,modifier=Modifier.fillMaxWidth()){Text(tr("Switch account","アカウントを切り替え"));Icon(Icons.Default.ArrowDropDown,null)}
+                    MotionOutlinedButton(onClick={accountMenu=true},enabled=!busy&&!asking&&loaded,modifier=Modifier.fillMaxWidth()){Text(tr("Switch account","アカウントを切り替え"));Icon(Icons.Default.ArrowDropDown,null)}
                     DropdownMenu(accountMenu,{accountMenu=false}){
                         profiles.accounts.forEach{account->
                             DropdownMenuItem(text={Text(account.email.ifBlank{tr("ChatGPT account","ChatGPTアカウント")}+" · "+account.clientId.takeLast(6))},onClick={
@@ -186,18 +186,18 @@ import org.json.JSONObject
                 }
             }
             if(active?.planAllowed!=true){
-                Button(onClick={signIn(active)},enabled=loaded&&!busy&&!asking,modifier=Modifier.fillMaxWidth()){
+                MotionButton(onClick={signIn(active)},enabled=loaded&&!busy&&!asking,modifier=Modifier.fillMaxWidth()){
                     Text(if(active?.signedIn==true)tr("Enable ChatGPT plan usage","ChatGPTプランの利用を許可")else tr("Continue with ChatGPT","ChatGPTで続行"))
                 }
             }
-            if(active!=null)OutlinedButton(onClick={signIn(null)},enabled=loaded&&!busy&&!asking,modifier=Modifier.fillMaxWidth()){Text(tr("Add account","アカウントを追加"))}
+            if(active!=null)MotionOutlinedButton(onClick={signIn(null)},enabled=loaded&&!busy&&!asking,modifier=Modifier.fillMaxWidth()){Text(tr("Add account","アカウントを追加"))}
             if(active?.planAllowed==true){
-                OutlinedButton(onClick={launchWork{
+                MotionOutlinedButton(onClick={launchWork{
                     refreshCatalog()
                 }},enabled=!busy&&!asking,modifier=Modifier.fillMaxWidth()){Text(tr("Refresh available models","利用可能なモデルを更新"))}
                 if(models.isNotEmpty()){
                     Box{
-                        OutlinedButton(onClick={menu=true},enabled=!busy&&!asking,modifier=Modifier.fillMaxWidth()){
+                        MotionOutlinedButton(onClick={menu=true},enabled=!busy&&!asking,modifier=Modifier.fillMaxWidth()){
                             Text(models.find{it.slug==selected}?.name.orEmpty(),Modifier.weight(1f));Icon(Icons.Default.ArrowDropDown,null)
                         }
                         DropdownMenu(menu,{menu=false}){
@@ -211,7 +211,7 @@ import org.json.JSONObject
                         var expanded by remember(key){mutableStateOf(false)}
                         Text(tr("Thinking effort","思考の深さ"),style=MaterialTheme.typography.titleMedium)
                         Box {
-                            OutlinedButton({expanded=true},Modifier.fillMaxWidth(),enabled=!busy&&!asking&&model.efforts.isNotEmpty()){
+                            MotionOutlinedButton({expanded=true},Modifier.fillMaxWidth(),enabled=!busy&&!asking&&model.efforts.isNotEmpty()){
                                 Text(effortLabel(effort),Modifier.weight(1f))
                                 Icon(Icons.Default.ArrowDropDown,null)
                             }
@@ -227,7 +227,7 @@ import org.json.JSONObject
                         }
                         Text(tr("Saved per model. Choose Model default if unsupported.","モデル別に保存されます。未対応の場合は既定値を選択してください。"),style=MaterialTheme.typography.bodySmall)
                     }
-                    Button(onClick={launchWork{
+                    MotionButton(onClick={launchWork{
                         val account=freshAccount();val slug=selected?:throw ChatAuthError("Select a model.")
                         val response=withContext(Dispatchers.IO){ChatProtocol.test(account,slug,modelPrefs.savedEffort(catalogKey(account),slug))}
                         message=tr("Inference completed: ","推論完了：")+response
@@ -235,7 +235,7 @@ import org.json.JSONObject
                     Text(tr("This test uses your ChatGPT allowance and sends no planner data.","このテストはChatGPTの利用枠を使用し、予定データを送信しません。"),style=MaterialTheme.typography.bodySmall)
                 }
             }
-            if(active?.signedIn==true)TextButton(onClick={launchWork{
+            if(active?.signedIn==true)MotionTextButton(onClick={launchWork{
                 val account=profiles.active?:return@launchWork
                 val revoked=withContext(Dispatchers.IO){ChatProtocol.revoke(account)}
                 sharedSession.clear()
@@ -248,13 +248,13 @@ import org.json.JSONObject
             }},enabled=!busy&&!asking){Text(tr("Sign out","ログアウト"))}
             if(busy){
                 LinearProgressIndicator(Modifier.fillMaxWidth())
-                if(attempt!=null)TextButton(onClick={attempt?.close()}){Text(tr("Cancel sign-in","ログインをキャンセル"))}
+                if(attempt!=null)MotionTextButton(onClick={attempt?.close()}){Text(tr("Cancel sign-in","ログインをキャンセル"))}
             }
             if(message.isNotBlank())androidx.compose.foundation.text.selection.SelectionContainer{Text(message,color=if(error)MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,style=MaterialTheme.typography.bodyMedium)}
-            OutlinedButton(onClick={launchWork{message=withContext(Dispatchers.IO){ChatProtocol.diagnose()}}},enabled=loaded&&!busy&&!asking,modifier=Modifier.fillMaxWidth()){Text(tr("Test network connection","ネットワーク接続をテスト"))}
-            TextButton(onClick={context.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse("https://chatgpt.com/settings/usage")))}){Text(tr("Manage ChatGPT usage","ChatGPTの使用量を管理"))}
+            MotionOutlinedButton(onClick={launchWork{message=withContext(Dispatchers.IO){ChatProtocol.diagnose()}}},enabled=loaded&&!busy&&!asking,modifier=Modifier.fillMaxWidth()){Text(tr("Test network connection","ネットワーク接続をテスト"))}
+            MotionTextButton(onClick={context.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse("https://chatgpt.com/settings/usage")))}){Text(tr("Manage ChatGPT usage","ChatGPTの使用量を管理"))}
         }
     }
     if(active?.planAllowed!=true)Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())){accountContent()}
-    else if(connectionExpanded)SecretaryPanel(onDismissRequest={connectionExpanded=false},title={Text(tr("AI connection","AI接続"))},text=accountContent,confirmButton={TextButton(onClick={connectionExpanded=false}){Text(tr("Close","閉じる"))}})
+    else if(connectionExpanded)SecretaryPanel(onDismissRequest={connectionExpanded=false},title={Text(tr("AI connection","AI接続"))},text=accountContent,confirmButton={MotionTextButton(onClick={connectionExpanded=false}){Text(tr("Close","閉じる"))}})
 }

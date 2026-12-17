@@ -25,13 +25,13 @@ import java.time.LocalDate
         Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(9.dp)){
             Icon(if(g.kind==GoalKind.PROJECT)Icons.Outlined.FolderOpen else Icons.Outlined.Flag,null,tint=MaterialTheme.colorScheme.primary)
             Column(Modifier.weight(1f)){Text(g.title,style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.SemiBold);Text((if(g.kind==GoalKind.PROJECT)tr("Project","プロジェクト")else tr("Time goal","時間目標"))+" · "+g.area.display()+(if(g.archived)" · "+tr("Archived","保管済み")else ""),style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)}
-            Box{IconButton(onClick={menu=true}){Icon(Icons.Outlined.MoreHoriz,tr("Options","オプション"))};DropdownMenu(menu,{menu=false}){
+            Box{MotionIconButton(onClick={menu=true}){Icon(Icons.Outlined.MoreHoriz,tr("Options","オプション"))};DropdownMenu(menu,{menu=false}){
                 DropdownMenuItem(text={Text(tr("Edit","編集"))},onClick={menu=false;edit()})
                 DropdownMenuItem(text={Text(if(g.archived)tr("Restore","復元")else tr("Archive","保管"))},onClick={menu=false;save(g.copy(archived=!g.archived))})
                 DropdownMenuItem(text={Text(tr("Delete","削除"))},onClick={menu=false;remove()})
             }}
         }
-        LinearProgressIndicator(progress={progress.fraction},modifier=Modifier.fillMaxWidth())
+        MotionProgress(progress.fraction,modifier=Modifier.fillMaxWidth())
         Row(verticalAlignment=Alignment.CenterVertically){
             Text(if(g.kind==GoalKind.PROJECT)"${progress.done} / ${progress.total} "+tr("steps complete","完了")else "${progress.done} / "+minutesLabel(progress.total)+" · "+tr("completed estimates","完了見積もり"),Modifier.weight(1f),style=MaterialTheme.typography.bodySmall)
             Text((progress.fraction*100).toInt().toString()+"%",style=MaterialTheme.typography.titleSmall,color=MaterialTheme.colorScheme.primary)
@@ -60,7 +60,7 @@ import java.time.LocalDate
     var selected by remember(g.id){mutableStateOf(g.taskIds)}
     val eligible=tasks.filter{it.isActionable()&&!it.reminder&&it.area!=Area.REST&&(g.kind!=GoalKind.PROJECT||it.repeat==Repeat.NONE)}
     val visible=eligible.filter{query.isBlank()||it.title.contains(query,true)||it.english.contains(query,true)}.sortedWith(compareByDescending<Task>{it.id in selected}.thenBy{it.title})
-    SecretaryPanel(onDismissRequest=dismiss,title={Text(tr("Link tasks","タスク連携"))},scrollContent=false,confirmButton={Button(onClick={save(selected.intersect(eligible.map{it.id}.toSet()))}){Text(tr("Save","保存"))}},text={
+    SecretaryPanel(onDismissRequest=dismiss,title={Text(tr("Link tasks","タスク連携"))},scrollContent=false,confirmButton={MotionButton(onClick={save(selected.intersect(eligible.map{it.id}.toSet()))}){Text(tr("Save","保存"))}},text={
         Column(Modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(10.dp)){
             Text(g.title,style=MaterialTheme.typography.titleMedium)
             Text(tr("Links do not change task dates, lists or Sheet rows.","連携は日付・リスト・Sheets行を変更しません。"),style=MaterialTheme.typography.bodySmall)

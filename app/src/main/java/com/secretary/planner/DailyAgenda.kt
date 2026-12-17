@@ -1,6 +1,8 @@
 package com.secretary.planner
 
+import androidx.compose.animation.*
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -61,7 +63,7 @@ internal fun AgendaBreakCard(rest: AgendaBreak, onDone: () -> Unit, onSkip: () -
             horizontalArrangement = Arrangement.spacedBy(4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            IconButton(onClick = onDone, enabled = rest.ready, colors = IconButtonDefaults.iconButtonColors(
+            MotionIconButton(onClick = onDone, enabled = rest.ready, colors = IconButtonDefaults.iconButtonColors(
                 contentColor = foreground, disabledContentColor = foreground.copy(alpha = .45f)
             )) {
                 Icon(Icons.Outlined.Coffee, contentDescription = tr("Complete break", "休憩を完了"))
@@ -71,7 +73,7 @@ internal fun AgendaBreakCard(rest: AgendaBreak, onDone: () -> Unit, onSkip: () -
                 Text(minutesLabel(rest.minutes), style = MaterialTheme.typography.bodySmall)
             }
             Box {
-                IconButton(onClick = onSkip) {
+                MotionIconButton(onClick = onSkip) {
                     Icon(Icons.Outlined.SkipNext, tr("Skip break", "休憩をスキップ"), Modifier.size(20.dp), tint = foreground)
                 }
                 DropdownMenu(expanded = menu, onDismissRequest = { menu=false }) {
@@ -85,6 +87,13 @@ internal fun AgendaBreakCard(rest: AgendaBreak, onDone: () -> Unit, onSkip: () -
 }
 
 @Composable
+private fun ProgressPercent(value: () -> Float, ink: Color) {
+    val percent by remember(value) { derivedStateOf { (value() * 100).roundToInt().coerceIn(0,100) } }
+    Text("$percent%",style=MaterialTheme.typography.labelMedium,color=ink,
+        modifier=Modifier.clearAndSetSemantics { })
+}
+
+@Composable
 internal fun DaySummary(
     day: LocalDate, tasks: List<Task>, checkedIn: Boolean, reviewed: Boolean,
     routine: () -> Unit, statistics: () -> Unit
@@ -92,7 +101,7 @@ internal fun DaySummary(
     val remaining = tasks.filterNot { it.isDone(day) }
     val done = tasks.size - remaining.size
     val fraction = done.toFloat() / tasks.size.coerceAtLeast(1)
-    val progress by animateFloatAsState(fraction, secretarySpring(), label="Daily progress")
+    val progress by animateFloatAsState(fraction, travel(), visibilityThreshold=.0005f, label="Daily progress")
     val work = remaining.filter { !it.reminder && it.area != Area.REST }.sumOf { it.minutes }
     val rest = remaining.filter { !it.reminder && it.area == Area.REST }.sumOf { it.minutes }
     val detail = listOfNotNull(
@@ -125,19 +134,18 @@ internal fun DaySummary(
                 Canvas(Modifier.fillMaxSize().padding(4.dp)) {
                     val stroke = Stroke(width=4.dp.toPx(), cap=StrokeCap.Round)
                     drawCircle(ink.copy(alpha=.23f),style=stroke)
-                    if (progress > 0f) drawArc(ink,-90f,360f*progress,false,style=stroke)
+                    if (progress > 0f) drawArc(ink,-90f,360f*progress.coerceIn(0f,1f),false,style=stroke)
                 }
-                Text("${(fraction*100).roundToInt()}%",style=MaterialTheme.typography.labelMedium,color=ink,
-                    modifier=Modifier.clearAndSetSemantics { })
+                ProgressPercent({ progress }, ink)
             }
         }
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceAround) {
-            TextButton(onClick=routine) {
+            MotionTextButton(onClick=routine) {
                 Icon(if (checkedIn && reviewed) Icons.Outlined.CheckCircle else Icons.Outlined.AutoAwesome,null,Modifier.size(18.dp))
                 Spacer(Modifier.width(6.dp))
                 Text(tr("Daily routine","毎日のルーティン"))
             }
-            TextButton(onClick=statistics) {
+            MotionTextButton(onClick=statistics) {
                 Text(tr("Statistics","統計"))
             }
         }
@@ -171,22 +179,22 @@ internal fun DoNowCard(
         }
         Column(Modifier.padding(horizontal=16.dp,vertical=10.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
             Row(verticalAlignment=Alignment.CenterVertically) {
-                Column(Modifier.weight(1f).clickable(onClick=edit).heightIn(min=48.dp)) {
+                Column(Modifier.weight(1f).clickable(onClick=edit).heightIn(min=48.dp).secretaryArrival(task.id,1)) {
                     Text(detail,color=ink.copy(alpha=.88f),style=MaterialTheme.typography.labelLarge)
                     Text(task.displayTitle(),color=ink,style=MaterialTheme.typography.titleLarge,
                         maxLines=3,overflow=TextOverflow.Ellipsis,fontWeight=FontWeight.Bold)
                 }
-                if (skip!=null) IconButton(onClick=skip) {
+                if (skip!=null) MotionIconButton(onClick=skip) {
                     Icon(Icons.Outlined.SkipNext,tr("Suggest another task","別のタスクを提案"),tint=ink)
                 }
             }
             Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                Button(onClick=start,modifier=Modifier.weight(1.25f),contentPadding=PaddingValues(6.dp),
+                MotionButton(onClick=start,modifier=Modifier.weight(1.25f),contentPadding=PaddingValues(6.dp),
                     colors=ButtonDefaults.buttonColors(containerColor=ink,contentColor=lerp(base,Color.Black,.22f))) {
                     Icon(Icons.Outlined.PlayArrow,null,Modifier.size(20.dp))
                     Text(tr("Start focus","集中を開始"))
                 }
-                Button(onClick=complete,modifier=Modifier.weight(1f),contentPadding=PaddingValues(6.dp),
+                MotionButton(onClick=complete,modifier=Modifier.weight(1f),contentPadding=PaddingValues(6.dp),
                     colors=ButtonDefaults.buttonColors(containerColor=ink.copy(alpha=.15f),contentColor=ink)) {
                     Icon(Icons.Outlined.Check,null,Modifier.size(18.dp))
                     Spacer(Modifier.width(4.dp))
@@ -210,9 +218,8 @@ internal fun ActiveSession(timer: FocusTimer, session: OpenFocus, tasks: List<Ta
             Icon(Icons.Outlined.Timer,tr("Open timer","タイマーを開く"))
             Text(label,Modifier.weight(1f),maxLines=3,overflow=TextOverflow.Ellipsis)
             Text(String.format(Locale.ROOT,"%02d:%02d",seconds/60,seconds%60),fontWeight=FontWeight.Bold)
-            IconButton(onClick={ if (session.active) session.toggle() else timer.startPause() }) {
-                Icon(if (running) Icons.Outlined.Pause else Icons.Outlined.PlayArrow,
-                    if (running) tr("Pause","一時停止") else tr("Resume","再開"))
+            MotionIconButton(onClick={ if (session.active) session.toggle() else timer.startPause() }) {
+                SecretaryPlayIcon(running, Modifier.size(24.dp), playLabel=tr("Resume","再開"))
             }
         }
     }
@@ -220,18 +227,23 @@ internal fun ActiveSession(timer: FocusTimer, session: OpenFocus, tasks: List<Ta
 
 @Composable
 internal fun AddButton(description: String=tr("Add task","タスクを追加"), onClick: () -> Unit) {
-    FilledIconButton(onClick=onClick) { Icon(Icons.Outlined.Add,description,Modifier.size(26.dp)) }
+    MotionFilledIconButton(onClick=onClick) { Icon(Icons.Outlined.Add,description,Modifier.size(26.dp)) }
 }
 
 @Composable
 internal fun MonthHeader(day: LocalDate, today: LocalDate, select: (LocalDate) -> Unit, add: () -> Unit) {
     val locale = Locale.forLanguageTag(appLanguage)
     Row(Modifier.fillMaxWidth().padding(start=18.dp,end=8.dp,top=6.dp,bottom=4.dp),verticalAlignment=Alignment.CenterVertically) {
-        Text(day.format(DateTimeFormatter.ofPattern(tr("MMM yyyy","yyyy年M月"),locale)),
-            Modifier.weight(1f),style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold)
-        TextButton(onClick={select(today)},contentPadding=PaddingValues(4.dp)) { Text(tr("Today","今日")) }
-        IconButton(onClick={select(day.minusMonths(1))}) { Icon(Icons.Outlined.ChevronLeft,tr("Previous month","前月")) }
-        IconButton(onClick={select(day.plusMonths(1))}) { Icon(Icons.Outlined.ChevronRight,tr("Next month","翌月")) }
+        val distance = with(LocalDensity.current) { 18.dp.roundToPx() } * layoutSign()
+        AnimatedContent(YearMonth.from(day), Modifier.weight(1f), transitionSpec = {
+            pageTransition(targetState.compareTo(initialState).coerceIn(-1,1), distance)
+        }, label="Month heading") { month ->
+            Text(month.format(DateTimeFormatter.ofPattern(tr("MMM yyyy","yyyy年M月"),locale)),
+                style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold)
+        }
+        MotionTextButton(onClick={select(today)},contentPadding=PaddingValues(4.dp)) { Text(tr("Today","今日")) }
+        MotionIconButton(onClick={select(day.minusMonths(1))}) { Icon(Icons.Outlined.ChevronLeft,tr("Previous month","前月")) }
+        MotionIconButton(onClick={select(day.plusMonths(1))}) { Icon(Icons.Outlined.ChevronRight,tr("Next month","翌月")) }
         AddButton(onClick=add)
     }
 }

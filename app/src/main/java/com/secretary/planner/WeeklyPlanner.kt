@@ -95,12 +95,12 @@ internal object WeeklyPlanner {
         onBack={if(preview!=null)preview=null else dismiss()},
         title={Text(tr("Adaptive week","週間適応計画"),maxLines=1)},
         action={
-            if(plan==null)Button(onClick={preview=WeeklyPlanner.create(state,start,budget.toInt(),energy.toInt(),if(two)2 else 1,recovery.toInt(),protectedIds)}){Text(tr("Preview","プレビュー"))}
-            else if(plan.assignments.isEmpty())Button(onClick={preview=null}){Text(tr("Adjust","調整"))}
-            else Button(onClick={apply(plan)}){Text(tr("Apply","適用"))}
+            if(plan==null)MotionButton(onClick={preview=WeeklyPlanner.create(state,start,budget.toInt(),energy.toInt(),if(two)2 else 1,recovery.toInt(),protectedIds)}){Text(tr("Preview","プレビュー"))}
+            else if(plan.assignments.isEmpty())MotionButton(onClick={preview=null}){Text(tr("Adjust","調整"))}
+            else MotionButton(onClick={apply(plan)}){Text(tr("Apply","適用"))}
         },
         content={
-                LazyColumn(Modifier.fillMaxSize().secretaryArrival(plan==null),contentPadding=PaddingValues(start=20.dp,end=20.dp,top=16.dp,bottom=36.dp),verticalArrangement=Arrangement.spacedBy(14.dp)){
+                LazyColumn(Modifier.fillMaxSize().secretaryArrival(plan==null,if(plan==null)-1 else 1),contentPadding=PaddingValues(start=20.dp,end=20.dp,top=16.dp,bottom=36.dp),verticalArrangement=Arrangement.spacedBy(14.dp)){
                     if(plan==null)item{
                         Text(start.toString()+" — "+start.plusDays(6),style=MaterialTheme.typography.titleMedium)
                         Text(tr("Protect uninterrupted work. Assign dates, not start or finish times. Timed appointments, recurring tasks, reminders and existing rest stay unchanged.","時間制限のない作業を確保します。時刻ではなく日付を割り当てます。時刻指定、繰り返し、通知、休憩は変更しません。"))
@@ -119,8 +119,8 @@ internal object WeeklyPlanner {
                     else{
                         item{Text(tr("Review your week","週間計画を確認"),style=MaterialTheme.typography.headlineSmall)
                             Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                                OutlinedButton(onClick={preview=null}){Text(tr("Adjust settings","設定を調整"))}
-                                if(plan.assignments.isEmpty())TextButton(onClick=dismiss){Text(tr("Keep schedule","予定を維持"))}
+                                MotionOutlinedButton(onClick={preview=null}){Text(tr("Adjust settings","設定を調整"))}
+                                if(plan.assignments.isEmpty())MotionTextButton(onClick=dismiss){Text(tr("Keep schedule","予定を維持"))}
                             }
                             Text(tr("Only listed priorities change dates. Unassigned tasks remain in place; deadlines are flagged rather than silently ignored.","表示された優先事項のみ日付を変更します。未割当タスクはそのまま残ります。期限超過は表示されます。"),style=MaterialTheme.typography.bodyMedium)
                             Text(tr("Priorities selected: ","選択した優先事項：")+plan.assignments.size+" · "+tr("Date changes: ","日付変更：")+plan.days.sumOf{d->d.tasks.count{it.unscheduled||it.date!=d.date}},style=MaterialTheme.typography.bodySmall)

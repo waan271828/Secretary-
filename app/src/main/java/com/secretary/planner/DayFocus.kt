@@ -64,7 +64,7 @@ internal class OpenFocus(private val context:Context){
 @Composable internal fun DayPriorityPicker(tasks:List<Task>,initial:List<String>,dismiss:()->Unit,save:(List<String>)->Unit){
     var selected by remember{mutableStateOf(initial.filter{id->tasks.any{it.id==id}})}
     var query by remember{mutableStateOf("")}
-    SecretaryPanel(onDismissRequest=dismiss,title={Text(tr("Day priorities","今日の優先事項"))},confirmButton={Button(onClick={save(selected)}){Text(tr("Save","保存"))}},scrollContent=false,text={
+    SecretaryPanel(onDismissRequest=dismiss,title={Text(tr("Day priorities","今日の優先事項"))},confirmButton={MotionButton(onClick={save(selected)}){Text(tr("Save","保存"))}},scrollContent=false,text={
         Column(Modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(8.dp)){
             Text(tr("Choose one or two meaningful tasks. Everything else stays in your schedule.","大切なタスクを1〜2件選択します。他の予定は残ります。"),style=MaterialTheme.typography.bodyMedium)
             OutlinedTextField(query,{query=it},singleLine=true,modifier=Modifier.fillMaxWidth(),placeholder={Text(tr("Search tasks","タスクを検索"))},leadingIcon={Icon(Icons.Outlined.Search,null)})
@@ -97,7 +97,7 @@ internal class OpenFocus(private val context:Context){
         if (!session.active && priorities.size > 1) {
             Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                 priorities.forEach { task ->
-                    FilterChip(selected=task==selected,onClick={selectedId=task.id},modifier=Modifier.weight(1f),
+                    MotionFilterChip(selected=task==selected,onClick={selectedId=task.id},modifier=Modifier.weight(1f),
                         label={Text(task.displayTitle(),maxLines=2,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis)})
                 }
             }

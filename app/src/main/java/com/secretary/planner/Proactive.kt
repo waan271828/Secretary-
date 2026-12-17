@@ -64,8 +64,8 @@ internal class ProactivePreferences(private val p:SharedPreferences){
                     NudgeKind.CHECK_IN->tr("Log energy and sleep to make today's plan more realistic.","活力と睡眠を記録して現実的な計画を作りましょう。") to tr("Check in","振り返り")
                 }
                 Row(verticalAlignment=Alignment.CenterVertically){
-                    Column(Modifier.weight(1f)){Text(title,style=MaterialTheme.typography.bodyMedium);TextButton(onClick={onAction(n.kind)},contentPadding=PaddingValues(0.dp)){Text(action)}}
-                    IconButton(onClick={onDismiss(n.kind)}){Icon(Icons.Outlined.Close,tr("Dismiss for today","今日は表示しない"))}
+                    Column(Modifier.weight(1f)){Text(title,style=MaterialTheme.typography.bodyMedium);MotionTextButton(onClick={onAction(n.kind)},contentPadding=PaddingValues(0.dp)){Text(action)}}
+                    MotionIconButton(onClick={onDismiss(n.kind)}){Icon(Icons.Outlined.Close,tr("Dismiss for today","今日は表示しない"))}
                 }
             }
         }

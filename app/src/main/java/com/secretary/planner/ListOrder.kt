@@ -46,12 +46,12 @@ internal fun moveList(ids:List<String>,id:String,step:Int):List<String>{
                             }
                         })
                         Text(lookup[id]?.displayName()?:id,Modifier.weight(1f),maxLines=2)
-                        IconButton(enabled=latestOrder.firstOrNull()!=id,onClick={move(id,-1)}){Icon(Icons.Default.KeyboardArrowUp,tr("Move up","上へ移動"))}
-                        IconButton(enabled=latestOrder.lastOrNull()!=id,onClick={move(id,1)}){Icon(Icons.Default.KeyboardArrowDown,tr("Move down","下へ移動"))}
+                        MotionIconButton(enabled=latestOrder.firstOrNull()!=id,onClick={move(id,-1)}){Icon(Icons.Default.KeyboardArrowUp,tr("Move up","上へ移動"))}
+                        MotionIconButton(enabled=latestOrder.lastOrNull()!=id,onClick={move(id,1)}){Icon(Icons.Default.KeyboardArrowDown,tr("Move down","下へ移動"))}
                     }
                     HorizontalDivider()
                 }
             }
         }
-    },confirmButton={TextButton(onClick={save(order)}){Text(tr("Save","保存"))}},dismissButton={TextButton(onClick=dismiss){Text(tr("Cancel","キャンセル"))}})
+    },confirmButton={MotionTextButton(onClick={save(order)}){Text(tr("Save","保存"))}},dismissButton={MotionTextButton(onClick=dismiss){Text(tr("Cancel","キャンセル"))}})
 }

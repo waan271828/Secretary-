@@ -194,20 +194,20 @@ private fun AiScope.label()=when(this){
         AlertDialog(onDismissRequest={translateOpen=false},title={Text("Translate all task titles to English?")},
             text={Text("Send only the ${titles.size} eligible titles, including recurring tasks and reminders outside your current view. A rename applies to the whole series. Completed one-offs, archived, excluded and active focus tasks are skipped. "+
                 if(automatic)"Automatic approval is on." else "Review the proposed changes before applying them.")},
-            confirmButton={Button({translateOpen=false;send(titles)},enabled=titles.isNotEmpty()&&!disabled&&selected!=null){Text("Translate")}},
-            dismissButton={TextButton({translateOpen=false}){Text(tr("Cancel","キャンセル"))}})
+            confirmButton={MotionButton({translateOpen=false;send(titles)},enabled=titles.isNotEmpty()&&!disabled&&selected!=null){Text("Translate")}},
+            dismissButton={MotionTextButton({translateOpen=false}){Text(tr("Cancel","キャンセル"))}})
     }
     val chatScroll=rememberLazyListState()
     LaunchedEffect(history.size,memory.activeId,asking,settingsOnly){if(settingsOnly)return@LaunchedEffect;if(asking)chatScroll.scrollToItem(if(history.isEmpty())1 else history.size)else if(history.isNotEmpty())chatScroll.scrollToItem(history.size-1)}
     if(!settingsOnly)Column(Modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(8.dp)){
         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
-            IconButton(onClick={chatsOpen=true},enabled=!disabled){Icon(Icons.Outlined.Menu,tr("Chats","会話"))}
+            MotionIconButton(onClick={chatsOpen=true},enabled=!disabled){Icon(Icons.Outlined.Menu,tr("Chats","会話"))}
             Column(Modifier.weight(1f)){
                 Text("Secretary AI",style=MaterialTheme.typography.titleLarge)
                 Text(models.find{it.slug==selected}?.name?:tr("Connecting…","接続中…"),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant,maxLines=1)
             }
-            IconButton(onClick={saveMemory(memory.copy(activeId=null)){resetProposal();prompt=""}},enabled=!disabled){Icon(Icons.Outlined.Edit,tr("New chat","新しい会話"))}
-            IconButton(onClick=onOpenSettings,enabled=!disabled){Icon(Icons.Outlined.Settings,tr("AI settings","AI設定"))}
+            MotionIconButton(onClick={saveMemory(memory.copy(activeId=null)){resetProposal();prompt=""}},enabled=!disabled){Icon(Icons.Outlined.Edit,tr("New chat","新しい会話"))}
+            MotionIconButton(onClick=onOpenSettings,enabled=!disabled){Icon(Icons.Outlined.Settings,tr("AI settings","AI設定"))}
         }
         LazyColumn(Modifier.weight(1f).fillMaxWidth(),state=chatScroll,contentPadding=PaddingValues(vertical=12.dp),verticalArrangement=Arrangement.spacedBy(18.dp)){
             if(history.isEmpty())item{
@@ -218,29 +218,29 @@ private fun AiScope.label()=when(this){
                 }
             }
             items(history){turn->
-                Column(verticalArrangement=Arrangement.spacedBy(12.dp)){
+                Column(rowMotion(),verticalArrangement=Arrangement.spacedBy(12.dp)){
                     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.End){Surface(Modifier.widthIn(max=320.dp),shape=RoundedCornerShape(22.dp),color=MaterialTheme.colorScheme.primaryContainer){Text(turn.question,Modifier.padding(13.dp),style=MaterialTheme.typography.bodyLarge)}}
                     SelectionContainer{AiMarkdown(turn.answer)}
                 }
             }
-            if(asking)item{Column(verticalArrangement=Arrangement.spacedBy(10.dp)){pendingQuestion?.let{q->Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.End){Surface(shape=RoundedCornerShape(22.dp),color=MaterialTheme.colorScheme.primaryContainer){Text(q,Modifier.padding(12.dp))}}};Row(verticalAlignment=Alignment.CenterVertically){CircularProgressIndicator(Modifier.size(18.dp),strokeWidth=2.dp);Spacer(Modifier.width(8.dp));Text(tr("Thinking…","考え中…"),style=MaterialTheme.typography.bodySmall)}}}
+            if(asking)item(key="thinking"){Column(rowMotion(),verticalArrangement=Arrangement.spacedBy(10.dp)){pendingQuestion?.let{q->Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.End){Surface(shape=RoundedCornerShape(22.dp),color=MaterialTheme.colorScheme.primaryContainer){Text(q,Modifier.padding(12.dp))}}};Row(verticalAlignment=Alignment.CenterVertically){CircularProgressIndicator(Modifier.size(18.dp),strokeWidth=2.dp);Spacer(Modifier.width(8.dp));Text(tr("Thinking…","考え中…"),style=MaterialTheme.typography.bodySmall)}}}
         }
             proposal?.let{result->
                 result.warning?.let{
                     Text(it,color=MaterialTheme.colorScheme.error,style=MaterialTheme.typography.bodySmall)
                     if(result.count==0 && AiTitles.requested("retry",history) && prompt.isBlank() && attachments.isEmpty()){
-                        TextButton({translateOpen=true},enabled=!disabled && !attachmentLoading && selected!=null){Text("Retry title translation")}
+                        MotionTextButton({translateOpen=true},enabled=!disabled && !attachmentLoading && selected!=null){Text("Retry title translation")}
                     }
                 }
-                result.memorySuggestion?.let{suggestion->OutlinedButton(onClick={memoryDraft=suggestion;memoryReview=true},enabled=!disabled,modifier=Modifier.fillMaxWidth()){Text(tr("Review memory suggestion","記憶の提案を確認"))}}
-                if(result.count>0)Button(onClick={approved=AiPlanner.eligible(latestState,result,protectedIds);review=true},enabled=!disabled,modifier=Modifier.fillMaxWidth()){
+                result.memorySuggestion?.let{suggestion->MotionOutlinedButton(onClick={memoryDraft=suggestion;memoryReview=true},enabled=!disabled,modifier=Modifier.fillMaxWidth()){Text(tr("Review memory suggestion","記憶の提案を確認"))}}
+                if(result.count>0)MotionButton(onClick={approved=AiPlanner.eligible(latestState,result,protectedIds);review=true},enabled=!disabled,modifier=Modifier.fillMaxWidth()){
                     Text(tr("Review proposed changes","変更提案を確認")+" (${result.count})")
                 }
             }
 
         var actions by remember{mutableStateOf(false)}
         Box{
-            TextButton({actions=true},enabled=!disabled){Text("Quick actions")}
+            MotionTextButton({actions=true},enabled=!disabled){Text("Quick actions")}
             DropdownMenu(actions,{actions=false}){
                 DropdownMenuItem({Text("Choose planner access")},{actions=false;sharingOpen=true})
                 DropdownMenuItem({Text(AiTitles.shortcut)},{
@@ -275,19 +275,19 @@ private fun AiScope.label()=when(this){
             GlassTonalButton(onClick={prompt=tr("Analyze my recorded work, recovery and wellbeing. Suggest realistic improvements and distinguish missing data from zero activity.","記録した作業、休憩、体調を分析し改善を提案して。未記録とゼロを区別して。");selection.replace(selection.ordinary+setOf(AiScope.STATS,AiScope.CHECKINS))},enabled=!disabled,modifier=Modifier.weight(1f)){Text(tr("Insights","分析"))}
           }
         }
-        if(canUndo)TextButton(onClick={undoReview=true},enabled=!disabled){Text(tr("Undo last AI changes","最後のAIタスク変更を取り消す"))}
+        if(canUndo)MotionTextButton(onClick={undoReview=true},enabled=!disabled){Text(tr("Undo last AI changes","最後のAIタスク変更を取り消す"))}
         Text(tr("Context: ","共有データ：")+scopes.size+" "+tr("categories","項目")+(if(AiScope.SHARED_MEMORY in scopes)" · "+tr("Sheets memory","Sheets共有メモリ")else "")+(if(shareHistory)" · "+tr("Chat history","会話履歴")else ""),style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant,modifier=Modifier.clickable(enabled=!disabled,onClick=onOpenSettings))
-        if(selected==null&&!connectionBusy)TextButton(onClick=loadModels,enabled=!disabled){Text(tr("Retry model connection","モデル接続を再試行"))}
+        if(selected==null&&!connectionBusy)MotionTextButton(onClick=loadModels,enabled=!disabled){Text(tr("Retry model connection","モデル接続を再試行"))}
         if(status.isNotBlank())Text(status,color=if(error)MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,style=MaterialTheme.typography.bodySmall)
         if(attachments.isNotEmpty())androidx.compose.foundation.lazy.LazyRow(horizontalArrangement=Arrangement.spacedBy(6.dp)){
-            items(attachments){file->InputChip(selected=false,onClick={},label={Text(file.name,maxLines=1,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis,modifier=Modifier.widthIn(max=140.dp))},trailingIcon={IconButton(onClick={attachments=attachments.filterNot{it===file}},enabled=!asking,modifier=Modifier.size(28.dp)){Icon(Icons.Outlined.Close,tr("Remove attachment","添付を削除"),Modifier.size(16.dp))}})}
+            items(attachments){file->InputChip(selected=false,onClick={},label={Text(file.name,maxLines=1,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis,modifier=Modifier.widthIn(max=140.dp))},trailingIcon={MotionIconButton(onClick={attachments=attachments.filterNot{it===file}},enabled=!asking,modifier=Modifier.size(28.dp)){Icon(Icons.Outlined.Close,tr("Remove attachment","添付を削除"),Modifier.size(16.dp))}})}
         }
         if(attachmentLoading)Text(tr("Reading attachments…","添付を読み込み中…"),style=MaterialTheme.typography.bodySmall)
         if(sharedSession.loadingSubject==subject)Text(tr("Refreshing shared memory…","共有メモリを更新中…"),style=MaterialTheme.typography.bodySmall)
         Row(Modifier.fillMaxWidth().padding(bottom=6.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)){
-            IconButton(onClick={attachmentPicker.launch(arrayOf("image/jpeg","image/png","image/webp","application/pdf","text/*","application/json","application/xml"))},enabled=!disabled&&!attachmentLoading&&attachments.size<4){Icon(Icons.Outlined.AttachFile,tr("Attach photos or files","写真・ファイルを添付"))}
+            MotionIconButton(onClick={attachmentPicker.launch(arrayOf("image/jpeg","image/png","image/webp","application/pdf","text/*","application/json","application/xml"))},enabled=!disabled&&!attachmentLoading&&attachments.size<4){Icon(Icons.Outlined.AttachFile,tr("Attach photos or files","写真・ファイルを添付"))}
             OutlinedTextField(prompt,{prompt=it.take(4000)},placeholder={Text(tr("Ask Secretary","Secretaryに質問"))},modifier=Modifier.weight(1f),shape=RoundedCornerShape(26.dp),minLines=1,maxLines=5,enabled=!disabled)
-            FilledIconButton(onClick={send()},enabled=!disabled&&!attachmentLoading&&selected!=null&&(prompt.isNotBlank()||attachments.isNotEmpty())&&sharedSession.loadingSubject!=subject,modifier=Modifier.size(48.dp)){Icon(Icons.Outlined.ArrowUpward,tr("Send","送信"))}
+            MotionFilledIconButton(onClick={send()},enabled=!disabled&&!attachmentLoading&&selected!=null&&(prompt.isNotBlank()||attachments.isNotEmpty())&&sharedSession.loadingSubject!=subject,modifier=Modifier.size(48.dp)){Icon(Icons.Outlined.ArrowUpward,tr("Send","送信"))}
         }
     }
     if(settingsOnly)Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom=24.dp),verticalArrangement=Arrangement.spacedBy(15.dp)){
@@ -324,7 +324,7 @@ private fun AiScope.label()=when(this){
         MenuGroup{CompactMenuRow(Icons.Outlined.History,tr("Task changelog","タスク変更履歴"),tr("Review recorded edits","変更履歴を確認"),{auditOpen=true})}
         Text(tr("Chats are kept for up to 10 inactive days, with a maximum of 10 conversations. Task changes are retained separately.","会話は10日間・最大10件。タスク変更履歴は別に保存されます。"),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
     }
-    if(auditOpen)SecretaryPanel(onDismissRequest={auditOpen=false},title={Text(tr("Task changelog","タスク変更履歴"))},confirmButton={TextButton(onClick={auditOpen=false}){Text(tr("Close","閉じる"))}},scrollContent=false,text={
+    if(auditOpen)SecretaryPanel(onDismissRequest={auditOpen=false},title={Text(tr("Task changelog","タスク変更履歴"))},confirmButton={MotionTextButton(onClick={auditOpen=false}){Text(tr("Close","閉じる"))}},scrollContent=false,text={
         LazyColumn(Modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(10.dp)){
             if(state.taskAudit.isEmpty())item{Text(tr("No recorded changes yet.","変更履歴はまだありません。"))}
             items(state.taskAudit.asReversed()){entry->
@@ -353,13 +353,13 @@ private fun AiScope.label()=when(this){
             }}
             Text(tr("Large collections are limited to a bounded selection. Counts indicate when data is incomplete.","大きなリストは一部のみ送信されます。件数で省略を表示します。"),style=MaterialTheme.typography.bodySmall)
         }
-    },confirmButton={TextButton(onClick={sharingOpen=false}){Text(tr("Done","完了"))}})
+    },confirmButton={MotionTextButton(onClick={sharingOpen=false}){Text(tr("Done","完了"))}})
     if(sharedOpen)AlertDialog(onDismissRequest={previewRows=null;sharedOpen=false},title={Text(tr("Shared memory preview","共有メモリのプレビュー"))},text={
         LazyColumn(Modifier.heightIn(max=440.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
             item{Text(tr("Only checked rows from Secretary Memory are loaded. Approve before sharing with AI.","Secretary Memoryのチェック済み行のみ取得します。AIと共有する前に確認してください。"),style=MaterialTheme.typography.bodySmall);Row(verticalAlignment=Alignment.CenterVertically){Checkbox(autoOnApproval,{autoOnApproval=it});Text(tr("Remember approval and reload on app open","許可を記憶し起動時に再取得"))}}
             items(previewRows.orEmpty()){record->Text(record.topic,style=MaterialTheme.typography.titleSmall);Text(record.value);HorizontalDivider()}
         }
-    },confirmButton={TextButton(onClick={previewRows?.let{rows->sharedSession.setAuto(context,subject,autoOnApproval);autoMemory=autoOnApproval;sharedSession.approve(subject,rows)};previewRows=null;sharedOpen=false}){Text(tr("Include in AI requests","AIへの送信を許可"))}},dismissButton={TextButton(onClick={sharedSession.setAuto(context,subject,false);autoMemory=false;previewRows=null;sharedOpen=false}){Text(tr("Keep private","共有しない"))}})
+    },confirmButton={MotionTextButton(onClick={previewRows?.let{rows->sharedSession.setAuto(context,subject,autoOnApproval);autoMemory=autoOnApproval;sharedSession.approve(subject,rows)};previewRows=null;sharedOpen=false}){Text(tr("Include in AI requests","AIへの送信を許可"))}},dismissButton={MotionTextButton(onClick={sharedSession.setAuto(context,subject,false);autoMemory=false;previewRows=null;sharedOpen=false}){Text(tr("Keep private","共有しない"))}})
     if(profileOpen) PersonalProfileDialog(memory.profile,{profileOpen=false},{value->saveMemory(memory.copy(profile=value)){profileOpen=false}})
     if(chatsOpen)SecretaryPanel(onDismissRequest={chatsOpen=false},title={Text(tr("Chats","会話"))},scrollContent=false,text={
         LazyColumn(Modifier.fillMaxSize(),contentPadding=PaddingValues(top=8.dp,bottom=24.dp),verticalArrangement=Arrangement.spacedBy(7.dp)){
@@ -376,7 +376,7 @@ private fun AiScope.label()=when(this){
                             Text(java.time.Instant.ofEpochMilli(chat.updated).atZone(java.time.ZoneId.systemDefault()).toLocalDate().toString()+(if(active)" · "+tr("Current","現在")else ""),style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         Box{
-                            IconButton(onClick={menu=true},enabled=!disabled){Icon(Icons.Outlined.MoreHoriz,tr("Chat options","会話のオプション"))}
+                            MotionIconButton(onClick={menu=true},enabled=!disabled){Icon(Icons.Outlined.MoreHoriz,tr("Chat options","会話のオプション"))}
                             DropdownMenu(menu,{menu=false}){
                                 DropdownMenuItem(text={Text(tr("Rename","名前を変更"))},onClick={menu=false;renameChat=chat;chatsOpen=false},leadingIcon={Icon(Icons.Outlined.Edit,null)})
                                 DropdownMenuItem(text={Text(tr("Delete","削除"))},onClick={menu=false;deleteChat=chat;chatsOpen=false},leadingIcon={Icon(Icons.Outlined.Delete,null)})
@@ -389,16 +389,16 @@ private fun AiScope.label()=when(this){
     },confirmButton={GlassTonalButton(onClick={saveMemory(memory.copy(activeId=null)){resetProposal();prompt="";chatsOpen=false}},enabled=!disabled,contentPadding=PaddingValues(horizontal=12.dp)){Icon(Icons.Outlined.Add,null,Modifier.size(18.dp));Spacer(Modifier.width(4.dp));Text(tr("New chat","新しい会話"))}})
     renameChat?.let{chat->
         var name by remember(chat.id){mutableStateOf(chat.title)}
-        AlertDialog(onDismissRequest={renameChat=null},title={Text(tr("Rename conversation","会話名を変更"))},text={OutlinedTextField(name,{name=it.take(100)},singleLine=true,label={Text(tr("Title","タイトル"))})},confirmButton={TextButton(enabled=name.isNotBlank()&&!disabled,onClick={saveMemory(memory.replace(chat.copy(title=name.trim()))){renameChat=null}}){Text(tr("Save","保存"))}},dismissButton={TextButton(onClick={renameChat=null}){Text(tr("Cancel","キャンセル"))}})
+        AlertDialog(onDismissRequest={renameChat=null},title={Text(tr("Rename conversation","会話名を変更"))},text={OutlinedTextField(name,{name=it.take(100)},singleLine=true,label={Text(tr("Title","タイトル"))})},confirmButton={MotionTextButton(enabled=name.isNotBlank()&&!disabled,onClick={saveMemory(memory.replace(chat.copy(title=name.trim()))){renameChat=null}}){Text(tr("Save","保存"))}},dismissButton={MotionTextButton(onClick={renameChat=null}){Text(tr("Cancel","キャンセル"))}})
     }
     deleteChat?.let{chat->
-        AlertDialog(onDismissRequest={deleteChat=null},title={Text(tr("Delete conversation?","会話を削除しますか？"))},text={Text(tr("This removes the local saved conversation. It does not erase data already sent to OpenAI.","端末内の保存会話を削除します。すでにOpenAIへ送信したデータは消去されません。"))},confirmButton={TextButton(enabled=!disabled,onClick={saveMemory(memory.delete(chat.id)){if(memory.activeId==null){resetProposal();prompt=""};deleteChat=null}}){Text(tr("Delete","削除"))}},dismissButton={TextButton(onClick={deleteChat=null}){Text(tr("Cancel","キャンセル"))}})
+        AlertDialog(onDismissRequest={deleteChat=null},title={Text(tr("Delete conversation?","会話を削除しますか？"))},text={Text(tr("This removes the local saved conversation. It does not erase data already sent to OpenAI.","端末内の保存会話を削除します。すでにOpenAIへ送信したデータは消去されません。"))},confirmButton={MotionTextButton(enabled=!disabled,onClick={saveMemory(memory.delete(chat.id)){if(memory.activeId==null){resetProposal();prompt=""};deleteChat=null}}){Text(tr("Delete","削除"))}},dismissButton={MotionTextButton(onClick={deleteChat=null}){Text(tr("Cancel","キャンセル"))}})
     }
     if(historyOpen)AlertDialog(onDismissRequest={historyOpen=false},title={Text(memory.active?.title.orEmpty())},text={
         LazyColumn(Modifier.heightIn(max=480.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
             items(history){turn->Text(tr("You","あなた"),style=MaterialTheme.typography.labelMedium);SelectionContainer{Text(turn.question)};Text("Secretary AI",style=MaterialTheme.typography.labelMedium);SelectionContainer{AiMarkdown(turn.answer)};HorizontalDivider()}
         }
-    },confirmButton={TextButton(onClick={historyOpen=false}){Text(tr("Close","閉じる"))}})
+    },confirmButton={MotionTextButton(onClick={historyOpen=false}){Text(tr("Close","閉じる"))}})
     if(memoryReview){
         val combined=listOf(memory.profile.memory.trim(),memoryDraft.trim()).filter{it.isNotBlank()}.joinToString("\n")
         AlertDialog(onDismissRequest={memoryReview=false},title={Text(tr("Save to personal memory?","個人の記憶に保存しますか？"))},text={
@@ -407,11 +407,11 @@ private fun AiScope.label()=when(this){
                 OutlinedTextField(memoryDraft,{memoryDraft=it.take(500)},modifier=Modifier.fillMaxWidth(),minLines=3)
                 if(combined.length>3000)Text(tr("Memory is full. Edit existing memory in AI settings first.","記憶がいっぱいです。AI設定で既存の記憶を編集してください。"),color=MaterialTheme.colorScheme.error)
             }
-        },confirmButton={Button(enabled=!disabled&&memoryDraft.isNotBlank()&&combined.length<=3000,onClick={
+        },confirmButton={MotionButton(enabled=!disabled&&memoryDraft.isNotBlank()&&combined.length<=3000,onClick={
             saveMemory(memory.copy(profile=memory.profile.copy(memory=combined))){memoryReview=false;proposal=proposal?.copy(memorySuggestion=null)}
-        }){Text(tr("Save memory","記憶を保存"))}},dismissButton={TextButton(onClick={memoryReview=false}){Text(tr("Cancel","キャンセル"))}})
+        }){Text(tr("Save memory","記憶を保存"))}},dismissButton={MotionTextButton(onClick={memoryReview=false}){Text(tr("Cancel","キャンセル"))}})
     }
-    if(undoReview)AlertDialog(onDismissRequest={undoReview=false},title={Text(tr("Undo last AI changes?","最後のAI変更を取り消しますか？"))},text={Text(tr("Reverse the last batch of planner changes. Undo is refused if affected data changed or tasks are active.","以前のタスクを復元し、作成されたタスクを削除します。変更済み・集中中のタスクがある場合は取り消せません。"))},confirmButton={Button(onClick={val ok=undo();undoReview=false;error=!ok;status=if(ok)tr("AI changes undone","AI変更を取り消しました")else tr("Cannot undo: affected tasks changed.","取り消せません：対象タスクが変更されています。")}){Text(tr("Undo","取り消す"))}},dismissButton={TextButton(onClick={undoReview=false}){Text(tr("Cancel","キャンセル"))}})
+    if(undoReview)AlertDialog(onDismissRequest={undoReview=false},title={Text(tr("Undo last AI changes?","最後のAI変更を取り消しますか？"))},text={Text(tr("Reverse the last batch of planner changes. Undo is refused if affected data changed or tasks are active.","以前のタスクを復元し、作成されたタスクを削除します。変更済み・集中中のタスクがある場合は取り消せません。"))},confirmButton={MotionButton(onClick={val ok=undo();undoReview=false;error=!ok;status=if(ok)tr("AI changes undone","AI変更を取り消しました")else tr("Cannot undo: affected tasks changed.","取り消せません：対象タスクが変更されています。")}){Text(tr("Undo","取り消す"))}},dismissButton={MotionTextButton(onClick={undoReview=false}){Text(tr("Cancel","キャンセル"))}})
     val result=proposal
     if(review&&result!=null){
     val eligible=remember(result,state.tasks,protectedIds){AiPlanner.eligible(state,result,protectedIds)}
@@ -421,7 +421,7 @@ private fun AiScope.label()=when(this){
             item{
                 Row(verticalAlignment=Alignment.CenterVertically){
                     Text("${checked.size} / ${eligible.size}",Modifier.weight(1f))
-                    TextButton({approved=if(checked==eligible)emptySet() else eligible},enabled=eligible.isNotEmpty()){
+                    MotionTextButton({approved=if(checked==eligible)emptySet() else eligible},enabled=eligible.isNotEmpty()){
                         Text(if(checked==eligible)tr("Clear all","すべて解除") else tr("Select all","すべて選択"))
                     }
                 }
@@ -455,14 +455,14 @@ private fun AiScope.label()=when(this){
                 HorizontalDivider()
             }
         }
-    },confirmButton={Button(enabled=checked.isNotEmpty(),onClick={
+    },confirmButton={MotionButton(enabled=checked.isNotEmpty(),onClick={
         val count=checked.size
         val applied=latestApply(result,checked)
         review=false;error=!applied
         status=if(applied)tr("Applied changes: ","適用した変更：")+count else "Action unavailable or data changed. Check the current state and try again."
         if(applied)proposal=result.copy(changes=emptyList(),operations=emptyList()).takeIf{it.memorySuggestion!=null}
         approved=emptySet()
-    }){Text(tr("Apply selected","選択した変更を適用"))}},dismissButton={TextButton(onClick={review=false}){Text(tr("Cancel","キャンセル"))}})
+    }){Text(tr("Apply selected","選択した変更を適用"))}},dismissButton={MotionTextButton(onClick={review=false}){Text(tr("Cancel","キャンセル"))}})
     }
 }
 private fun describeAiTask(t:Task,options:List<TaskCategory>):String{
@@ -485,5 +485,5 @@ private fun describeAiTask(t:Task,options:List<TaskCategory>):String{
             OutlinedTextField(preferences,{preferences=it.take(1500)},label={Text(tr("Planning preferences","計画の好み"))},modifier=Modifier.fillMaxWidth(),minLines=2,maxLines=5)
             OutlinedTextField(memory,{memory=it.take(3000)},label={Text(tr("Things to remember","記憶すること"))},modifier=Modifier.fillMaxWidth(),minLines=3,maxLines=8)
         }
-    },confirmButton={TextButton(onClick={save(PersonalProfile(priorities,routines,constraints,preferences,memory))}){Text(tr("Save","保存"))}},dismissButton={TextButton(onClick=dismiss){Text(tr("Cancel","キャンセル"))}})
+    },confirmButton={MotionTextButton(onClick={save(PersonalProfile(priorities,routines,constraints,preferences,memory))}){Text(tr("Save","保存"))}},dismissButton={MotionTextButton(onClick=dismiss){Text(tr("Cancel","キャンセル"))}})
 }

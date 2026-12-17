@@ -128,22 +128,22 @@ internal object ObsidianMarkdown {
             }
         }
     }
-    SecretaryPanel(onDismissRequest=close,title={Text("Obsidian")},confirmButton={TextButton(onClick=close){Text(tr("Done","完了"))}},text={
+    SecretaryPanel(onDismissRequest=close,title={Text("Obsidian")},confirmButton={MotionTextButton(onClick=close){Text(tr("Done","完了"))}},text={
         Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(12.dp)){
             Text(tr("Work with your vault using Markdown files. No plugin or account is required.","MarkdownファイルでVaultと連携します。プラグインやアカウントは不要です。"))
             OutlinedTextField(vault,{vault=it;prefs.edit().putString("obsidianVault",it.trim()).apply()},label={Text(tr("Vault name (optional)","Vault名（任意）"))},singleLine=true,modifier=Modifier.fillMaxWidth())
-            OutlinedButton(onClick={
+            MotionOutlinedButton(onClick={
                 val uri=Uri.Builder().scheme("obsidian").authority("open").apply{if(vault.isNotBlank())appendQueryParameter("vault",vault.trim())}.build()
                 message=try{context.startActivity(Intent(Intent.ACTION_VIEW,uri));""}catch(_:Exception){tr("Could not open Obsidian. Make sure it is installed.","Obsidianを開けませんでした。インストールを確認してください。")}
             },modifier=Modifier.fillMaxWidth()){Text(tr("Open Obsidian","Obsidianを開く"))}
             HorizontalDivider()
             Text(tr("Export today","今日をエクスポート"),style=MaterialTheme.typography.titleMedium)
             Text(tr("Save agenda, task checkboxes and statistics as a Markdown note. Choose your vault folder in the Android file picker. Personal check-in notes are not included.","予定、タスク、統計をMarkdownに保存します。Androidのファイル選択でVaultを選んでください。個人の振り返りメモは含まれません。"),style=MaterialTheme.typography.bodySmall)
-            Button(enabled=!busy,onClick={writer.launch("Secretary-$day.md")},modifier=Modifier.fillMaxWidth()){Text(tr("Save Markdown note","Markdownノートを保存"))}
+            MotionButton(enabled=!busy,onClick={writer.launch("Secretary-$day.md")},modifier=Modifier.fillMaxWidth()){Text(tr("Save Markdown note","Markdownノートを保存"))}
             HorizontalDivider()
             Text(tr("Import tasks","タスクをインポート"),style=MaterialTheme.typography.titleMedium)
             Text(tr("Choose a Markdown note. Only unchecked checklist items are imported, into your inbox. Existing task titles are skipped.","Markdownノートを選択します。未完了項目のみ受信箱に追加し、既存のタスク名は除外します。"),style=MaterialTheme.typography.bodySmall)
-            OutlinedButton(enabled=!busy,onClick={reader.launch(arrayOf("text/*","application/octet-stream"))},modifier=Modifier.fillMaxWidth()){Text(tr("Choose Markdown file","Markdownファイルを選択"))}
+            MotionOutlinedButton(enabled=!busy,onClick={reader.launch(arrayOf("text/*","application/octet-stream"))},modifier=Modifier.fillMaxWidth()){Text(tr("Choose Markdown file","Markdownファイルを選択"))}
             if(busy)LinearProgressIndicator(Modifier.fillMaxWidth())
             if(message.isNotBlank())Text(message,color=MaterialTheme.colorScheme.primary,style=MaterialTheme.typography.bodySmall)
             if(candidates.isNotEmpty()){
@@ -151,7 +151,7 @@ internal object ObsidianMarkdown {
                 candidates.forEach{title->
                     Row(verticalAlignment=Alignment.CenterVertically){Checkbox(title in selected,{checked->selected=if(checked)selected+title else selected-title});Text(title,Modifier.weight(1f))}
                 }
-                Button(enabled=selected.isNotEmpty()&&!busy,onClick={
+                MotionButton(enabled=selected.isNotEmpty()&&!busy,onClick={
                     val existing=latestState.tasks.map{it.title.trim().lowercase(Locale.ROOT)}.toSet()
                     val tasks=candidates.filter{it in selected&&it.trim().lowercase(Locale.ROOT) !in existing}.map{Task(title=it,date=day,unscheduled=true,minutes=0)}
                     if(tasks.isNotEmpty()&&importTasks(tasks)){message=tr("Tasks imported","タスクをインポートしました")+" · "+tasks.size;candidates=emptyList();selected=emptySet()}

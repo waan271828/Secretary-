@@ -3,6 +3,10 @@ package com.secretary.planner
 import android.content.SharedPreferences
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.*
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -73,24 +77,30 @@ internal fun StartupGuide(onClose: () -> Unit) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(tr("Startup guide","スタートガイド"), style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
-                TextButton(onClick = onClose) { Text(tr("Skip","スキップ")) }
+                MotionTextButton(onClick = onClose) { Text(tr("Skip","スキップ")) }
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 steps.indices.forEach { i ->
-                    Box(Modifier.weight(1f).height(4.dp).background(
-                        if (i <= index) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
-                        CircleShape))
+                    val filled by animateFloatAsState(if (i <= index) 1f else 0f,
+                        travel(), label = "Guide progress")
+                    val start = if (layoutSign() > 0) 0f else 1f
+                    Box(Modifier.weight(1f).height(4.dp).background(MaterialTheme.colorScheme.surfaceVariant, CircleShape)) {
+                        Box(Modifier.fillMaxSize().graphicsLayer {
+                            transformOrigin = TransformOrigin(start, .5f)
+                            scaleX = filled.coerceIn(0f, 1f)
+                        }.background(MaterialTheme.colorScheme.primary, CircleShape))
+                    }
                 }
             }
             Text("${index + 1} / ${steps.size}", Modifier.padding(top = 8.dp), style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
+            val distance = with(LocalDensity.current) { 48.dp.roundToPx() } * layoutSign()
             AnimatedContent(
                 targetState = index,
                 modifier = Modifier.weight(1f).fillMaxWidth(),
                 transitionSpec = {
                     val direction = if (targetState > initialState) 1 else -1
-                    (fadeIn(secretaryTween(230)) + slideInHorizontally(secretaryTween(300)) { direction * it / 8 })
-                        .togetherWith(fadeOut(secretaryTween(140)) + slideOutHorizontally(secretaryTween(220)) { -direction * it / 8 })
+                    pageTransition(direction, distance)
                 },
                 label = "startup guide pages"
             ) { stepIndex ->
@@ -124,8 +134,13 @@ internal fun StartupGuide(onClose: () -> Unit) {
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalAlignment = Alignment.CenterVertically) {
-                if (index > 0) OutlinedButton(onClick = { page = index - 1 }) { Text(tr("Back","戻る")) }
-                Button(onClick = { if (index == steps.lastIndex) onClose() else page = index + 1 },
+                androidx.compose.animation.AnimatedVisibility(
+                    visible = index > 0, enter = fadeIn(tone()) + expandHorizontally(travel()),
+                    exit = fadeOut(tone()) + shrinkHorizontally(travel())
+                ) {
+                    MotionOutlinedButton(onClick = { page = (page - 1).coerceAtLeast(0) }) { Text(tr("Back","戻る")) }
+                }
+                MotionButton(onClick = { if (index == steps.lastIndex) onClose() else page = index + 1 },
                     modifier = Modifier.weight(1f).heightIn(min=52.dp)) {
                     Text(if (index == steps.lastIndex) tr("Get started","はじめる") else tr("Next","次へ"))
                 }

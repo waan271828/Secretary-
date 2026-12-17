@@ -69,7 +69,7 @@ class ScreenReviewTest {
                 icon("Statistics")
                 assertTrue(device.wait(Until.hasObject(By.text("7 days")), 10_000))
                 device.pressBack()
-                assertTrue(device.wait(Until.hasObject(By.text("Agenda")), 10_000))
+                expect("Quick add")
                 tab("Calendar")
                 expect(agendaDate(today))
                 picture("calendar")
@@ -80,6 +80,9 @@ class ScreenReviewTest {
                 tab("Focus")
                 expect("Focus timer")
                 picture("focus")
+                icon("Play")
+                icon("Pause")
+                icon("Reset")
                 tab("More")
                 expect("Workspace")
                 picture("more")
@@ -87,7 +90,7 @@ class ScreenReviewTest {
                 expect("Active")
                 picture("library")
                 tab("All")
-                icon("Task actions")
+                requireNotNull(device.wait(Until.findObject(By.text("Return library books")), 10_000)).longClick()
                 tab("View in calendar")
                 assertTrue(device.wait(Until.hasObject(By.desc("Next month")), 10_000))
                 device.pressBack()
@@ -96,7 +99,7 @@ class ScreenReviewTest {
                 icon("Back")
                 expect("Workspace")
                 device.pressBack()
-                expect("Agenda")
+                expect("Quick add")
                 icon("Add task")
                 val draft = "A draft in progress"
                 requireNotNull(device.wait(Until.findObject(By.clazz("android.widget.EditText")),10_000)).text=draft
@@ -115,7 +118,7 @@ class ScreenReviewTest {
                 tab("Discard")
                 expect("7 days")
                 device.pressBack()
-                expect("Agenda")
+                expect("Quick add")
                 scenario.onActivity { appTheme="dark" }
                 picture("today-dark")
                 scenario.onActivity { appTheme="system" }
@@ -140,7 +143,7 @@ class ScreenReviewTest {
                 picture("habit")
                 tab("Save")
                 assertTrue(device.wait(Until.gone(By.text("New item")),10_000))
-                expect("Agenda")
+                expect("Quick add")
                 val saved=store.load().tasks.single { it.title=="Shower" }
                 assertTrue(saved.dailyHabit())
                 assertEquals(10,saved.minutes)

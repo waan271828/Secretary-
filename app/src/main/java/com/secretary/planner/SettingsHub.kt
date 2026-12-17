@@ -100,7 +100,7 @@ internal class AiSharedSession{
     }
 }
 @Composable internal fun SettingsHub(close:()->Unit,open:(String)->Unit,connected:Boolean){
-    SecretaryPanel(onDismissRequest=close,title={Text(tr("Settings","設定"))},confirmButton={TextButton(onClick=close){Text(tr("Done","完了"))}},text={
+    SecretaryPanel(onDismissRequest=close,title={Text(tr("Settings","設定"))},confirmButton={MotionTextButton(onClick=close){Text(tr("Done","完了"))}},text={
         Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(14.dp)){
             Row(Modifier.fillMaxWidth().padding(vertical=8.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)){
                 Icon(painterResource(R.drawable.secretary_ribbon),null,Modifier.size(44.dp),tint=androidx.compose.ui.graphics.Color.Unspecified)

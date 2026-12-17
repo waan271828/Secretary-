@@ -71,10 +71,10 @@ internal fun libraryResults(tasks:List<Task>,query:String,list:String?,filter:Li
             OutlinedTextField(query,{query=it},modifier=Modifier.fillMaxWidth(),singleLine=true,
                 keyboardOptions=androidx.compose.foundation.text.KeyboardOptions(imeAction=androidx.compose.ui.text.input.ImeAction.Search),
                 keyboardActions=androidx.compose.foundation.text.KeyboardActions(onSearch={focusManager.clearFocus()}),
-                shape=RoundedCornerShape(20.dp),placeholder={Text(tr("Search tasks","タスクを検索"))},leadingIcon={Icon(Icons.Default.Search,null)},trailingIcon={if(query.isNotBlank())IconButton(onClick={query=""}){Icon(Icons.Default.Close,tr("Clear search","検索を消去"))}})
+                shape=RoundedCornerShape(20.dp),placeholder={Text(tr("Search tasks","タスクを検索"))},leadingIcon={Icon(Icons.Default.Search,null)},trailingIcon={if(query.isNotBlank())MotionIconButton(onClick={query=""}){Icon(Icons.Default.Close,tr("Clear search","検索を消去"))}})
             Row(horizontalArrangement=Arrangement.spacedBy(8.dp),verticalAlignment=Alignment.CenterVertically){
                 Box(Modifier.weight(1f)){
-                    OutlinedButton(onClick={listsOpen=true},modifier=Modifier.fillMaxWidth()){
+                    MotionOutlinedButton(onClick={listsOpen=true},modifier=Modifier.fillMaxWidth()){
                         Text(list?:tr("All lists","すべてのリスト"),Modifier.weight(1f),maxLines=1)
                         Icon(Icons.Default.ArrowDropDown,null)
                     }
@@ -86,18 +86,18 @@ internal fun libraryResults(tasks:List<Task>,query:String,list:String?,filter:Li
                 Text("${results.size} / ${tasks.size}",style=MaterialTheme.typography.labelLarge,color=MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement=Arrangement.spacedBy(6.dp)){
-                FilterChip(filter==LibraryFilter.ACTIVE,{filter=LibraryFilter.ACTIVE},label={Text(tr("Active","未完了"))})
-                FilterChip(filter==LibraryFilter.ALL,{filter=LibraryFilter.ALL},label={Text(tr("All","すべて"))})
-                FilterChip(filter==LibraryFilter.COMPLETED,{filter=LibraryFilter.COMPLETED},label={Text(tr("Done","完了"))})
-                FilterChip(filter==LibraryFilter.HABITS,{filter=LibraryFilter.HABITS},label={Text(tr("Habits","習慣"))})
-                FilterChip(filter==LibraryFilter.RECURRING,{filter=LibraryFilter.RECURRING},label={Text(tr("Repeat","繰り返し"))})
+                MotionFilterChip(filter==LibraryFilter.ACTIVE,{filter=LibraryFilter.ACTIVE},label={Text(tr("Active","未完了"))})
+                MotionFilterChip(filter==LibraryFilter.ALL,{filter=LibraryFilter.ALL},label={Text(tr("All","すべて"))})
+                MotionFilterChip(filter==LibraryFilter.COMPLETED,{filter=LibraryFilter.COMPLETED},label={Text(tr("Done","完了"))})
+                MotionFilterChip(filter==LibraryFilter.HABITS,{filter=LibraryFilter.HABITS},label={Text(tr("Habits","習慣"))})
+                MotionFilterChip(filter==LibraryFilter.RECURRING,{filter=LibraryFilter.RECURRING},label={Text(tr("Repeat","繰り返し"))})
             }
         }
         LazyColumn(Modifier.weight(1f).fillMaxWidth(),state=scroll,contentPadding=PaddingValues(start=18.dp,end=18.dp,bottom=24.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
             if(results.isEmpty())item{
                 Column(Modifier.fillMaxWidth().padding(16.dp),horizontalAlignment=Alignment.CenterHorizontally) {
                     Text(if(tasks.isEmpty())tr("Tap + to add your first task","＋で最初のタスクを追加")else tr("No matching tasks","一致するタスクはありません"),color=MaterialTheme.colorScheme.onSurfaceVariant)
-                    if(tasks.isNotEmpty()) TextButton(onClick={query="";list=null;filter=LibraryFilter.ALL;focusManager.clearFocus()}){Text(tr("Show all tasks","すべてのタスクを表示"))}
+                    if(tasks.isNotEmpty()) MotionTextButton(onClick={query="";list=null;filter=LibraryFilter.ALL;focusManager.clearFocus()}){Text(tr("Show all tasks","すべてのタスクを表示"))}
                 }
             }
             items(results,key={it.id}){task->
@@ -106,7 +106,7 @@ internal fun libraryResults(tasks:List<Task>,query:String,list:String?,filter:Li
                 val skipped=task.isSkipped(day)
                 val canSkip=task.isActionable()&&!task.extra.archived&&!task.isDone(day)&&!skipped&&
                     (task.occurs(day)||task.unscheduled)
-                Surface(shape=RoundedCornerShape(22.dp),color=if(task.reminder)MaterialTheme.colorScheme.surfaceContainerHighest else MaterialTheme.colorScheme.surfaceContainer,modifier=Modifier.fillMaxWidth().combinedClickable(onClick={edit(task)},
+                Surface(shape=RoundedCornerShape(22.dp),color=if(task.reminder)MaterialTheme.colorScheme.surfaceContainerHighest else MaterialTheme.colorScheme.surfaceContainer,modifier=rowMotion().fillMaxWidth().combinedClickable(onClick={edit(task)},
                     onLongClickLabel=tr("Task options","タスクのオプション"),
                     onLongClick={haptic.performHapticFeedback(HapticFeedbackType.LongPress);menu=true})){
                     Row(Modifier.padding(14.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
@@ -124,7 +124,7 @@ internal fun libraryResults(tasks:List<Task>,query:String,list:String?,filter:Li
                             if(task.id in pending)Text(tr("Pending sync","同期待ち"),style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.primary)
                         }
                         Box{
-                            if(canSkip)IconButton(onClick={skip(task,day)}){
+                            if(canSkip)MotionIconButton(onClick={skip(task,day)}){
                                 Icon(Icons.Default.SkipNext,tr("Skip task","タスクをスキップ")+": "+task.displayTitle(),Modifier.size(20.dp))
                             }
                             DropdownMenu(expanded=menu,onDismissRequest={menu=false}){

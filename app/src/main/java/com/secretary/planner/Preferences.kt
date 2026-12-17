@@ -80,7 +80,7 @@ internal fun selectSecretaryIcon(context:android.content.Context,prefs:SharedPre
  Text(tr("Language","言語"),style=MaterialTheme.typography.titleMedium)
  FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp)){
   languageNames.forEach { (code,name) ->
-   FilterChip(selected=appLanguage==code,onClick={appLanguage=code;prefs.edit().putString("language",code).apply()},label={Text(name)})
+   MotionFilterChip(selected=appLanguage==code,onClick={appLanguage=code;prefs.edit().putString("language",code).apply()},label={Text(name)})
   }
  }
  Text(tr("Appearance","外観"),style=MaterialTheme.typography.titleMedium)
@@ -88,7 +88,7 @@ internal fun selectSecretaryIcon(context:android.content.Context,prefs:SharedPre
  Text(tr("Glass styling adapts to your theme and Android dynamic colors.","ガラス風の外観はテーマとAndroidの動的配色に対応します。"),style=MaterialTheme.typography.bodySmall)
  Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
   listOf("system","light","dark").forEach{ mode ->
-   FilterChip(selected=appTheme==mode,onClick={appTheme=mode;prefs.edit().putString("theme",mode).apply()},label={Text(when(mode){"light"->tr("Light","ライト");"dark"->tr("Dark","ダーク");else->tr("System","システム")})})
+   MotionFilterChip(selected=appTheme==mode,onClick={appTheme=mode;prefs.edit().putString("theme",mode).apply()},label={Text(when(mode){"light"->tr("Light","ライト");"dark"->tr("Dark","ダーク");else->tr("System","システム")})})
   }
  }
  Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){
@@ -97,7 +97,7 @@ internal fun selectSecretaryIcon(context:android.content.Context,prefs:SharedPre
  }
  Text(tr("Accent color","アクセントカラー"),style=MaterialTheme.typography.titleMedium)
  secretaryPalettes.chunked(2).forEach{group-> Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){group.forEach{palette->
-  FilterChip(selected=!dynamicPalette&&accentChoice==palette.id,onClick={accentChoice=palette.id;dynamicPalette=false;prefs.edit().putString("accent",palette.id).putBoolean("dynamic",false).apply()},label={Text(paletteName(palette.id))},leadingIcon={Box(Modifier.size(18.dp).background(palette.light,CircleShape))})
+  MotionFilterChip(selected=!dynamicPalette&&accentChoice==palette.id,onClick={accentChoice=palette.id;dynamicPalette=false;prefs.edit().putString("accent",palette.id).putBoolean("dynamic",false).apply()},label={Text(paletteName(palette.id))},leadingIcon={Box(Modifier.size(18.dp).background(palette.light,CircleShape))})
  }}}
  Text(tr("App icon","アプリアイコン"),style=MaterialTheme.typography.titleMedium)
  Text(tr("Blue ribbon on white is the default. Choose another launcher icon if you prefer.","既定は白地に青いリボンです。別のアイコンも選べます。"),style=MaterialTheme.typography.bodySmall)
@@ -107,7 +107,7 @@ internal fun selectSecretaryIcon(context:android.content.Context,prefs:SharedPre
  (0..2).forEach{row->
   Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceEvenly){
    (listOf(DEFAULT_ICON)+(0..11).filter{it!=DEFAULT_ICON}).drop(row*4).take(4).forEach{i->
-    IconButton(onClick={
+    MotionIconButton(onClick={
      chooseIcon(i)
     }){
      Box(contentAlignment=Alignment.Center){
@@ -118,7 +118,7 @@ internal fun selectSecretaryIcon(context:android.content.Context,prefs:SharedPre
    }
   }
  }
- OutlinedButton(onClick={chooseIcon(DEFAULT_ICON)},modifier=Modifier.fillMaxWidth()){Text(tr("Restore default icon","既定のアイコンに戻す"))}
+ MotionOutlinedButton(onClick={chooseIcon(DEFAULT_ICON)},modifier=Modifier.fillMaxWidth()){Text(tr("Restore default icon","既定のアイコンに戻す"))}
  if(iconStatus.isNotBlank())Text(iconStatus,style=MaterialTheme.typography.bodySmall)
  Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
   Column(Modifier.weight(1f)){Text(tr("Compact tasks","コンパクトなタスク"));Text(tr("Fit more tasks on screen","より多くのタスクを表示"),style=MaterialTheme.typography.bodySmall)}

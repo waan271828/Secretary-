@@ -2,6 +2,14 @@
 
 Historical release notes below describe each release at its time, not current limitations.
 
+## v0.31.0 — Motion and touch feedback
+
+- Buttons and chips compress on contact. Tabs glide between destinations, and the calendar and guide follow the direction of travel.
+- Swipe a task right to complete or reopen it, or left for more options. The card resists near the limit and gives a tactile cue when releasing will perform the action. Drag back to cancel.
+- Watch the checkmark draw, the remaining tasks settle and the daily percentage follow its ring.
+- The play symbol turns into pause bars. Focus rings and the full-screen progress line move toward each second boundary. Timing, alarms and saved session data are unchanged.
+- Updated the Android smoke tests for long-press actions and the focus review dialog.
+
 ## v0.30.12 — Startup guide
 - A short first-launch walkthrough with skippable steps, previous/next navigation and saved completion.
 - Replay the guide from Settings; keep the morning planning dialog and incoming shortcuts from interrupting it.

@@ -125,7 +125,7 @@ internal fun Phase.display()=when(this){Phase.FOCUS->tr("Focus","集中");Phase.
   val max=maxOf(1,values.maxOrNull()?:1)
   values.forEachIndexed{i,v->Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
    Text(day.minusDays((6-i).toLong()).toString().takeLast(5),Modifier.width(48.dp))
-   LinearProgressIndicator(progress={v.toFloat()/max},modifier=Modifier.weight(1f))
+   MotionProgress(v.toFloat()/max,modifier=Modifier.weight(1f))
    Text(minutesLabel(v))
   }}
  }}
@@ -172,7 +172,7 @@ internal fun Phase.display()=when(this){Phase.FOCUS->tr("Focus","集中");Phase.
     }
     if(timer.remaining!=timer.duration)Text(tr("Saving resets the paused phase to the new duration.","保存すると一時停止中のタイマーが新しい時間にリセットされます。"),style=MaterialTheme.typography.bodySmall)
    }
-  },confirmButton={Button(enabled=valid&&!timer.running,onClick={timer.configure(f.toInt(),b.toInt(),l.toInt(),c.toInt());settings=false}){Text(tr("Save","保存"))}})
+  },confirmButton={MotionButton(enabled=valid&&!timer.running,onClick={timer.configure(f.toInt(),b.toInt(),l.toInt(),c.toInt());settings=false}){Text(tr("Save","保存"))}})
  }
 }
 
@@ -183,15 +183,15 @@ internal fun Phase.display()=when(this){Phase.FOCUS->tr("Focus","集中");Phase.
    Text(label,style=MaterialTheme.typography.titleMedium)
    Text(unit,style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
   }
-  IconButton(onClick={change((number-1).coerceIn(1,max).toString())},enabled=number>1){Icon(Icons.Outlined.Remove,tr("Decrease","減らす"))}
+  MotionIconButton(onClick={change((number-1).coerceIn(1,max).toString())},enabled=number>1){Icon(Icons.Outlined.Remove,tr("Decrease","減らす"))}
   OutlinedTextField(value,{change(it.filter(Char::isDigit).take(3))},modifier=Modifier.width(72.dp),shape=RoundedCornerShape(16.dp),keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number),singleLine=true,isError=number !in 1..max,textStyle=MaterialTheme.typography.titleMedium.copy(textAlign=androidx.compose.ui.text.style.TextAlign.Center))
-  IconButton(onClick={change((number+1).coerceIn(1,max).toString())},enabled=number<max){Icon(Icons.Outlined.Add,tr("Increase","増やす"))}
+  MotionIconButton(onClick={change((number+1).coerceIn(1,max).toString())},enabled=number<max){Icon(Icons.Outlined.Add,tr("Increase","増やす"))}
  }
 }
 
 @Composable internal fun SecretaryTimerRing(timer:FocusTimer,title:String?,onPlay:()->Unit){
  val colors=MaterialTheme.colorScheme
- val ring by animateFloatAsState((timer.remaining.toFloat()/timer.duration.coerceAtLeast(1)).coerceIn(0f,1f),tween(850,easing=LinearEasing),label="timer progress")
+ val ring by focusProgress(timer)
  val gradient=if(dynamicPalette) listOf(colors.primary,colors.tertiary.copy(alpha=.75f)) else when(accentChoice){
  "rose"->listOf(Color(0xFFFFB34F),Color(0xFFF52E63))
  "violet"->listOf(Color(0xFF7831D5),Color(0xFFC5A0FF))
@@ -200,7 +200,7 @@ internal fun Phase.display()=when(this){Phase.FOCUS->tr("Focus","集中");Phase.
  else->listOf(Color(0xFF004DEB),Color(0xFF00DFFF))
  }
  Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.Center){
-  IconButton(onClick={timer.reset()}){Icon(Icons.Outlined.Replay,tr("Reset","リセット"),Modifier.size(28.dp))}
+  MotionIconButton(onClick={timer.reset()}){Icon(Icons.Outlined.Replay,tr("Reset","リセット"),Modifier.size(28.dp))}
   Box(Modifier.weight(1f,fill=false).widthIn(max=248.dp).aspectRatio(1f),contentAlignment=Alignment.Center){
    Canvas(Modifier.fillMaxSize()){
     val stroke=14.dp.toPx()
@@ -213,14 +213,14 @@ internal fun Phase.display()=when(this){Phase.FOCUS->tr("Focus","集中");Phase.
     Text(timer.phase.display(),maxLines=2,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis,style=MaterialTheme.typography.titleMedium,textAlign=androidx.compose.ui.text.style.TextAlign.Center)
     Text(String.format(Locale.ROOT,"%02d:%02d",timer.remaining/60,timer.remaining%60),style=MaterialTheme.typography.displayLarge.copy(fontSize=44.sp,letterSpacing=(-1).sp),fontWeight=FontWeight.Medium)
      val interaction=remember{MutableInteractionSource()}
-     val corner by animateDpAsState(if(timer.running)18.dp else 30.dp,secretarySpring(),label="play shape")
+     val corner by animateDpAsState(if(timer.running)17.dp else 28.dp,response(),label="play shape")
      FilledIconButton(onClick=onPlay,modifier=Modifier.size(56.dp).secretaryPress(interaction),interactionSource=interaction,shape=RoundedCornerShape(corner),colors=IconButtonDefaults.filledIconButtonColors(containerColor=colors.onBackground,contentColor=colors.background)){
       SecretaryPlayIcon(timer.running)
      }
     if(timer.count>0)Text(tr("Sessions","セッション")+": "+timer.count,style=MaterialTheme.typography.bodySmall,color=colors.onSurfaceVariant)
    }
   }
-  IconButton(onClick={timer.skip()}){Icon(Icons.Outlined.SkipNext,tr("Skip phase","フェーズをスキップ"),Modifier.size(28.dp))}
+  MotionIconButton(onClick={timer.skip()}){Icon(Icons.Outlined.SkipNext,tr("Skip phase","フェーズをスキップ"),Modifier.size(28.dp))}
  }
 }
 
@@ -230,13 +230,13 @@ internal fun Phase.display()=when(this){Phase.FOCUS->tr("Focus","集中");Phase.
  val choices=remember(tasks,today){focusChoices(tasks,today)}
  val groups=choices.filter{it.task.displayTitle().contains(query.trim(),true)||it.task.title.contains(query.trim(),true)}.groupBy{it.group}
  SecretaryPanel(onDismissRequest=dismiss,title={Text(tr("Choose task","タスクを選択"))},confirmButton={
-  TextButton(onClick=dismiss){Text(tr("Close","閉じる"))}
+  MotionTextButton(onClick=dismiss){Text(tr("Close","閉じる"))}
  },scrollContent=false,text={
   Column(Modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(8.dp)){
    OutlinedTextField(query,{query=it},modifier=Modifier.fillMaxWidth(),singleLine=true,shape=RoundedCornerShape(24.dp),
     placeholder={Text(tr("Search tasks","タスクを検索"))},leadingIcon={Icon(Icons.Outlined.Search,null)},
-    trailingIcon={if(query.isNotEmpty())IconButton({query=""}){Icon(Icons.Outlined.Close,tr("Clear","クリア"))}
-      else if(selected.isNotEmpty())TextButton({choose("")}){Text(tr("No task","タスクなし"))}})
+    trailingIcon={if(query.isNotEmpty())MotionIconButton({query=""}){Icon(Icons.Outlined.Close,tr("Clear","クリア"))}
+      else if(selected.isNotEmpty())MotionTextButton({choose("")}){Text(tr("No task","タスクなし"))}})
    key(query){
     LazyColumn(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(6.dp)){
      if(groups.isEmpty())item{Text(tr("No matching tasks","該当するタスクはありません"))}
@@ -270,16 +270,16 @@ internal fun Phase.display()=when(this){Phase.FOCUS->tr("Focus","集中");Phase.
     val settings=DeviceFeatures.prefs(context)
     var options by remember{mutableStateOf(false)}
     Strip{
-        TextButton({options=true}){Text("Focus options")}
-        TextButton(openFullScreen,enabled=!busy||timer.running||timer.remaining!=timer.duration){Text("Full screen")}
-        if(timer.running||timer.remaining!=timer.duration)TextButton({timer.finishEarly()}){Text("Finish & log")}
+        MotionTextButton({options=true}){Text("Focus options")}
+        MotionTextButton(openFullScreen,enabled=!busy||timer.running||timer.remaining!=timer.duration){Text("Full screen")}
+        if(timer.running||timer.remaining!=timer.duration)MotionTextButton({timer.finishEarly()}){Text("Finish & log")}
     }
     if(options) ToolPanel("Focus options",{options=false}){
         var auto by remember{mutableStateOf(settings.getBoolean("autoBreak",false))}
         SettingToggle("Auto-start next phase","Continue when alarms finish on time. Stop after a long break.",auto,{
             auto=it;settings.edit().putBoolean("autoBreak",it).apply()
         })
-        OutlinedButton({runCatching{context.startActivity(android.content.Intent("android.settings.ZEN_MODE_SETTINGS"))}
+        MotionOutlinedButton({runCatching{context.startActivity(android.content.Intent("android.settings.ZEN_MODE_SETTINGS"))}
             .onFailure{runCatching{context.startActivity(android.content.Intent(android.provider.Settings.ACTION_SOUND_SETTINGS))}}}){
             Text("Do Not Disturb settings")
         }

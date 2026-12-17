@@ -5,7 +5,7 @@
 <p align="center">Android 向け個人プランナー。毎日の予定を整理し、集中して目標へ進む。</p>
 <p align="center"><a href="README.md">English</a> · <a href="README.zh-CN.md">简体中文</a> · <a href="README.ja.md">日本語</a> · <a href="README.ru.md">Русский</a></p>
 
-> 現在開発中です。新デザインの v0.18.1 はビルド検証中です。
+> バージョン 0.31.0 では、ボタンの反応、画面遷移、タスクのスワイプ操作、集中タイマーの動きを改善しました。
 
 ## 主な機能
 
