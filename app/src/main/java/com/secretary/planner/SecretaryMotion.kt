@@ -33,7 +33,7 @@ internal fun LazyItemScope.rowMotion() = Modifier.animateItem(
     fadeOutSpec = tween(115, easing = exitEase)
 )
 
-internal fun pageTransition(direction: Int, distance: Int): ContentTransform {
+internal fun AnimatedContentTransitionScope<*>.pageTransition(direction: Int, distance: Int): ContentTransform {
     val dx = direction * distance
     return (slideInHorizontally(travel()) { dx } + fadeIn(tween(175, 38, LinearOutSlowInEasing)))
         .togetherWith(slideOutHorizontally(tween(170, easing = FastOutLinearInEasing)) { -dx / 2 } +
