@@ -72,7 +72,7 @@ internal object ObsidianMarkdown {
                 Icon(Icons.Outlined.ChevronRight,tr("Statistics","統計"))
             }
             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                listOf(tr("Focus","集中") to minutesLabel(stats.focus),tr("Rest","休憩") to minutesLabel(stats.recordedRest),tr("Completed","完了") to stats.completed.toString()).forEach{(label,value)->
+                listOf(tr("Focus time","集中時間") to minutesLabel(stats.focus),tr("Rest time","休憩時間") to minutesLabel(stats.recordedRest),tr("Completed","完了") to stats.completed.toString()).forEach{(label,value)->
                     Column(Modifier.weight(1f)){
                         Text(value,style=MaterialTheme.typography.titleLarge)
                         Text(label,style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
