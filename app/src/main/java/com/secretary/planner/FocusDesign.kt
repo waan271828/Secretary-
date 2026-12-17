@@ -44,7 +44,11 @@ import java.util.Locale
                 val scale=(constraints.maxWidth.toFloat()/width.coerceAtLeast(1)).coerceIn(.72f,1f)
                 Text(heading,style=style,fontSize=style.fontSize*scale)
             }
-            Text(agendaDate(day),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+            val compact = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 400
+            val shortDate = day.format(java.time.format.DateTimeFormatter.ofPattern(
+                if(appLanguage in listOf("ja","zh-Hans","zh-Hant")) "M月d日" else "d MMM", Locale.forLanguageTag(appLanguage)))
+            Text(if(compact) shortDate else agendaDate(day),style=MaterialTheme.typography.bodySmall,
+                color=MaterialTheme.colorScheme.onSurfaceVariant)
         }
         MotionIconButton(onClick=onSleep){Icon(Icons.Outlined.Alarm,sleepTitle())}
         MotionIconButton(onClick=onSearch){Icon(Icons.Outlined.Search,tr("Search tasks","タスクを検索"))}

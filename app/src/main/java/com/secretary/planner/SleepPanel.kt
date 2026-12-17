@@ -363,7 +363,7 @@ internal fun SleepPanel(close: ()->Unit, morning: ()->Unit) {
         change { s->s.copy(rules=s.rules.filterNot{it.id==rule.id}+rule) }
     }
     if(editing)RestEditor(entry,{editing=false}){value->
-        journal { old->if(value==null)old.copy(entries=old.entries.filterNot{it==entry})
+        journal { old->if(value==null)entry?.let{old.remove(it)}
             else old.record(value,System.currentTimeMillis(),entry) }
     }
 }

@@ -126,8 +126,14 @@ class MainActivity: ComponentActivity() {
                 window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(scheme.background.toArgb()))
                 val bars = WindowCompat.getInsetsController(window, window.decorView)
                 bars.isAppearanceLightStatusBars = !dark
+                if(Build.VERSION.SDK_INT >= 29)window.isNavigationBarContrastEnforced=false
                 bars.isAppearanceLightNavigationBars = !dark
-                onDispose { }
+                val updateIcons=Runnable {
+                    bars.isAppearanceLightStatusBars = !dark
+                    bars.isAppearanceLightNavigationBars = !dark
+                }
+                window.decorView.post(updateIcons)
+                onDispose { window.decorView.removeCallbacks(updateIcons) }
             }
             MaterialTheme(colorScheme=scheme, typography=SecretaryTypography, shapes=Shapes(extraSmall=RoundedCornerShape(12.dp),small=RoundedCornerShape(18.dp),medium=RoundedCornerShape(24.dp),large=RoundedCornerShape(32.dp),extraLarge=RoundedCornerShape(36.dp))) {
                 CompositionLocalProvider(LocalContentColor provides scheme.onSurface) {
@@ -780,6 +786,7 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
     })}
     LaunchedEffect(foreground,currentDate,adaptiveMinute.hour,proactive.hour,morningEnabled,morningShown,morningReviewed,routeBlocked,focusBusy,readBlocked,saveFailed,fullFocus,adaptivePreview,importCandidate,remove,removeGoal,connectionOpen,conflictsOpen,activity.widgetRoute){
         if(foreground && morningEnabled && adaptiveMinute.hour>=proactive.hour && morningShown!=currentDate.toString() &&
+            !sleepOpen && SleepJournal.read(context).since==0L &&
             !(morningReviewed==currentDate.toString() && state.checkins.any{it.date==currentDate}) &&
             !routeBlocked && !focusBusy && !readBlocked && !saveFailed && !fullFocus && adaptivePreview==null && importCandidate==null && remove==null && removeGoal==null && !connectionOpen && !conflictsOpen && activity.widgetRoute==null){
             morningShown=currentDate.toString()
@@ -1156,10 +1163,10 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
                     }
                 }
                 8 -> { item { Text(tr("Workspace","ワークスペース"),style=MaterialTheme.typography.headlineMedium) }; item { Strip {
-                    MotionOutlinedButton({tool="organize"}){Text(tr("Organize","整理"))}
-                    MotionOutlinedButton({tool="trash"}){Text("Trash")}
-                    MotionOutlinedButton({tool="habits"}){Text("Routines")}
-                    MotionOutlinedButton({tool="review"}){Text("Daily review")}
+                    MotionTextButton({tool="organize"}){Text(tr("Organize","整理"))}
+                    MotionTextButton({tool="trash"}){Text("Trash")}
+                    MotionTextButton({tool="habits"}){Text("Routines")}
+                    MotionTextButton({tool="review"}){Text("Daily review")}
                 }; FlowMore(state.goals.size,CollectionCatalog.visibleRecords(state).values.count{!it.deleted}, {openChild(it)},{aiSettingsFromChat=false;settingsPage="hub";settings=true},{checkOpen=true},{androidOpen=true},{sleepOpen=true}); if(sheets.configured){ MotionOutlinedButton(onClick={if(syncConflicts.isNotEmpty())conflictsOpen=true else refreshSheets()},enabled=!sheets.busy&&!readBlocked&&!saveFailed,modifier=Modifier.fillMaxWidth()){ if(sheets.busy)CircularProgressIndicator(Modifier.size(18.dp),strokeWidth=2.dp) else Icon(Icons.Outlined.Sync,null,Modifier.size(18.dp));Spacer(Modifier.width(8.dp));Text(tr("Sync tasks","タスクを同期")) };Text(sheets.status(),style=MaterialTheme.typography.bodySmall,color=muted) } else MotionTextButton(onClick={connectionOpen=true}){Text(tr("Google Sheets connection","Google Sheets接続"))} } }
                 else -> {}
             }

@@ -24,11 +24,14 @@ internal data class WakeState(
     fun due(at: Long, now: Long, zone: ZoneId = ZoneId.systemDefault()): WakeState {
         if (at <= 0 || at != next || now < at) return this
         val stale = now - at >= RING_MS
+        // On reboot, skip only expired events. A second alarm may still be
+        // inside its delivery window even when the earliest one was missed.
+        val cutoff = if (stale) now - RING_MS else now
         return copy(
-            rules = rules.filterNot { it.nap && it.next in 1..now }.map {
-                if (it.next in 1..now) it.after(now,zone) else it
+            rules = rules.filterNot { it.nap && it.next in 1..cutoff }.map {
+                if (it.next in 1..cutoff) it.after(cutoff,zone) else it
             },
-            snooze = if (snooze <= now) 0 else snooze,
+            snooze = if (snooze <= cutoff) 0 else snooze,
             ringing = if (stale) ringing else at,
             missed = if (stale && at!=testAt) at else 0
         )
@@ -57,7 +60,7 @@ internal object WakeBook {
     fun prefs(c: Context) = c.createDeviceProtectedStorageContext().getSharedPreferences("clock.v1",0)
     fun pendingWake(c: Context) = prefs(c).getLong("wake",0)
     @Synchronized fun acknowledge(c: Context, token: Long) {
-        if (pendingWake(c)==token) prefs(c).edit().remove("wake").commit()
+        if (pendingWake(c)==token) prefs(c).edit().remove("wake").apply()
     }
     fun channel(c: Context): NotificationChannel {
         val manager = c.getSystemService(NotificationManager::class.java)
@@ -75,10 +78,14 @@ internal object WakeBook {
 
     @Synchronized fun read(c: Context): WakeState {
         val p = prefs(c)
-        val array = JSONArray(p.getString("rules","[]"))
-        val rules = (0 until array.length()).map { i ->
-            val o = array.getJSONObject(i)
-            WakeRule(o.getInt("time"),o.getInt("days"),o.getLong("next"),o.getString("id"),o.optBoolean("nap"))
+        val array = runCatching { JSONArray(p.getString("rules","[]")) }.getOrElse { JSONArray() }
+        val rules = (0 until array.length()).mapNotNull { i ->
+            val o=array.optJSONObject(i) ?: return@mapNotNull null
+            val minute=o.optInt("time",-1)
+            val days=o.optInt("days",-1)
+            val id=o.optString("id")
+            if(minute !in 0..1439 || days !in 0..127 || id.isBlank())return@mapNotNull null
+            WakeRule(minute,days,o.optLong("next").coerceAtLeast(0),id,o.optBoolean("nap"))
         }
         return WakeState(rules,p.getLong("snooze",0),p.getLong("ringing",0),p.getLong("missed",0),pendingWake(c),p.getLong("testAt",0))
     }

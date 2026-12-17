@@ -105,7 +105,7 @@ internal object DailyPlanner{
     fun generate(){if(canPlan){preview=DailyPlanner.create(state,day,a,b,budget.toInt(),energy.toInt(),goalAware,protectedIds,busy.orEmpty());showDeferred=true}}
     PlannerScreen(
         onBack={if(preview!=null)preview=null else dismiss()},
-        title={Column{Text(tr("Daily routine","毎日のルーティン"),maxLines=1);Text(day.toString(),style=MaterialTheme.typography.bodySmall)}},
+        title={Column{Text(tr("Daily routine","毎日のルーティン"),style=MaterialTheme.typography.titleMedium,maxLines=2);Text(day.toString(),style=MaterialTheme.typography.bodySmall)}},
         action={
             if(current==null)MotionButton(onClick={generate()},enabled=canPlan){Text(tr("Preview","プレビュー"))}
             else MotionButton(onClick={apply(current)}){Text(tr("Apply plan","計画を適用"))}

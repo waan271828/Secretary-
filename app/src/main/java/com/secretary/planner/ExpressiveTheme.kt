@@ -53,20 +53,20 @@ internal fun expressiveScheme(base: ColorScheme, dark: Boolean): ColorScheme {
     val soft = if (dark) Color(0xFFC4C6D0) else Color(0xFF515461)
     fun tint(color: Color, strength: Float) = lerp(paper, color, strength)
     val back = paper
-    val low = if (dark) tint(ink, .106f) else Color.White
-    val high = tint(ink, if (dark) .155f else .055f)
-    val accent = tint(base.primary, if (dark) .23f else .135f)
+    val low = if (dark) Color(0xFF1B1B1E) else Color.White
+    val high = if (dark) Color(0xFF27272B) else tint(ink,.055f)
+    val accent = if (dark) lerp(low,base.primary,.18f) else tint(base.primary,.135f)
     return base.copy(
         background = back, onBackground = ink, surface = back, onSurface = ink,
         surfaceDim = tint(ink, if (dark) .01f else .105f), surfaceBright = if (dark) high else Color.White,
         surfaceContainerLowest = if (dark) paper else Color.White,
-        surfaceContainerLow = low, surfaceContainer = if (dark) tint(ink,.12f) else tint(base.primary,.055f),
-        surfaceContainerHigh = high, surfaceContainerHighest = tint(ink, if (dark) .19f else .09f),
+        surfaceContainerLow = low, surfaceContainer = if (dark) Color(0xFF212125) else tint(base.primary,.055f),
+        surfaceContainerHigh = high, surfaceContainerHighest = if (dark) Color(0xFF343438) else tint(ink,.09f),
         surfaceVariant = high, onSurfaceVariant = soft,
         primaryContainer = accent, onPrimaryContainer = ink,
-        secondaryContainer = tint(base.primary, if (dark) .18f else .105f), onSecondaryContainer = ink,
-        tertiaryContainer = tint(base.tertiary, if (dark) .22f else .11f), onTertiaryContainer = ink,
-        outline = tint(ink,.56f), outlineVariant = tint(ink, if (dark) .22f else .15f),
+        secondaryContainer = if (dark) lerp(low,base.primary,.14f) else tint(base.primary,.105f), onSecondaryContainer = ink,
+        tertiaryContainer = if (dark) lerp(low,base.tertiary,.18f) else tint(base.tertiary,.11f), onTertiaryContainer = ink,
+        outline = if(dark)Color(0xFF92939A) else tint(ink,.56f), outlineVariant = if(dark)Color(0xFF414247) else tint(ink,.15f),
         inverseSurface = ink, inverseOnSurface = paper
     )
 }

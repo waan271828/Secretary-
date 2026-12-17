@@ -49,7 +49,13 @@ internal data class SleepLog(
         if (!value.valid(now) || (replace != null && replace !in entries)) return null
         val keep = entries.filterNot { it == replace }
         if (keep.any { it.overlaps(value) } || (since > 0 && value.end > since)) return null
-        return copy(entries = (keep + value).sortedByDescending { it.end })
+        val latest = (keep + value).sortedByDescending { it.end }
+        val stamp = if (replace?.end==wake) latest.first().end else maxOf(wake,value.end)
+        return copy(entries=latest,wake=stamp)
+    }
+    fun remove(value:RestEntry):SleepLog {
+        val keep=entries.filterNot { it==value }
+        return copy(entries=keep,wake=if(wake==value.end)keep.maxOfOrNull{it.end} ?: 0 else wake)
     }
     fun awakened(at: Long): SleepLog {
         if (at <= wake) return this
@@ -66,10 +72,11 @@ internal object SleepJournal {
     private fun prefs(c: Context) = c.getSharedPreferences("sleep.journal", Context.MODE_PRIVATE)
     @Synchronized fun read(c: Context): SleepLog {
         val p = prefs(c)
-        val rows = JSONArray(p.getString("sessions","[]"))
-        val entries = (0 until rows.length()).map {
-            val row = rows.getJSONObject(it)
-            RestEntry(row.getLong("start"), row.getLong("end"), row.optBoolean("nap"))
+        val rows = runCatching { JSONArray(p.getString("sessions","[]")) }.getOrElse { JSONArray() }
+        val entries = (0 until rows.length()).mapNotNull {
+            val row=rows.optJSONObject(it) ?: return@mapNotNull null
+            RestEntry(row.optLong("start"),row.optLong("end"),row.optBoolean("nap"))
+                .takeIf { entry -> entry.valid(Long.MAX_VALUE) }
         }
         val current = SleepLog(entries, p.getLong("since",0), p.getBoolean("nap",false), p.getLong("wake",0))
         val stamp = WakeBook.pendingWake(c)

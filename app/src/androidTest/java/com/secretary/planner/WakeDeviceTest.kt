@@ -58,6 +58,12 @@ class WakeDeviceTest {
                 waitFor("Today")
                 requireNotNull(device.wait(Until.findObject(By.desc("Sleep & alarms")),10000)).click()
                 waitFor("Start night")
+                waitFor("Add alarm").click()
+                waitFor("Wake alarm")
+                capture("alarm-editor")
+                waitFor("Save").click()
+                until("Alarm editor did not persist the selected time"){WakeBook.read(c).rules.singleOrNull()?.minute==420}
+                waitFor("Start night")
                 capture("sleep")
                 waitFor("Start nap").click()
                 waitFor("Cancel tracking").click()
@@ -80,6 +86,9 @@ class WakeDeviceTest {
                     scenario.onActivity{it.startActivity(Intent(it,WakeActivity::class.java).setAction(RING))}
                 }
                 waitFor("I'm awake")
+                capture("wake-notification")
+                // On an unlocked display the heads-up alert can cover the sunrise.
+                SystemClock.sleep(6500)
                 capture("wake")
                 waitFor("I'm awake").click()
                 waitFor("Good morning")

@@ -37,13 +37,13 @@ internal fun Modifier.colorWash(featured:Boolean=false, animated:Boolean=ValueAn
         val radius=if(featured)w*.88f else minOf(w*1.24f,h*.78f,750.dp.toPx()).coerceAtLeast(1f)
         val a=if(dark)lerp(c.primary,c.inversePrimary,.68f) else lerp(c.primary,Color.White,.22f)
         val b=if(dark)lerp(c.tertiary,c.inversePrimary,.40f) else c.tertiary
-        val strength=if(featured) (if(dark).42f else .23f) else if(dark).62f else .27f
+        val strength=if(featured) (if(dark).40f else .24f) else if(dark).61f else .32f
         fun cloud(color:Color,alpha:Float)=Brush.radialGradient(
             0f to color.copy(alpha),.48f to color.copy(alpha*.57f),1f to color.copy(0f),
             center=Offset.Zero,radius=radius)
         val primary=cloud(a,strength)
         val soft=cloud(b,strength*.60f)
-        val beam=cloud(lerp(a,Color(0xff71dfff),.44f),strength*.8f)
+        val beam=cloud(lerp(a,Color(0xff71dfff),.52f),strength*.95f)
         onDrawBehind {
             val t=phase.value
             drawRect(if(featured)c.surfaceContainerLow.copy(.84f) else c.background)
@@ -85,7 +85,7 @@ internal fun Modifier.litInput(active:Boolean):Modifier {
         scaleX=.98f+.02f*focus
         scaleY=.985f+.015f*focus
     }.shadow(7.dp,shape,ambientColor=c.primary.copy(.28f),spotColor=c.primary.copy(.28f))
-        .clip(shape).background(if(dark)Color(0xED191A20)else Color.White.copy(.95f))
+        .clip(shape).background(if(dark)Color(0xF51B1B1D)else Color.White.copy(.95f))
         .drawWithCache {
             val w=size.width.coerceAtLeast(1f)
             val h=size.height.coerceAtLeast(1f)

@@ -13,7 +13,7 @@
  <application android:usesCleartextTraffic="false" android:allowBackup="false" android:label="Secretary" android:theme="@style/Theme.Secretary" android:icon="@mipmap/secretary_launcher_1" android:roundIcon="@mipmap/secretary_launcher_1">
   <activity android:name=".WakeActivity" android:exported="false" android:directBootAware="true"
       android:excludeFromRecents="true" android:taskAffinity="com.secretary.planner.wake"
-      android:showWhenLocked="true" android:turnScreenOn="true" android:launchMode="singleTask"/>
+      android:launchMode="singleTask"/>
   <service android:name=".WakeService" android:directBootAware="true" android:exported="false"
       android:foregroundServiceType="mediaPlayback"/>
   <receiver android:name=".WakeReceiver" android:directBootAware="true" android:exported="false">

@@ -55,6 +55,16 @@ class WakeTest {
         val again=snooze.due(snooze.next,snooze.next)
         assertEquals(10L,again.action(snooze.next,AWAKE,snooze.next+1).wake)
     }
+    @Test fun bootAfterAnOlderMissStillDeliversARecentAlarm() {
+        val at=at("2026-12-18T07:00")
+        val next=at+3600000
+        val now=next+30000
+        val state=WakeState(listOf(WakeRule(420,0,at),WakeRule(480,0,next)))
+        val restored=state.due(at,now,zone)
+        assertEquals(at,restored.missed)
+        assertEquals(next,restored.next)
+        assertEquals(next,restored.due(next,now,zone).ringing)
+    }
     @Test fun missedAlarmsNeverInventWakeTimes() {
         val t=at("2026-12-18T08:00")
         val pending=WakeState(listOf(WakeRule(480,0,t)))
@@ -79,6 +89,8 @@ class WakeTest {
         val night=RestEntry(at("2026-12-17T23:15"),at("2026-12-18T07:15"),false)
         val nap=RestEntry(end-1800000,end,true)
         val log=SleepLog().record(night,end)!!.record(nap,end)!!
+        assertEquals(night.end,log.remove(nap).wake)
+        assertEquals(0L,log.remove(nap).remove(night).wake)
         assertEquals(1800000L,log.total(day,true,zone))
         assertEquals(30600000L,log.total(day,null,zone))
         assertNull(log.record(night,end))
