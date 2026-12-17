@@ -741,9 +741,9 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
     }
     if(planOpen || (checkOpen && day>=currentDate)) DailyPlanDialog(state,day,{planOpen=false;checkOpen=false},{plan->
         val next=if(plan.slots.any{it.task.id in protectedFocusIds()})null else DailyPlanner.apply(state,plan)
-        if(next!=null&&commit(next,track=true,origin="Daily plan")){
+        if(next!=null&&((next==state&&!readBlocked&&!saveFailed)||commit(next,track=true,origin="Daily plan"))){
             planOpen=false;checkOpen=false;markReviewed(day)
-            scope.launch{snackbar.showSnackbar(tr("Plan applied · ","計画を適用しました・")+plan.slots.size+tr(" tasks scheduled","件のタスク"))}
+            scope.launch{snackbar.showSnackbar(if(plan.slots.isEmpty())tr("Plan applied · existing schedule confirmed","計画を適用しました・現在の予定を確定") else tr("Plan applied · ","計画を適用しました・")+plan.slots.size+tr(" tasks scheduled","件のタスク"))}
         }else {planOpen=false;checkOpen=false;error=tr("Tasks changed or saving failed. Generate the plan again.","タスクが変更されたか、保存に失敗しました。計画を再作成してください。")}
     },openWeek={planOpen=false;checkOpen=false;weekOpenedFromDay=true;weekPlanOpen=true},protectedIds=protectedFocusIds(),
         saveCheck={c->commit(state.copy(checkins=state.checkins.filterNot{it.date==c.date}+c))},
@@ -784,7 +784,7 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
                 val indicatorWidth=minOf(56.dp,(cell-6.dp).coerceAtLeast(24.dp))
                 val selectedIndex=destinations.indexOfFirst{it.tab==flowSelected(tab)}.coerceAtLeast(0)
                 val indicatorX by animateDpAsState(cell*selectedIndex+(cell-indicatorWidth)/2,secretarySpring(),label="navigation indicator")
-                Box(Modifier.offset { androidx.compose.ui.unit.IntOffset(indicatorX.roundToPx(),3.dp.roundToPx()) }.size(width=indicatorWidth,height=34.dp).clip(CircleShape).background(lavender))
+                Box(Modifier.graphicsLayer{translationX=indicatorX.toPx();translationY=3.dp.toPx()}.size(width=indicatorWidth,height=34.dp).clip(CircleShape).background(lavender))
                 Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
                     destinations.forEach{d->
                         val selected=flowSelected(tab)==d.tab
@@ -803,7 +803,8 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
                             horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Top){
                             Box(Modifier.height(40.dp).fillMaxWidth(),contentAlignment=Alignment.Center){Icon(d.icon,null,Modifier.size(23.dp),tint=iconColor)}
                             val labelStyle=MaterialTheme.typography.labelSmall.copy(fontSize=11.sp,letterSpacing=0.sp,fontWeight=FontWeight.SemiBold)
-                            val naturalWidth=androidx.compose.ui.text.rememberTextMeasurer().measure(d.title,labelStyle).size.width
+                            val measurer=androidx.compose.ui.text.rememberTextMeasurer()
+                            val naturalWidth=remember(d.title,labelStyle,measurer){measurer.measure(d.title,labelStyle).size.width}
                             val available=with(androidx.compose.ui.platform.LocalDensity.current){(cell-3.dp).toPx()}
                             val scale=(available/naturalWidth.coerceAtLeast(1)).coerceIn(.85f,1f)
                             Text(d.title,modifier=Modifier.fillMaxWidth().padding(horizontal=1.dp),maxLines=1,softWrap=false,
@@ -853,8 +854,8 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
             transitionSpec={
                 val forward=initialState==null||targetState==null||targetState!!>=initialState!!
                 val direction=if(forward)1 else -1
-                (fadeIn(secretaryTween(240)) + slideInHorizontally(secretarySpring()){it/10*direction})
-                    .togetherWith(fadeOut(secretaryTween(155)) + slideOutHorizontally(secretaryTween(210)){ -it/14*direction })
+                (fadeIn(secretaryTween(260)) + slideInHorizontally(secretaryTween(280)){it/12*direction})
+                    .togetherWith(fadeOut(secretaryTween(190)) + slideOutHorizontally(secretaryTween(240)){ -it/18*direction })
                     .using(SizeTransform(clip=true){_,_->snap()})
             },label="schedule date transition"
         ){targetDay->
@@ -1350,13 +1351,22 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
     val tools=LocalTaskTools.current
     val haptic=LocalHapticFeedback.current
     var expanded by remember(t.id,day){mutableStateOf(false)}
-    val swipe=Modifier.pointerInput(t,day){
+    var dragOffset by remember(t.id,day){mutableFloatStateOf(0f)}
+    var dragging by remember(t.id,day){mutableStateOf(false)}
+    val dragTranslation by animateFloatAsState(dragOffset,if(dragging)snap() else secretarySpring(),label="task swipe")
+    val latestToggle by rememberUpdatedState(toggle)
+    val latestTools by rememberUpdatedState(tools)
+    val latestTask by rememberUpdatedState(t)
+    val swipe=Modifier.pointerInput(t.id,day,done){
         var dragged=0f
-        detectHorizontalDragGestures(onDragStart={dragged=0f},onDragEnd={
-            if(dragged>84.dp.toPx())toggle()
-            else if(!done&&dragged< -84.dp.toPx())tools(t,day)
-        }){change,delta->change.consume();dragged+=delta}
-    }
+        fun resetDrag(){dragging=false;dragOffset=0f;dragged=0f}
+        detectHorizontalDragGestures(onDragStart={dragged=0f;dragging=true},onDragCancel={resetDrag()},onDragEnd={
+            val distance=dragged
+            resetDrag()
+            if(distance>84.dp.toPx())latestToggle()
+            else if(!done&&distance< -84.dp.toPx())latestTools(latestTask,day)
+        }){change,delta->change.consume();dragged+=delta;dragOffset=(dragged*.75f).coerceIn(-72.dp.toPx(),72.dp.toPx())}
+    }.graphicsLayer{translationX=dragTranslation}
     val colorScheme=MaterialTheme.colorScheme
     val cardColor by animateColorAsState(if(done)colorScheme.secondaryContainer else if(t.reminder)colorScheme.surfaceContainerHighest.copy(alpha=.65f) else colorScheme.surfaceContainerLow,secretaryTween(),label="task surface")
     val titleColor by animateColorAsState(if(done)colorScheme.onSecondaryContainer.copy(alpha=.72f) else colorScheme.onSurface,secretaryTween(),label="title color")
@@ -1365,7 +1375,7 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
     LaunchedEffect(done){
         val newlyCompleted=done&&!previous
         previous=done
-        if(newlyCompleted){checkScale.snapTo(.82f);checkScale.animateTo(1f,spring(dampingRatio=.48f,stiffness=Spring.StiffnessMedium))}
+        if(newlyCompleted){checkScale.snapTo(.88f);checkScale.animateTo(1f,spring(dampingRatio=.72f,stiffness=450f))}
         else checkScale.snapTo(1f)
     }
     val shape=RoundedCornerShape(18.dp)
