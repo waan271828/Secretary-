@@ -835,5 +835,22 @@
   "Could not read Markdown (limit: 1 MB).": "Не удалось прочитать Markdown (до 1 МБ).",
   "Could not open Obsidian. Make sure it is installed.": "Не удалось открыть Obsidian. Проверьте, установлено ли приложение.",
   "Tasks imported": "Задачи импортированы",
-  "No tasks imported. Check for duplicates or saving errors.": "Задачи не импортированы. Проверьте дубликаты или ошибки сохранения."
+  "No tasks imported. Check for duplicates or saving errors.": "Задачи не импортированы. Проверьте дубликаты или ошибки сохранения.",
+  "Welcome to Secretary": "Добро пожаловать в Secretary",
+  "Start in Today. Capture tasks, see your agenda and choose one important thing to work on.": "Начните с экрана «Сегодня». Добавляйте задачи, смотрите план дня и выбирайте одно важное дело.",
+  "Plan a realistic day": "Планируйте посильный день",
+  "Use the morning routine to check in and review a plan based on your energy and existing commitments. Apply it when you are ready.": "Утром оцените своё состояние и проверьте план с учётом энергии и текущих обязательств. Примените его, когда будете готовы.",
+  "Focus, then recover": "Концентрация и отдых",
+  "Open Focus, select a task and start the timer. Take breaks between sessions and mark tasks done when finished.": "Откройте «Фокус», выберите задачу и запустите таймер. Отдыхайте между сессиями и отмечайте выполненные задачи.",
+  "Take a break": "Сделать перерыв",
+  "Mark done": "Отметить выполненной",
+  "See your progress": "Следите за прогрессом",
+  "Open Statistics from Today to review completed tasks, focus time and rest time. Explore the task library and Calendar to see the bigger picture.": "Откройте статистику с главного экрана: выполненные задачи, время концентрации и отдыха. В библиотеке задач и календаре видна общая картина.",
+  "Make Secretary yours": "Настройте Secretary под себя",
+  "In Settings, customize appearance, language and notifications. Connect Sheets, use Secretary AI or exchange Markdown with Obsidian if you want. These are optional.": "В настройках измените оформление, язык и уведомления. При желании подключите Sheets, используйте Secretary AI или обмен Markdown с Obsidian. Это необязательно.",
+  "Startup guide": "Руководство по началу работы",
+  "Skip": "Пропустить",
+  "Get started": "Начать",
+  "Next": "Далее",
+  "Replay the introduction": "Посмотреть руководство ещё раз"
 }

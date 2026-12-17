@@ -38,6 +38,6 @@ class CaptureTestApp : android.app.Application(), androidx.work.Configuration.Pr
     override fun onCreate() {
         super.onCreate()
         // Navigation tests exercise unrelated screens; suppress the daily auto-launch.
-        DeviceFeatures.prefs(this).edit().putBoolean("morningRoutine", false).commit()
+        DeviceFeatures.prefs(this).edit().putBoolean(StartupGuideState.KEY, true).putBoolean("morningRoutine", false).commit()
     }
 }

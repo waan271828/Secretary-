@@ -802,5 +802,22 @@
   "Extra high": "Muy alto",
   "Maximum": "Máximo",
   "Skip this occurrence": "Omitir solo esta vez",
-  "Occurrence skipped": "Repetición omitida"
+  "Occurrence skipped": "Repetición omitida",
+  "Welcome to Secretary": "Te damos la bienvenida a Secretary",
+  "Start in Today. Capture tasks, see your agenda and choose one important thing to work on.": "Empieza en Hoy. Añade tareas, consulta tu agenda y elige una tarea importante.",
+  "Plan a realistic day": "Planifica un día realista",
+  "Use the morning routine to check in and review a plan based on your energy and existing commitments. Apply it when you are ready.": "Usa la rutina matinal para registrar cómo te encuentras y revisar un plan adaptado a tu energía y compromisos. Aplícalo cuando estés listo.",
+  "Focus, then recover": "Concéntrate y descansa",
+  "Open Focus, select a task and start the timer. Take breaks between sessions and mark tasks done when finished.": "Abre Concentración, selecciona una tarea e inicia el temporizador. Descansa entre sesiones y marca las tareas cuando termines.",
+  "Take a break": "Tomar un descanso",
+  "Mark done": "Marcar como hecho",
+  "See your progress": "Consulta tu progreso",
+  "Open Statistics from Today to review completed tasks, focus time and rest time. Explore the task library and Calendar to see the bigger picture.": "Abre Estadísticas desde Hoy para revisar las tareas completadas y el tiempo de concentración y descanso. Explora la biblioteca de tareas y el calendario.",
+  "Make Secretary yours": "Personaliza Secretary",
+  "In Settings, customize appearance, language and notifications. Connect Sheets, use Secretary AI or exchange Markdown with Obsidian if you want. These are optional.": "En Ajustes, personaliza la apariencia, el idioma y las notificaciones. Puedes conectar Sheets, usar Secretary AI o intercambiar Markdown con Obsidian. Son funciones opcionales.",
+  "Startup guide": "Guía de inicio",
+  "Skip": "Omitir",
+  "Get started": "Empezar",
+  "Next": "Siguiente",
+  "Replay the introduction": "Volver a ver la introducción"
 }

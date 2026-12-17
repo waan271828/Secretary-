@@ -802,5 +802,22 @@
   "Extra high": "Très élevé",
   "Maximum": "Maximal",
   "Skip this occurrence": "Ignorer cette occurrence",
-  "Occurrence skipped": "Occurrence ignorée"
+  "Occurrence skipped": "Occurrence ignorée",
+  "Welcome to Secretary": "Bienvenue dans Secretary",
+  "Start in Today. Capture tasks, see your agenda and choose one important thing to work on.": "Commencez dans Aujourd’hui. Ajoutez des tâches, consultez votre agenda et choisissez une tâche importante.",
+  "Plan a realistic day": "Planifiez une journée réaliste",
+  "Use the morning routine to check in and review a plan based on your energy and existing commitments. Apply it when you are ready.": "Utilisez la routine du matin pour faire le point et revoir un plan adapté à votre énergie et à vos engagements. Appliquez-le quand vous êtes prêt.",
+  "Focus, then recover": "Concentrez-vous et reposez-vous",
+  "Open Focus, select a task and start the timer. Take breaks between sessions and mark tasks done when finished.": "Ouvrez Concentration, choisissez une tâche et lancez le minuteur. Faites des pauses entre les séances et marquez les tâches terminées.",
+  "Take a break": "Faire une pause",
+  "Mark done": "Marquer comme terminé",
+  "See your progress": "Suivez vos progrès",
+  "Open Statistics from Today to review completed tasks, focus time and rest time. Explore the task library and Calendar to see the bigger picture.": "Ouvrez Statistiques depuis Aujourd’hui pour consulter les tâches terminées et les temps de concentration et de repos. Explorez la bibliothèque de tâches et le calendrier.",
+  "Make Secretary yours": "Personnalisez Secretary",
+  "In Settings, customize appearance, language and notifications. Connect Sheets, use Secretary AI or exchange Markdown with Obsidian if you want. These are optional.": "Dans les paramètres, ajustez l’apparence, la langue et les notifications. Connectez Sheets, utilisez Secretary AI ou échangez du Markdown avec Obsidian si vous le souhaitez. Ces fonctions sont facultatives.",
+  "Startup guide": "Guide de démarrage",
+  "Skip": "Passer",
+  "Get started": "Commencer",
+  "Next": "Suivant",
+  "Replay the introduction": "Revoir l’introduction"
 }

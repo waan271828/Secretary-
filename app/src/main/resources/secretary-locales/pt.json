@@ -802,5 +802,22 @@
   "Extra high": "Muito alto",
   "Maximum": "Máximo",
   "Skip this occurrence": "Pular apenas esta vez",
-  "Occurrence skipped": "Ocorrência ignorada"
+  "Occurrence skipped": "Ocorrência ignorada",
+  "Welcome to Secretary": "Bem-vindo ao Secretary",
+  "Start in Today. Capture tasks, see your agenda and choose one important thing to work on.": "Comece em Hoje. Adicione tarefas, consulte a agenda e escolha uma tarefa importante.",
+  "Plan a realistic day": "Planeie um dia realista",
+  "Use the morning routine to check in and review a plan based on your energy and existing commitments. Apply it when you are ready.": "Use a rotina matinal para registar como se sente e rever um plano adaptado à sua energia e compromissos. Aplique-o quando estiver pronto.",
+  "Focus, then recover": "Concentre-se e descanse",
+  "Open Focus, select a task and start the timer. Take breaks between sessions and mark tasks done when finished.": "Abra Foco, selecione uma tarefa e inicie o temporizador. Faça pausas entre sessões e marque as tarefas concluídas.",
+  "Take a break": "Fazer uma pausa",
+  "Mark done": "Marcar como concluída",
+  "See your progress": "Veja o seu progresso",
+  "Open Statistics from Today to review completed tasks, focus time and rest time. Explore the task library and Calendar to see the bigger picture.": "Abra Estatísticas a partir de Hoje para consultar as tarefas concluídas e os tempos de foco e descanso. Explore a biblioteca de tarefas e o calendário.",
+  "Make Secretary yours": "Personalize o Secretary",
+  "In Settings, customize appearance, language and notifications. Connect Sheets, use Secretary AI or exchange Markdown with Obsidian if you want. These are optional.": "Nas definições, personalize o aspeto, o idioma e as notificações. Pode ligar o Sheets, usar Secretary AI ou trocar Markdown com Obsidian. Estas funções são opcionais.",
+  "Startup guide": "Guia de início",
+  "Skip": "Ignorar",
+  "Get started": "Começar",
+  "Next": "Seguinte",
+  "Replay the introduction": "Rever a introdução"
 }

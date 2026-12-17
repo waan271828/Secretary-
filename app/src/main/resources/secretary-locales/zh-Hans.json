@@ -803,5 +803,22 @@
   "Extra high": "超高",
   "Maximum": "最大",
   "Skip this occurrence": "仅跳过本次",
-  "Occurrence skipped": "已跳过本次"
+  "Occurrence skipped": "已跳过本次",
+  "Welcome to Secretary": "欢迎使用 Secretary",
+  "Start in Today. Capture tasks, see your agenda and choose one important thing to work on.": "从「今天」开始。快速添加任务、查看日程，并选择一项重要任务。",
+  "Plan a realistic day": "制定切实可行的日计划",
+  "Use the morning routine to check in and review a plan based on your energy and existing commitments. Apply it when you are ready.": "在晨间流程中记录状态，并根据精力和已有安排查看计划。准备好后即可应用。",
+  "Focus, then recover": "专注与休息",
+  "Open Focus, select a task and start the timer. Take breaks between sessions and mark tasks done when finished.": "打开专注页面，选择任务并启动计时器。在专注时段之间休息，完成后标记任务。",
+  "Take a break": "休息一下",
+  "Mark done": "标记完成",
+  "See your progress": "查看进度",
+  "Open Statistics from Today to review completed tasks, focus time and rest time. Explore the task library and Calendar to see the bigger picture.": "从「今天」打开统计，查看完成的任务、专注和休息时间。任务库与日历可以帮助你了解全局。",
+  "Make Secretary yours": "打造自己的 Secretary",
+  "In Settings, customize appearance, language and notifications. Connect Sheets, use Secretary AI or exchange Markdown with Obsidian if you want. These are optional.": "在设置中调整外观、语言和通知。也可连接 Sheets、使用 Secretary AI 或与 Obsidian 交换 Markdown。这些均为可选功能。",
+  "Startup guide": "入门指南",
+  "Skip": "跳过",
+  "Get started": "开始使用",
+  "Next": "下一步",
+  "Replay the introduction": "重新查看入门指南"
 }

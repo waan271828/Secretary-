@@ -2,6 +2,11 @@
 
 Historical release notes below describe each release at its time, not current limitations.
 
+## v0.30.12 — Startup guide
+- A short first-launch walkthrough with skippable steps, previous/next navigation and saved completion.
+- Replay the guide from Settings; keep the morning planning dialog and incoming shortcuts from interrupting it.
+- Existing installations are not forced through onboarding.
+
 ## v0.30.11 — Plan confirmation and motion
 - Apply a daily plan even when protected work exhausts the budget; no unnecessary task changes.
 - More consistent spring transitions, button and menu press feedback, swipe movement, and animated focus controls.

@@ -100,6 +100,7 @@ class MainActivity: ComponentActivity() {
         acceptRoute(intent)
         enableEdgeToEdge()
         val store = Store(this)
+        StartupGuideState.initialize(getSharedPreferences("secretary-settings", Context.MODE_PRIVATE))
         locked=privateMode()
         if(locked)window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
         setContent {
@@ -173,9 +174,9 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
     var removeGoal by remember { mutableStateOf<Goal?>(null) }
     var linkGoal by remember{mutableStateOf<String?>(null)}
     var showArchivedGoals by rememberSaveable{mutableStateOf(false)}
-    var settings by remember { mutableStateOf(false) }
-    var settingsPage by remember { mutableStateOf("hub") }
-    var aiSettingsFromChat by remember{mutableStateOf(false)}
+    var settings by rememberSaveable { mutableStateOf(false) }
+    var settingsPage by rememberSaveable { mutableStateOf("hub") }
+    var aiSettingsFromChat by rememberSaveable{mutableStateOf(false)}
     fun closeAiSettings(){if(aiSettingsFromChat){settings=false;aiSettingsFromChat=false}else settingsPage="hub"}
     val sharedAiSession=remember{AiSharedSession()}
     fun saveWarning() = tr("Changes are still in memory. Retry saving before closing the app.","変更はメモリ内にあります。アプリを閉じる前に保存を再試行してください。")
@@ -195,6 +196,12 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
     var catalogSupported by remember { mutableStateOf<Boolean?>(null) }
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("secretary-settings",Context.MODE_PRIVATE) }
+    var firstGuide by rememberSaveable { mutableStateOf(StartupGuideState.shouldShow(prefs)) }
+    val guideOpen = firstGuide || (settings && settingsPage=="guide")
+    fun closeGuide(){
+        if(firstGuide){StartupGuideState.finish(prefs);firstGuide=false}
+        else settingsPage="hub"
+    }
     var breakAcknowledged by remember(currentDate) {
         mutableStateOf(if (prefs.getString("agendaBreakDate", null) == currentDate.toString())
             prefs.getStringSet("agendaBreakTasks", emptySet()).orEmpty().toSet() else emptySet())
@@ -376,7 +383,7 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
     }
     // Defer incoming shortcuts until the active form is closed. Switching day
     // underneath a draft can save it to the wrong date.
-    val routeBlocked = tool.isNotBlank() || toolsFor!=null || editOpen || checkOpen || settings || planOpen || weekPlanOpen || move!=null || goalOpen || androidOpen
+    val routeBlocked = guideOpen || tool.isNotBlank() || toolsFor!=null || editOpen || checkOpen || settings || planOpen || weekPlanOpen || move!=null || goalOpen || androidOpen
     LaunchedEffect(activity.widgetRoute,foreground,routeBlocked){
         if(!foreground || routeBlocked)return@LaunchedEffect
         val route=activity.widgetRoute?:return@LaunchedEffect
@@ -513,7 +520,7 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
     var minimal by remember { mutableStateOf(prefs.getBoolean("minimal",false)) }
     val legacyBreakIds=remember(state.tasks,state.taskAudit){state.legacyPlannerBreakIds()}
     val referenceItems=remember(state.tasks){state.tasks.filterNot{it.isActionable()}}
-    BackHandler(enabled=tab!=0 && tab!=7){back()}
+    BackHandler(enabled=!guideOpen && tab!=0 && tab!=7){back()}
     val aiSettings=settings&&settingsPage=="ai"
     BackHandler(enabled=aiSettings){closeAiSettings()}
     fun addTask() { editor=null; editOpen=true }
@@ -709,8 +716,8 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
                 }))
         }
     }
-    LaunchedEffect(foreground,adaptive.enabled,adaptive.autoMove,adaptivePlan,focusBusy,readBlocked,saveFailed,sheets.busy,editOpen,checkOpen,settings,planOpen,weekPlanOpen,adaptivePreview,tool,toolsFor){
-        if(!foreground||!adaptive.enabled||tool.isNotBlank()||toolsFor!=null||focusBusy||readBlocked||saveFailed||sheets.busy||editOpen||checkOpen||settings||planOpen||weekPlanOpen||adaptivePreview!=null)return@LaunchedEffect
+    LaunchedEffect(foreground,adaptive.enabled,adaptive.autoMove,adaptivePlan,focusBusy,readBlocked,saveFailed,sheets.busy,editOpen,checkOpen,settings,planOpen,weekPlanOpen,adaptivePreview,tool,toolsFor,guideOpen){
+        if(guideOpen||!foreground||!adaptive.enabled||tool.isNotBlank()||toolsFor!=null||focusBusy||readBlocked||saveFailed||sheets.busy||editOpen||checkOpen||settings||planOpen||weekPlanOpen||adaptivePreview!=null)return@LaunchedEffect
         if(adaptive.autoMove&&adaptivePlan.moves.isNotEmpty()&&!adaptive.lastMoved(adaptiveDay)){
             val nextState=AdaptiveEngine.apply(state,adaptivePlan,adaptiveDay,protectedFocusIds())
             if(nextState!=null&&commit(nextState,track=true,origin="Adaptive day")){
@@ -739,7 +746,8 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
             morningShown=day.toString();prefs.edit().putString("morningShown",morningShown).apply()
         }
     }
-    if(planOpen || (checkOpen && day>=currentDate)) DailyPlanDialog(state,day,{planOpen=false;checkOpen=false},{plan->
+    if(guideOpen) StartupGuide(::closeGuide)
+    else if(planOpen || (checkOpen && day>=currentDate)) DailyPlanDialog(state,day,{planOpen=false;checkOpen=false},{plan->
         val next=if(plan.slots.any{it.task.id in protectedFocusIds()})null else DailyPlanner.apply(state,plan)
         if(next!=null&&((next==state&&!readBlocked&&!saveFailed)||commit(next,track=true,origin="Daily plan"))){
             planOpen=false;checkOpen=false;markReviewed(day)
@@ -1134,7 +1142,7 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
         }
     }
     timer.completedSession?.let{ id->
-        if(!editOpen&&!settings&&foreground&&!timer.running){
+        if(!guideOpen&&!editOpen&&!settings&&foreground&&!timer.running){
             val t=actionable.find{it.id==id}
             val date=if(t?.repeat==Repeat.NONE)t.date else timer.reviewedDay() ?: currentDate
             AlertDialog({timer.acknowledge()},title={Text("Focus complete")},text={
@@ -1247,7 +1255,7 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
             delay(500L)
         }
     }
-    if(settings&&!aiSettings){
+    if(settings&&!aiSettings&&!guideOpen){
         val closeSettings={if(settingsPage=="hub")settings=false else settingsPage="hub"}
         when(settingsPage){
             "obsidian"->ObsidianPanel(state,currentDate,timer.minutes(currentDate),timer.records(),closeSettings,{incoming->commit(state.copy(tasks=state.tasks+incoming),track=true,origin="Obsidian import")})

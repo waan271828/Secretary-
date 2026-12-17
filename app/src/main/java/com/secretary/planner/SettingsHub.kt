@@ -114,6 +114,9 @@ internal class AiSharedSession{
                 MenuDivider()
                 CompactMenuRow(Icons.Outlined.NotificationsNone,tr("Notifications & widgets","通知・ウィジェット"),tr("Reminders, alarms and home screen","タスク通知・アラーム・ホーム画面"),{open("notifications")})
             }
+            MenuGroup {
+                CompactMenuRow(Icons.Outlined.HelpOutline,tr("Startup guide","スタートガイド"),tr("Replay the introduction","使い方ガイドをもう一度見る"),{open("guide")})
+            }
             Text(tr("Services & data","サービス・データ"),style=MaterialTheme.typography.labelLarge,color=MaterialTheme.colorScheme.onSurfaceVariant)
             MenuGroup{
                 CompactMenuRow(Icons.Outlined.AutoAwesome,tr("Secretary AI","Secretary AI"),tr("Context, memory, account and models","共有データ・記憶・アカウント・モデル"),{open("ai")})
