@@ -149,9 +149,14 @@ class ScreenReviewTest {
                     "fr" to "Aujourd’hui","es" to "Hoy","pt" to "Hoje")) {
                     scenario.onActivity { appLanguage=language }
                     expect(label)
+                    val addLabel=localized(language,"Add task","タスクを追加")
+                    assertTrue("Missing $addLabel after switching to $language",
+                        device.wait(Until.hasObject(By.desc(addLabel)),10000))
                     picture("today-$language")
                 }
                 scenario.onActivity { appLanguage="en" }
+                expect("Today")
+                expect("Quick add")
                 icon("Add task")
                 requireNotNull(device.wait(Until.findObject(By.clazz("android.widget.EditText")),10_000)).text="Shower"
                 tab("Habit")
