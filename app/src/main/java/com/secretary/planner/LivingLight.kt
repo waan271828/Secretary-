@@ -20,7 +20,7 @@ import kotlin.math.*
 // Read the clock only during drawing. Each shader is cached until size or colors
 // change. Translate the canvas under the shader without remeasuring any text.
 @Composable
-private fun lightPhase(): State<Float> {
+private fun lightPhase(): androidx.compose.runtime.State<Float> {
     if(!ValueAnimator.areAnimatorsEnabled()) return remember { mutableFloatStateOf(.16f) }
     return rememberInfiniteTransition(label="Light").animateFloat(0f, 6.2831855f,
         infiniteRepeatable(tween(15700,easing=LinearEasing)),label="Drift")
@@ -160,9 +160,10 @@ internal fun Modifier.iceCut(trigger:Boolean):Modifier {
             val time=p.value
             val split=((time-.18f)/.82f).coerceIn(0f,1f)
             val d=split*(2f-split)
-            for(side in listOf(-1,1)) {
+            val px=1.dp.toPx()
+            for(side in -1..1 step 2) {
                 withTransform({
-                    translate(side*d*15.dp.toPx(),side*d*9.dp.toPx()+split*split*6.dp.toPx())
+                    translate(side*d*15*px,side*d*9*px+split*split*6*px)
                     rotate(-side*2.3f*d,center)
                     clipPath(if(side<0)top else bottom)
                 }) { this@onDrawWithContent.drawContent() }

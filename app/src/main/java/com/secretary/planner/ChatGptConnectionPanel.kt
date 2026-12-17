@@ -3,6 +3,10 @@ package com.secretary.planner
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.material.icons.outlined.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -28,7 +32,7 @@ import org.json.JSONObject
     if(visible || opened) content()
 }
 
-@Composable internal fun ChatGptConnectionPanel(visible:Boolean,state:State,timer:FocusTimer,dayFocus:DayFocus,protectedIds:Set<String>,canUndo:Boolean,settingsOnly:Boolean,onOpenSettings:()->Unit,sharedSession:AiSharedSession,undo:()->Boolean,applyProposal:(AiProposal,Set<Int>)->Boolean){
+@Composable internal fun ChatGptConnectionPanel(visible:Boolean,state:State,timer:FocusTimer,dayFocus:DayFocus,protectedIds:Set<String>,canUndo:Boolean,settingsOnly:Boolean,onLocalAction:(String)->Unit,onOpenSettings:()->Unit,sharedSession:AiSharedSession,undo:()->Boolean,applyProposal:(AiProposal,Set<Int>)->Boolean){
     val context=LocalContext.current
     val vault=remember{ChatVault(context)}
     val modelPrefs=remember{context.applicationContext.getSharedPreferences("secretary-chat-models",android.content.Context.MODE_PRIVATE)}
@@ -255,6 +259,40 @@ import org.json.JSONObject
             MotionTextButton(onClick={context.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse("https://chatgpt.com/settings/usage")))}){Text(tr("Manage ChatGPT usage","ChatGPTの使用量を管理"))}
         }
     }
-    if(active?.planAllowed!=true)Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())){accountContent()}
-    else if(connectionExpanded)SecretaryPanel(onDismissRequest={connectionExpanded=false},title={Text(tr("AI connection","AI接続"))},text=accountContent,confirmButton={MotionTextButton(onClick={connectionExpanded=false}){Text(tr("Close","閉じる"))}})
+    if(active?.planAllowed!=true && settingsOnly) {
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())){accountContent()}
+    } else if(active?.planAllowed!=true) {
+        Column(Modifier.fillMaxSize()) {
+            Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
+                Text("Secretary AI",Modifier.weight(1f).padding(start=8.dp),style=MaterialTheme.typography.titleLarge)
+                MotionIconButton(onClick={connectionExpanded=true}){Icon(Icons.Outlined.AccountCircle,tr("ChatGPT connection","ChatGPT接続"))}
+            }
+            Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal=12.dp),
+                horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center){
+                Spacer(Modifier.height(18.dp))
+                Prism()
+                Spacer(Modifier.height(12.dp))
+                Text(tr("How can I help?","何をお手伝いしましょうか？"),style=MaterialTheme.typography.headlineMedium,textAlign=TextAlign.Center)
+                Spacer(Modifier.height(36.dp))
+                for((icon,title,action) in listOf(
+                    Triple(Icons.Outlined.Today,tr("Plan day","計画"),"plan"),
+                    Triple(Icons.Outlined.AddTask,tr("Quick add","クイック追加"),"capture"),
+                    Triple(Icons.Outlined.Alarm,sleepTitle(),"sleep")
+                )){
+                    Row(Modifier.fillMaxWidth().clickable{onLocalAction(action)}.heightIn(min=54.dp),
+                        verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(16.dp)){
+                        Icon(icon,null,Modifier.size(22.dp))
+                        Text(title,style=MaterialTheme.typography.titleMedium)
+                    }
+                }
+                Spacer(Modifier.height(22.dp))
+            }
+            Row(Modifier.fillMaxWidth().litInput(busy).clickable{connectionExpanded=true}.padding(horizontal=18.dp,vertical=16.dp),
+                verticalAlignment=Alignment.CenterVertically){
+                Text(tr("Connect ChatGPT to chat","ChatGPTに接続してチャット"),Modifier.weight(1f),color=MaterialTheme.colorScheme.onSurfaceVariant)
+                Icon(Icons.Outlined.ArrowForward,null)
+            }
+        }
+    }
+    if(connectionExpanded)SecretaryPanel(onDismissRequest={connectionExpanded=false},title={Text(tr("AI connection","AI接続"))},text=accountContent,confirmButton={MotionTextButton(onClick={connectionExpanded=false}){Text(tr("Close","閉じる"))}})
 }

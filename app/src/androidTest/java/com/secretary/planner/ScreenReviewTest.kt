@@ -83,6 +83,12 @@ class ScreenReviewTest {
                 icon("Play")
                 icon("Pause")
                 icon("Reset")
+                tab("AI")
+                expect("Connect ChatGPT to chat")
+                picture("assistant")
+                scenario.onActivity { appTheme="dark" }
+                picture("assistant-dark")
+                scenario.onActivity { appTheme="system" }
                 tab("More")
                 expect("Workspace")
                 picture("more")

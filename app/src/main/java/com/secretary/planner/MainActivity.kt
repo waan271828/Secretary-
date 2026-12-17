@@ -876,7 +876,12 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
         val aiVisible=tab==5 || aiSettings
         RetainedAiPanel(aiVisible) {
             Box(if(aiVisible) Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).imePadding().padding(horizontal=16.dp).secretaryArrival(aiSettings,arrivalDirection) else Modifier) {
-                ChatGptConnectionPanel(aiVisible,state,timer,dayFocus,protectedFocusIds(),lastAiChanges!=null,settingsOnly=aiSettings,onOpenSettings={aiSettingsFromChat=true;settingsPage="ai";settings=true},sharedSession=sharedAiSession,undo=::undoAi,applyProposal=::applyAi)
+                ChatGptConnectionPanel(aiVisible,state,timer,dayFocus,protectedFocusIds(),lastAiChanges!=null,settingsOnly=aiSettings,
+                    onLocalAction={ action->when(action){
+                        "sleep"->sleepOpen=true
+                        "plan"->{homeTab(0);checkOpen=true}
+                        "capture"->{homeTab(0);tool="capture"}
+                    }},onOpenSettings={aiSettingsFromChat=true;settingsPage="ai";settings=true},sharedSession=sharedAiSession,undo=::undoAi,applyProposal=::applyAi)
             }
         }
         if(tab==7&&!aiSettings) ReferenceLists(referenceItems,CollectionCatalog.visibleRecords(state),state.listOrder,state.pendingSync.keys,state.collectionPending,collectionConflicts,catalogSupported,Modifier.padding(padding).secretaryArrival(tab,arrivalDirection),onExit={back()},createTask={entry->seed=entry.title;editor=null;editOpen=true},saveOrder={order->commit(state.copy(listOrder=order))},save={t->commit(state.copy(tasks=state.tasks.filterNot{it.id==t.id}+t),track=true)},remove={remove=it},changeCollection={record->commit(CollectionCatalog.change(state,record))},resolveCollection={conflict,keep->commit(CollectionCatalog.resolve(state,conflict,keep));collectionConflicts=collectionConflicts.filterNot{it.id==conflict.id}})

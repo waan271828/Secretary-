@@ -17,7 +17,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 
 @Composable internal fun MenuGroup(content:@Composable ColumnScope.()->Unit){
-    Column(Modifier.fillMaxWidth().tonalSurface(RoundedCornerShape(22.dp)).padding(vertical=4.dp),content=content)
+    Column(Modifier.fillMaxWidth().tonalSurface(RoundedCornerShape(26.dp)).padding(vertical=2.dp),content=content)
 }
 @Composable internal fun MenuDivider(){
     HorizontalDivider(Modifier.padding(start=58.dp,end=14.dp),color=MaterialTheme.colorScheme.onSurface.copy(alpha=.08f))
@@ -26,9 +26,9 @@ import androidx.compose.ui.unit.dp
     val interaction=remember{MutableInteractionSource()}
     Surface(onClick=onClick,enabled=enabled,interactionSource=interaction,modifier=Modifier.fillMaxWidth().secretaryPress(interaction),color=Color.Transparent){
         Row(Modifier.padding(horizontal=13.dp,vertical=11.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)){
-            Box(Modifier.size(34.dp).background(MaterialTheme.colorScheme.primary.copy(alpha=.10f),RoundedCornerShape(50)),contentAlignment=Alignment.Center){Icon(icon,null,Modifier.size(20.dp),tint=MaterialTheme.colorScheme.primary.copy(alpha=if(enabled)1f else .4f))}
+            Box(Modifier.size(30.dp),contentAlignment=Alignment.Center){Icon(icon,null,Modifier.size(23.dp),tint=MaterialTheme.colorScheme.onSurface.copy(alpha=if(enabled)1f else .4f))}
             Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(2.dp)){
-                Text(title,style=MaterialTheme.typography.titleSmall,fontWeight=FontWeight.SemiBold,color=MaterialTheme.colorScheme.onSurface.copy(alpha=if(enabled)1f else .45f))
+                Text(title,style=MaterialTheme.typography.bodyLarge,fontWeight=FontWeight.Medium,color=MaterialTheme.colorScheme.onSurface.copy(alpha=if(enabled)1f else .45f))
                 if(subtitle.isNotBlank())Text(subtitle,style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant,maxLines=2,overflow=TextOverflow.Ellipsis)
             }
             Icon(Icons.Outlined.ChevronRight,null,Modifier.size(18.dp),tint=MaterialTheme.colorScheme.onSurfaceVariant)
