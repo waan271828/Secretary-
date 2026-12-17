@@ -1,7 +1,6 @@
 package com.secretary.planner
 
-import android.os.Looper
-import org.robolectric.Shadows.shadowOf
+import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.fillMaxSize
@@ -16,11 +15,8 @@ import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
-import org.robolectric.annotation.Config
 
-@RunWith(RobolectricTestRunner::class)
-@Config(sdk=[35], application=CaptureTestApp::class, qualifiers="w360dp-h720dp")
+@RunWith(AndroidJUnit4::class)
 class MotionFrameTest {
     @get:Rule val ui = createComposeRule()
 
@@ -38,7 +34,6 @@ class MotionFrameTest {
         fun frame(ms: Long) {
             ui.mainClock.advanceTimeBy(ms)
             // Android dispatches traversal separately from the Compose animation clock.
-            shadowOf(Looper.getMainLooper()).idle()
             ui.waitForIdle()
         }
         val track = ui.onNodeWithTag("track")
