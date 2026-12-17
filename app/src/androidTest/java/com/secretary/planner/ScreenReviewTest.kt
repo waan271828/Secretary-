@@ -27,6 +27,7 @@ class ScreenReviewTest {
         val store = Store(context)
         val original = store.load()
         val today = LocalDate.now()
+        DeviceFeatures.prefs(context).edit().putString("morningShown",today.toString()).commit()
         val tasks = listOf(
             Task(title="Review calculus notes", date=today, time=LocalTime.of(9,30), minutes=45, area=Area.STUDY),
             Task(title="Japanese conversation", date=today, time=LocalTime.of(12,0), minutes=60, area=Area.JAPANESE),

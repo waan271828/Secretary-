@@ -68,7 +68,7 @@ internal fun flowSelected(tab:Int)=if(tab in setOf(0,1,4,5))tab else 8
             MenuDivider()
             CompactMenuRow(Icons.Outlined.List,tr("Reference lists","参考リスト"),listCount.toString()+" "+tr("lists","件"),{onGo(7)})
             MenuDivider()
-            CompactMenuRow(Icons.Outlined.Bolt,tr("Daily check-in","今日の振り返り"),tr("Energy, sleep & motivation","活力・睡眠・意欲"),onCheckIn)
+            CompactMenuRow(Icons.Outlined.Bolt,tr("Daily routine","毎日のルーティン"),tr("Check-in and daily planning","振り返りと一日の計画"),onCheckIn)
         }
         Text(tr("Preferences","設定"),style=MaterialTheme.typography.labelLarge,color=MaterialTheme.colorScheme.onSurfaceVariant)
         MenuGroup{

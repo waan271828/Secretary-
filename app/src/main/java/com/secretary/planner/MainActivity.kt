@@ -200,6 +200,12 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
             prefs.getStringSet("agendaBreakTasks", emptySet()).orEmpty().toSet() else emptySet())
     }
     val proactive=remember{ProactivePreferences(prefs)}
+    var morningEnabled by remember { mutableStateOf(prefs.getBoolean("morningRoutine",true)) }
+    var morningShown by remember { mutableStateOf(prefs.getString("morningShown","").orEmpty()) }
+    var morningReviewed by remember { mutableStateOf(prefs.getString("morningReviewed","").orEmpty()) }
+    fun markReviewed(date:LocalDate){
+        if(date==currentDate){morningReviewed=date.toString();prefs.edit().putString("morningReviewed",morningReviewed).apply()}
+    }
     val adaptive=remember{AdaptivePreferences(context)}
     var adaptiveMinute by remember{mutableStateOf(LocalTime.now().withSecond(0).withNano(0))}
     var adaptivePreview by remember{mutableStateOf<AdaptivePlan?>(null)}
@@ -719,13 +725,29 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
         if(nextState!=null)commit(nextState,track=true,origin="Adaptive day")
         else error=tr("The plan changed. Review the latest adjustments.","計画が変更されました。最新の調整を確認してください。")
     })}
-    if(planOpen) DailyPlanDialog(state,day,{planOpen=false},{plan->
+    LaunchedEffect(foreground,currentDate,adaptiveMinute.hour,proactive.hour,morningEnabled,morningShown,morningReviewed,routeBlocked,focusBusy,readBlocked,saveFailed,fullFocus,adaptivePreview,importCandidate,remove,removeGoal,connectionOpen,conflictsOpen,activity.widgetRoute){
+        if(foreground && morningEnabled && adaptiveMinute.hour>=proactive.hour && morningShown!=currentDate.toString() &&
+            !(morningReviewed==currentDate.toString() && state.checkins.any{it.date==currentDate}) &&
+            !routeBlocked && !focusBusy && !readBlocked && !saveFailed && !fullFocus && adaptivePreview==null && importCandidate==null && remove==null && removeGoal==null && !connectionOpen && !conflictsOpen && activity.widgetRoute==null){
+            morningShown=currentDate.toString()
+            prefs.edit().putString("morningShown",morningShown).apply()
+            homeTab(0);planOpen=true
+        }
+    }
+    LaunchedEffect(planOpen,checkOpen,day){
+        if((planOpen||checkOpen)&&day==currentDate&&morningShown!=day.toString()){
+            morningShown=day.toString();prefs.edit().putString("morningShown",morningShown).apply()
+        }
+    }
+    if(planOpen || (checkOpen && day>=currentDate)) DailyPlanDialog(state,day,{planOpen=false;checkOpen=false},{plan->
         val next=if(plan.slots.any{it.task.id in protectedFocusIds()})null else DailyPlanner.apply(state,plan)
         if(next!=null&&commit(next,track=true,origin="Daily plan")){
-            planOpen=false
+            planOpen=false;checkOpen=false;markReviewed(day)
             scope.launch{snackbar.showSnackbar(tr("Plan applied · ","計画を適用しました・")+plan.slots.size+tr(" tasks scheduled","件のタスク"))}
-        }else {planOpen=false;error=tr("Tasks changed or saving failed. Generate the plan again.","タスクが変更されたか、保存に失敗しました。計画を再作成してください。")}
-    },openWeek={planOpen=false;weekOpenedFromDay=true;weekPlanOpen=true},protectedIds=protectedFocusIds())
+        }else {planOpen=false;checkOpen=false;error=tr("Tasks changed or saving failed. Generate the plan again.","タスクが変更されたか、保存に失敗しました。計画を再作成してください。")}
+    },openWeek={planOpen=false;checkOpen=false;weekOpenedFromDay=true;weekPlanOpen=true},protectedIds=protectedFocusIds(),
+        saveCheck={c->commit(state.copy(checkins=state.checkins.filterNot{it.date==c.date}+c))},
+        keepSchedule={markReviewed(day);planOpen=false;checkOpen=false})
     else if(weekPlanOpen) WeeklyPlanDialog(state,maxOf(day,LocalDate.now()),{weekPlanOpen=false;planOpen=weekOpenedFromDay;weekOpenedFromDay=false},{plan->
         val activeIds=setOfNotNull(openFocus.taskId.takeIf{openFocus.active},timer.taskId.takeIf{timer.running||timer.remaining!=timer.duration}).filter{it.isNotBlank()}.toSet()
         val next=if(plan.assignments.keys.any{it in activeIds})null else WeeklyPlanner.apply(state,plan)
@@ -924,6 +946,7 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
                                 OutlinedButton({tool="inbox"}){Text(tr("Inbox","受信箱")+" · ${backlog.size}")}
                                 OutlinedButton({tool="habits"}){Text(tr("Habits","習慣")+" · ${onDay.count{it.details.habit&&it.isDone(displayDay)}}/${onDay.count{it.details.habit}}")}
                                 OutlinedButton({tool="week"}){Text(tr("Week","週"))}
+                                OutlinedButton({settingsPage="obsidian";settings=true}){Text("Obsidian")}
                                 OutlinedButton({tool="review"}){Text(tr("Review","振り返り"))}
                                 FilterChip(minimal,{minimal=!minimal;filterNow="Any";prefs.edit().putBoolean("minimal",minimal).apply()},{Text(tr("Minimal","シンプル"))})
                             }
@@ -938,10 +961,13 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
                             }}
                             if(adaptiveMinute.hour>=19)TextButton({tool="review"}){Text("Evening review · prepare tomorrow")}
                         }
-                        if(!minimal)item {
-                            DaySummary(displayDay,agenda,focusRequested,state.checkins.any{it.date==displayDay},
-                                plan={if(focusRequested){weekOpenedFromDay=false;weekPlanOpen=true}else planOpen=true},
-                                checkIn={checkOpen=true},statistics={openChild(3)})
+                        item {
+                            val todayStats=Analytics.build(state,displayDay,1,adaptiveRecords,timer::minutes,dayFocus::enabled).days.single()
+                            HomeStatistics(todayStats,{openChild(3)})
+                        }
+                        item {
+                            DaySummary(displayDay,agenda,state.checkins.any{it.date==displayDay},morningReviewed==displayDay.toString(),
+                                routine={checkOpen=true},statistics={openChild(3)})
                         }
                         item {
                             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
@@ -1002,8 +1028,7 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
                     } else agendaEntries(unfinished, allowFocus = screen == 0)
                     if(screen==1) item {
                         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceEvenly) {
-                            if(displayDay>=currentDate) TextButton(onClick={planOpen=true}) { Text(tr("Plan day","一日の計画")) }
-                            TextButton(onClick={checkOpen=true}) { Text(if(state.checkins.any{it.date==displayDay})tr("Edit check-in","振り返りを編集")else tr("Check-in","振り返り")) }
+                            TextButton(onClick={checkOpen=true}) { Text(if(displayDay>=currentDate)tr("Daily routine","毎日のルーティン")else tr("Check-in","振り返り")) }
                         }
                     }
                     if(completed.isNotEmpty()){
@@ -1185,7 +1210,7 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
             }
         }
     })
-    if(checkOpen) CheckEditor(day,state.checkins.find { it.date == day }, { checkOpen = false }, { c -> if(commit(state.copy(checkins = state.checkins.filterNot { it.date == c.date } + c))) checkOpen = false })
+    if(checkOpen && day<currentDate) CheckEditor(day,state.checkins.find { it.date == day }, { checkOpen = false }, { c -> if(commit(state.copy(checkins = state.checkins.filterNot { it.date == c.date } + c))) checkOpen = false })
     if(goalOpen) GoalEditor(goalEdit,{ goalOpen = false }, { g -> if(commit(state.copy(goals = state.goals.filterNot { it.id == g.id } + g)))goalOpen = false })
     linkGoal?.let{id->state.goals.find{it.id==id}?.let{g->GoalTaskLinks(g,state.tasks,{linkGoal=null},{ids->if(commit(state.copy(goals=state.goals.map{if(it.id==id)it.copy(taskIds=ids)else it})))linkGoal=null})}}
     removeGoal?.let { g -> AlertDialog(onDismissRequest = { removeGoal = null }, title = { Text(tr("Delete goal?","目標を削除しますか？")) }, text = { Text(g.title+"\n"+tr("Linked tasks will not be deleted.","連携タスクは削除されません。")) }, confirmButton = { TextButton(onClick = { commit(state.copy(goals = state.goals.filterNot { it.id == g.id })); removeGoal = null }) { Text(tr("Delete","削除")) } }, dismissButton = { TextButton(onClick = { removeGoal = null }) { Text(tr("Cancel","キャンセル")) } }) }
@@ -1224,6 +1249,7 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
     if(settings&&!aiSettings){
         val closeSettings={if(settingsPage=="hub")settings=false else settingsPage="hub"}
         when(settingsPage){
+            "obsidian"->ObsidianPanel(state,currentDate,timer.minutes(currentDate),timer.records(),closeSettings,{incoming->commit(state.copy(tasks=state.tasks+incoming),track=true,origin="Obsidian import")})
             "notifications"->AndroidControls(context,{settingsPage="hub"},{DeviceFeatures.refresh(context,state);BackgroundSync.schedule(context)})
             "appearance"->SecretaryPanel(onDismissRequest=closeSettings,title={Text(tr("Appearance & language","外観・言語"))},confirmButton={TextButton(onClick=closeSettings){Text(tr("Done","完了"))}},text={Column(verticalArrangement=Arrangement.spacedBy(10.dp)){PreferenceControls(prefs)}})
             "planning"->SecretaryPanel(onDismissRequest=closeSettings,title={Text(tr("Planning & focus","計画・集中"))},confirmButton={TextButton(onClick=closeSettings){Text(tr("Done","完了"))}},text={Column(verticalArrangement=Arrangement.spacedBy(12.dp)){
@@ -1235,9 +1261,10 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
                 SettingToggle(tr("Automatically move flexible tasks","柔軟なタスクを自動移動"),tr("Optional overload adjustments, at most once per day. Off by default.","任意：過負荷の調整を一日一回まで自動適用します。"),adaptive.autoMove,{adaptive.move(it)})
                 SettingToggle(tr("Proactive alerts","先回り通知"),tr("Optional local alerts outside the app. Quiet during focus.","任意：アプリ外で通知します。集中中は通知しません。"),adaptive.alerts,{adaptive.notify(it);AdaptiveAlerts.schedule(context)})
                 SettingToggle(tr("Proactive suggestions","先回りの提案"),tr("Show local deadline, workload and recovery suggestions on Today.","今日の画面に期限・作業量・休憩の提案を表示します。"),proactive.enabled,{proactive.updateEnabled(it)})
+                SettingToggle(tr("Morning routine","朝のルーティン"),tr("Open check-in and planning on the first safe app visit after the reminder hour.","通知時刻以降、アプリを安全に開けるときに振り返りと計画を表示します。"),morningEnabled,{morningEnabled=it;prefs.edit().putBoolean("morningRoutine",it).apply();DeviceFeatures.scheduleBriefing(context)})
                 SettingToggle(tr("Daily briefing","毎日の概要通知"),tr("An optional morning notification using only your local tasks.","端末内のタスクだけを使う朝の通知です。"),proactive.briefing,{proactive.updateBriefing(it);DeviceFeatures.scheduleBriefing(context)})
-                if(proactive.briefing){Text(tr("Briefing hour","通知時刻")+": "+String.format(java.util.Locale.ROOT,"%02d:00",proactive.hour));Slider(proactive.hour.toFloat(),{proactive.updateHour(it.toInt())},valueRange=6f..12f,steps=5,onValueChangeFinished={DeviceFeatures.scheduleBriefing(context)})}
-                if(proactive.briefing&&!DeviceFeatures.allowed(context))Text(tr("Allow notifications in Notifications & widgets first.","通知・ウィジェットで通知を許可してください。"),color=MaterialTheme.colorScheme.error)
+                if(proactive.briefing||morningEnabled){Text(tr("Briefing hour","通知時刻")+": "+String.format(java.util.Locale.ROOT,"%02d:00",proactive.hour));Slider(proactive.hour.toFloat(),{proactive.updateHour(it.toInt())},valueRange=6f..12f,steps=5,onValueChangeFinished={DeviceFeatures.scheduleBriefing(context)})}
+                if((proactive.briefing||morningEnabled)&&!DeviceFeatures.allowed(context))Text(tr("Allow notifications in Notifications & widgets first.","通知・ウィジェットで通知を許可してください。"),color=MaterialTheme.colorScheme.error)
                 HorizontalDivider()
                 TimerSettingsButton(timer)
                 Text(tr("Day focus uses one or two priorities, not a countdown. Standard mode uses a timed daily schedule.","一日集中では1〜2件の優先事項を使います。通常モードでは時刻指定の計画を使います。"),style=MaterialTheme.typography.bodySmall)
@@ -1451,7 +1478,7 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
         old.copy(title=title.trim(),target=minutes,area=area,start=begin,kind=kind,due=end,notes=notes.trim(),milestones=steps)
     }.onSuccess(save).onFailure{err=tr("Check the title, dates and target time.","名前、日付、目標時間を確認してください。")}}){Text(tr("Save","保存"))}})
 }
-@Composable private fun CheckEditor(day: LocalDate, check: Checkin?, dismiss: ()->Unit, save: (Checkin)->Unit) {
+@Composable internal fun CheckinFields(day: LocalDate, check: Checkin?, save: (Checkin)->Boolean) {
     var energy by rememberSaveable(day){mutableFloatStateOf((check?.energy?:5).toFloat())}
     var motivation by rememberSaveable(day){mutableFloatStateOf((check?.motivation?:5).toFloat())}
     var concentration by rememberSaveable(day){mutableFloatStateOf((check?.concentration?:5).toFloat())}
@@ -1461,9 +1488,7 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
     var notes by rememberSaveable(day){mutableStateOf(check?.notes.orEmpty())}
     val hours=sleep.replace(',','.').toDoubleOrNull()
     val valid=hours!=null&&hours in 0.0..24.0
-    SecretaryPanel(onDismissRequest=dismiss,title={Column{Text(tr("Daily check-in","今日の振り返り"));Text(day.toString(),style=MaterialTheme.typography.bodySmall)}},actionsAtTop=true,
-        confirmButton={Button(enabled=valid,onClick={save(Checkin(day,energy.toInt(),motivation.toInt(),hours!!,notes.trim(),concentration.toInt().takeIf{rateConcentration},stress.toInt()))}){Text(tr("Save","保存"))}},
-        text={Column(Modifier.fillMaxWidth().padding(top=8.dp),verticalArrangement=Arrangement.spacedBy(14.dp)){
+    Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(10.dp)){
             Text(tr("Energy","活力")+": ${energy.toInt()}/10",style=MaterialTheme.typography.titleMedium)
             Slider(energy,{energy=it},valueRange=1f..10f,steps=8)
             Text(tr("Motivation","意欲")+": ${motivation.toInt()}/10",style=MaterialTheme.typography.titleMedium)
@@ -1479,5 +1504,10 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
             }
             OutlinedTextField(sleep,{sleep=it.take(5)},label={Text(tr("Sleep (hours)","睡眠時間"))},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Decimal),singleLine=true,isError=sleep.isNotBlank()&&!valid,modifier=Modifier.fillMaxWidth())
             OutlinedTextField(notes,{notes=it},label={Text(tr("What went well? What got in the way?","うまくいったこと、妨げになったことは？"))},modifier=Modifier.fillMaxWidth(),minLines=3)
-        }})
+
+        Button(enabled=valid,onClick={save(Checkin(day,energy.toInt(),motivation.toInt(),hours!!,notes.trim(),concentration.toInt().takeIf{rateConcentration},stress.toInt()))},modifier=Modifier.fillMaxWidth()){Text(tr("Save check-in","振り返りを保存"))}
+    }
+}
+@Composable private fun CheckEditor(day: LocalDate, check: Checkin?, dismiss: ()->Unit, save: (Checkin)->Unit){
+    SecretaryPanel(onDismissRequest=dismiss,title={Text(tr("Daily check-in","今日の振り返り")+" · "+day)},confirmButton={TextButton(onClick=dismiss){Text(tr("Close","閉じる"))}},text={CheckinFields(day,check){save(it);true}})
 }

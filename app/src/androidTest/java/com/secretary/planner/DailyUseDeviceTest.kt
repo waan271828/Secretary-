@@ -82,6 +82,7 @@ class DailyUseDeviceTest {
 
     @Test fun createTaskFromShortcutAndReadItAfterRelaunch() {
         val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
+        DeviceFeatures.prefs(context).edit().putString("morningShown",LocalDate.now().toString()).commit()
         val title = "Daily review " + UUID.randomUUID()
         val intent = Intent(context, MainActivity::class.java)
             .setFlags(Intent.FLAG_ACTIVITY_NEW_TASK)

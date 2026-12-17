@@ -120,3 +120,11 @@ For CI signing and historical changes, see [CHANGELOG.md](CHANGELOG.md). For She
 Use [Issues](https://github.com/waan271828/Secretary-/issues) to report bugs or request features. Include the app version, Android version, reproduction steps and a screenshot if relevant. Remove personal data before sharing.
 
 [Version history](CHANGELOG.md) · [Source code](app/src/main/java/com/secretary/planner)
+
+### Obsidian and morning routine (0.30.10)
+
+Open **Today → Obsidian** or **Settings → Obsidian** to export the current agenda and tracked statistics to a Markdown file in an Android-accessible vault. Select a Markdown note to preview unchecked checklist items and import selected items into the Secretary inbox. No automatic vault sync, account access, or existing-note modification is performed. Re-exporting creates a new document via Android's file picker. Check-in notes remain private by default.
+
+The Today screen includes focus time, recorded rest and completed task counts. Tap the card to see 7-day or 30-day history. Counts reflect task occurrence dates in the current history, not the actual time a checkbox was tapped.
+
+The Daily routine opens on the first safe foreground visit after the configured morning hour (default 08:00). It combines check-in with the existing planner and feeds saved capacity into workload estimation. Keep the schedule or preview and apply changes. Configure the automatic prompt and hour in Settings → Planning & focus; Android notification permission is needed for background reminders.

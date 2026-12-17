@@ -118,6 +118,8 @@ internal class AiSharedSession{
             MenuGroup{
                 CompactMenuRow(Icons.Outlined.AutoAwesome,tr("Secretary AI","Secretary AI"),tr("Context, memory, account and models","共有データ・記憶・アカウント・モデル"),{open("ai")})
                 MenuDivider()
+                CompactMenuRow(Icons.Outlined.Description,"Obsidian",tr("Import and export Markdown","Markdownの入出力"),{open("obsidian")})
+                MenuDivider()
                 CompactMenuRow(Icons.Outlined.Sync,tr("Data & sync","データ・同期"),if(connected)tr("Sheets connected · backups","Sheets接続済み・バックアップ")else tr("Connect Sheets or restore backup","Sheets接続・バックアップ復元"),{open("data")})
             }
         }

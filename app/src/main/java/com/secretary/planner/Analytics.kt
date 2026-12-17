@@ -9,6 +9,7 @@ internal data class AnalyticsDay(val date:LocalDate,val scheduled:Int,val comple
     val legacyFocus get()=(focus-entries.filter{it.kind.focus}.sumOf{it.minutes}).coerceAtLeast(0)
 }
 internal data class AnalyticsReport(val days:List<AnalyticsDay>){
+    val completedTasks get()=days.sumOf{it.completed}
     val work get()=days.sumOf{it.work}
     val recovery get()=days.sumOf{it.recordedRest}
     val estimated get()=days.sumOf{it.estimatedWork}
@@ -37,7 +38,7 @@ internal object Analytics {
             val scheduled=work.filter{it.occurs(date)}
             val productive=scheduled.filter{it.area!=Area.REST}
             val log=records[date].orEmpty()
-            AnalyticsDay(date,productive.size,productive.count{it.isDone(date)},productive.sumOf{it.minutes},
+            AnalyticsDay(date,productive.size,work.count{it.area!=Area.REST && it.isDone(date) && !it.isSkipped(date)},productive.sumOf{it.minutes},
                 completedMinutes(work.filter{it.area!=Area.REST},date,date),scheduled.filter{it.area==Area.REST}.sumOf{it.minutes},
                 focus(date),log.filter{it.kind==ActivityKind.MANUAL_WORK}.sumOf{it.minutes},
                 log.filter{!it.kind.work}.sumOf{it.minutes},log,checks[date],dayFocus(date))

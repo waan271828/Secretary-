@@ -2,7 +2,7 @@ name: Build Secretary APK
 on:
   workflow_dispatch:
   push:
-    branches: [main, master]
+    branches: [main, master, feature/daily-planner]
 permissions:
   contents: read
 jobs:

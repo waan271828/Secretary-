@@ -65,7 +65,7 @@ internal object DeviceFeatures{
         val builder=Notification.Builder(c,if(silent)QUIET else channel).setSmallIcon(R.drawable.ic_notification_task)
             .setCategory(if(channel==FOCUS)Notification.CATEGORY_ALARM else Notification.CATEGORY_REMINDER)
             .setContentTitle(heading).setContentText(if(c.privateMode())"Open Secretary" else body).setAutoCancel(true)
-            .setContentIntent(screen(c,if(channel==FOCUS)"focus" else "today"))
+            .setContentIntent(screen(c,if(channel==FOCUS)"focus" else if(channel==BRIEFING)"checkin" else "today"))
         if(slot!=null&&!c.privateMode()){
             fun button(op:String,label:String){
                 val pi=alarm(c,"task_button",id){
@@ -173,7 +173,7 @@ internal object DeviceFeatures{
     }
     fun scheduleBriefing(c:Context){
         val p=alarm(c,"briefing",106)
-        if(!prefs(c).getBoolean("proactiveBriefing",false)||!allowed(c)){schedule(c,0,p);return}
+        if((!prefs(c).getBoolean("proactiveBriefing",false)&&!prefs(c).getBoolean("morningRoutine",true))||!allowed(c)){schedule(c,0,p);return}
         val now=ZonedDateTime.now()
         val hour=prefs(c).getInt("proactiveBriefingHour",8).coerceIn(6,12)
         val today=now.toLocalDate().atTime(hour,0).atZone(now.zone)
@@ -188,7 +188,7 @@ internal object DeviceFeatures{
         schedule(c,next.toInstant().toEpochMilli(),p)
     }
     @Synchronized fun deliverBriefing(c:Context,state:State){
-        if(!prefs(c).getBoolean("proactiveBriefing",false)||!allowed(c)){scheduleBriefing(c);return}
+        if((!prefs(c).getBoolean("proactiveBriefing",false)&&!prefs(c).getBoolean("morningRoutine",true))||!allowed(c)){scheduleBriefing(c);return}
         val day=LocalDate.now()
         val sent=c.getSharedPreferences("secretary-reminders",Context.MODE_PRIVATE)
         val hour=prefs(c).getInt("proactiveBriefingHour",8).coerceIn(6,12)
@@ -197,7 +197,7 @@ internal object DeviceFeatures{
             val pending=tasksOn(state.tasks,day).count{!it.reminder&&it.area!=Area.REST&&!it.isDone(day)}
             val overdue=state.tasks.count{!it.reminder&&it.area!=Area.REST&&it.overdueOn(day)!=null}
             sent.edit().putString("briefingDay",day.toString()).apply()
-            notify(c,106,BRIEFING,language(c,"Your daily briefing","今日の概要"),"$pending "+language(c,"tasks today","今日の予定")+" · $overdue "+language(c,"overdue","期限超過"))
+            if(prefs(c).getBoolean("proactiveBriefing",false)||prefs(c).getString("morningReviewed","")!=day.toString()||state.checkins.none{it.date==day})notify(c,106,BRIEFING,language(c,"Daily routine","毎日のルーティン"),"$pending "+language(c,"tasks today","今日の予定")+" · $overdue "+language(c,"overdue","期限超過"))
         }
         scheduleBriefing(c)
     }

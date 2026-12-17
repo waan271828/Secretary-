@@ -81,7 +81,7 @@ internal object DailyPlanner{
     fun label(n:Int)=String.format(java.util.Locale.ROOT,"%02d:%02d",n/60,n%60)
 }
 @OptIn(ExperimentalMaterial3Api::class)
-@Composable internal fun DailyPlanDialog(state:State,day:LocalDate,dismiss:()->Unit,apply:(DailyPlan)->Unit,openWeek:()->Unit={},protectedIds:Set<String> = emptySet()){
+@Composable internal fun DailyPlanDialog(state:State,day:LocalDate,dismiss:()->Unit,apply:(DailyPlan)->Unit,openWeek:()->Unit={},protectedIds:Set<String> = emptySet(),saveCheck:(Checkin)->Boolean={false},keepSchedule:()->Unit=dismiss){
     val now=LocalTime.now()
     val settings=DeviceFeatures.prefs(androidx.compose.ui.platform.LocalContext.current)
     val from=settings.getInt("workingStart",8)*60
@@ -90,7 +90,8 @@ internal object DailyPlanner{
     var end by remember{mutableStateOf(DailyPlanner.label(settings.getInt("workingEnd",22)*60))}
     var budget by remember{mutableFloatStateOf(240f)}
     val check=state.checkins.find{it.date==day}
-    var energy by remember{mutableFloatStateOf((check?.capacity()?:6).toFloat())}
+    var energy by remember(day){mutableFloatStateOf((check?.capacity()?:6).toFloat())}
+    var checkExpanded by androidx.compose.runtime.saveable.rememberSaveable(day){mutableStateOf(check==null && day==LocalDate.now())}
     var preview by remember{mutableStateOf<DailyPlan?>(null)}
     var showDeferred by remember{mutableStateOf(true)}
     var goalAware by remember{mutableStateOf(true)}
@@ -103,14 +104,29 @@ internal object DailyPlanner{
     fun generate(){if(canPlan){preview=DailyPlanner.create(state,day,a,b,budget.toInt(),energy.toInt(),goalAware,protectedIds,busy.orEmpty());showDeferred=true}}
     PlannerScreen(
         onBack={if(preview!=null)preview=null else dismiss()},
-        title={Column{Text(tr("Plan my day","今日の計画"),maxLines=1);Text(day.toString(),style=MaterialTheme.typography.bodySmall)}},
+        title={Column{Text(tr("Daily routine","毎日のルーティン"),maxLines=1);Text(day.toString(),style=MaterialTheme.typography.bodySmall)}},
         action={
             if(current==null)Button(onClick={generate()},enabled=canPlan){Text(tr("Preview","プレビュー"))}
             else Button(onClick={apply(current)},enabled=current.slots.isNotEmpty()){Text(tr("Apply plan","計画を適用"))}
         },
         content={
                 if(current==null)LazyColumn(Modifier.fillMaxSize(),contentPadding=PaddingValues(start=20.dp,end=20.dp,top=16.dp,bottom=36.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
+                  if(day==LocalDate.now())item{
+                    ElevatedCard(Modifier.fillMaxWidth()){
+                        Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
+                            Text(tr("1. Check-in","1. 振り返り"),style=MaterialTheme.typography.titleLarge)
+                            Text(if(check==null)tr("Record how you feel to personalize today's workload.","今日の状態を記録して作業量を調整します。")else tr("Check-in saved","振り返りを保存しました"),style=MaterialTheme.typography.bodyMedium)
+                            if(checkExpanded)CheckinFields(day,check){c->
+                                val saved=saveCheck(c)
+                                if(saved){energy=c.capacity().toFloat();checkExpanded=false}
+                                saved
+                            }else OutlinedButton(onClick={checkExpanded=true},modifier=Modifier.fillMaxWidth()){Text(if(check==null)tr("Check-in","振り返り")else tr("Edit check-in","振り返りを編集"))}
+                        }
+                    }
+                  }
                   item{Column(verticalArrangement=Arrangement.spacedBy(12.dp)){
+                    if(day==LocalDate.now())Text(tr("2. Plan your day","2. 一日の計画"),style=MaterialTheme.typography.titleLarge)
+                    OutlinedButton(onClick=keepSchedule,modifier=Modifier.fillMaxWidth()){Text(tr("Keep schedule","予定を維持"))}
                     if(busy==null)Text("Checking device calendars. If unavailable, retry or disable calendars in Planning & focus.")
                     else if(busy.isNotEmpty())Text("Reserved ${busy.size} calendar events")
                     Text(tr("Build a realistic schedule","無理のない予定を作成"),style=MaterialTheme.typography.headlineSmall)
@@ -160,7 +176,7 @@ internal object DailyPlanner{
                         Text(if(count>0)tr("Tap Apply plan at the top to save these proposed times to your calendar. Your protected tasks will stay unchanged.","上部の「計画を適用」を押すと、提案された時刻がカレンダーに保存されます。固定タスクは変更されません。")else tr("Your calendar has not changed. Apply plan is disabled because no new tasks fit. Review the reason below, adjust settings, or keep your schedule.","カレンダーは変更されていません。追加可能なタスクがないため適用できません。下の理由を確認し、設定を調整するか、現在の予定を維持してください。"),style=MaterialTheme.typography.bodyMedium)
                         Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
                             OutlinedButton(onClick={preview=null}){Text(tr("Adjust settings","設定を調整"))}
-                            if(count==0)TextButton(onClick=dismiss){Text(tr("Keep schedule","予定を維持"))}
+                            if(count==0)TextButton(onClick=keepSchedule){Text(tr("Keep schedule","予定を維持"))}
                         }
                         Card(Modifier.fillMaxWidth()){
                             Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){

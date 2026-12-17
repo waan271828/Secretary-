@@ -86,8 +86,8 @@ internal fun AgendaBreakCard(rest: AgendaBreak, onDone: () -> Unit, onSkip: () -
 
 @Composable
 internal fun DaySummary(
-    day: LocalDate, tasks: List<Task>, weekly: Boolean, checkedIn: Boolean,
-    plan: () -> Unit, checkIn: () -> Unit, statistics: () -> Unit
+    day: LocalDate, tasks: List<Task>, checkedIn: Boolean, reviewed: Boolean,
+    routine: () -> Unit, statistics: () -> Unit
 ) {
     val remaining = tasks.filterNot { it.isDone(day) }
     val done = tasks.size - remaining.size
@@ -132,15 +132,13 @@ internal fun DaySummary(
             }
         }
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceAround) {
-            TextButton(onClick=plan) {
-                Icon(Icons.Outlined.AutoAwesome,null,Modifier.size(16.dp))
+            TextButton(onClick=routine) {
+                Icon(if (checkedIn && reviewed) Icons.Outlined.CheckCircle else Icons.Outlined.AutoAwesome,null,Modifier.size(18.dp))
                 Spacer(Modifier.width(6.dp))
-                Text(if (weekly) tr("Plan week","週間計画") else tr("Plan day","一日の計画"))
+                Text(tr("Daily routine","毎日のルーティン"))
             }
-            TextButton(onClick=checkIn) {
-                Icon(if (checkedIn) Icons.Outlined.CheckCircle else Icons.Outlined.Bolt,null,Modifier.size(18.dp))
-                Spacer(Modifier.width(4.dp))
-                Text(if (checkedIn) tr("Edit check-in","振り返りを編集") else tr("Check-in","振り返り"))
+            TextButton(onClick=statistics) {
+                Text(tr("Statistics","統計"))
             }
         }
     }

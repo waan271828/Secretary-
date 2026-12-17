@@ -54,7 +54,19 @@ import java.util.Locale
         Text(report.days.first().date.toString()+" — "+today,style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
         Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
             Button(onClick={logOpen=true},modifier=Modifier.weight(1f)){Text(tr("Log activity","活動を記録"))}
-            GlassTonalButton(onClick=onCheckin,modifier=Modifier.weight(1f)){Text(tr("Check-in","振り返り"))}
+            GlassTonalButton(onClick=onCheckin,modifier=Modifier.weight(1f)){Text(tr("Daily routine","毎日のルーティン"))}
+        }
+        AnalyticsCard(tr("Completed tasks","完了タスク")){
+            Row{Stat(tr("Total completed","完了合計"),report.completedTasks.toString(),Modifier.weight(1f));Stat(tr("Daily average","一日平均"),number(report.completedTasks.toDouble()/length),Modifier.weight(1f))}
+            val maximum=report.days.maxOfOrNull{it.completed}?.coerceAtLeast(1)?:1
+            report.days.forEach{d->
+                Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                    Text(d.date.toString().takeLast(5),Modifier.width(52.dp),style=MaterialTheme.typography.labelSmall)
+                    LinearProgressIndicator(progress={d.completed.toFloat()/maximum},modifier=Modifier.weight(1f))
+                    Text(d.completed.toString(),Modifier.widthIn(min=32.dp),style=MaterialTheme.typography.labelMedium)
+                }
+            }
+            Text(tr("Counts completed task occurrences on their recorded dates; reminders, skipped items and rest are excluded. Deleted tasks are not retained in these totals.","記録された日付ごとの完了タスク数。通知、スキップ、休憩、削除済みタスクを除きます。"),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
         }
         AnalyticsCard(tr("Time tracked","記録した時間")){
             Row{Stat(tr("Work","作業"),minutesLabel(report.work),Modifier.weight(1f));Stat(tr("Recovery","回復"),minutesLabel(report.recovery),Modifier.weight(1f))}

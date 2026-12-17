@@ -2,6 +2,11 @@
 
 Historical release notes below describe each release at its time, not current limitations.
 
+## v0.30.10 — Morning routine and Obsidian
+- Obsidian Markdown export and reviewed task import.
+- Today statistics shortcut and completed-task counts by day.
+- Unified morning check-in and planning with adjustable reminder hour and optional notification.
+
 ## v0.30.9 — Agenda actions
 
 - Complete breaks from the coffee icon. Use Skip to pass a break or cancel a task occurrence without crediting completion.
