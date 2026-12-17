@@ -66,7 +66,14 @@ private fun AlarmEditor(original: WakeRule?, close: ()->Unit, save: (WakeRule)->
                     for(row in 0..1)Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){
                         for(i in row*4..minOf(6,row*4+3)){
                             val bit=1 shl i
-                            MotionFilterChip(days and bit != 0,{days=days xor bit},{Text(weekday(i))},modifier=Modifier.weight(1f))
+                            val selected=days and bit != 0
+                            val colors=MaterialTheme.colorScheme
+                            Surface(onClick={days=days xor bit},modifier=Modifier.weight(1f).padding(vertical=3.dp),
+                                shape=CircleShape,color=if(selected)colors.primary else colors.surfaceContainerHigh){
+                                Box(Modifier.heightIn(min=44.dp),contentAlignment=Alignment.Center){
+                                    Text(weekday(i),style=MaterialTheme.typography.labelMedium)
+                                }
+                            }
                         }
                     }
                 }
@@ -302,6 +309,7 @@ internal fun SleepPanel(close: ()->Unit, morning: ()->Unit) {
                         Column(Modifier.weight(1f).clickable(enabled=!rule.nap){alarm=rule;alarmEdit=true}.padding(6.dp)){
                             Text(DailyPlanner.label(rule.minute),style=MaterialTheme.typography.headlineSmall)
                             Text(when {
+                                rule.next==book.testAt && rule.next>0 -> tr("Test alarm","アラームテスト")
                                 rule.nap -> tr("Nap","昼寝")
                                 rule.days==0 -> tr("Once","1回")
                                 rule.days==127 -> tr("Every day","毎日")
@@ -329,7 +337,7 @@ internal fun SleepPanel(close: ()->Unit, morning: ()->Unit) {
             FilledTonalButton({
                 val end=System.currentTimeMillis()+10000
                 val rule=WakeRule(end.local().hour*60+end.local().minute,0,end,nap=true)
-                change{s->s.copy(rules=s.rules+rule)}
+                change{s->s.copy(rules=s.rules+rule,testAt=end)}
             },enabled=ready && !active && book.ringing==0L && book.next !in 1..now+30000,modifier=Modifier.fillMaxWidth()){
                 Text(tr("Test alarm in 10 seconds","10秒後にテスト"))
             }

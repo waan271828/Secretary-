@@ -5,7 +5,18 @@
 <p align="center">A personal planner for Android — organize your day, focus, and move toward your goals.</p>
 <p align="center"><a href="README.md">English</a> · <a href="README.zh-CN.md">简体中文</a> · <a href="README.ja.md">日本語</a> · <a href="README.ru.md">Русский</a></p>
 
-> Version 0.32.0 introduces a new visual style across all themes and three levels of touch feedback. Find them in Settings → Appearance & language.
+> Version 0.33.0 brings moving gradients to every palette, a new task completion animation and a wake-up routine.
+
+## Sleep and alarms
+
+Open the alarm icon on Today or choose **More → Sleep & alarms**. Allow notifications and exact alarms. On Android 14 and later, enable full-screen access for the lock screen. On an unlocked device, Android can show a notification instead. Check alarm volume and Do Not Disturb, then use **Test alarm in 10 seconds**. A test never counts as a wake-up.
+
+- Tap **Add alarm**, tap the time and choose repeat days. Without repeat days the alarm rings once. Secretary manages its own alarms independently of the Clock app. Android may show the next scheduled alarm in system UI.
+- Tap **Start night** at bedtime or **Start nap** for daytime sleep. A nap can have a separate 20, 30 or 60 minute alarm. Starting a session alone does not schedule an alarm.
+- Snooze for five minutes or tap **I'm awake**. The latter records the wake time and opens check-in and planning after unlock. Ringing stops after ten minutes without recording a false wake-up.
+- Durations estimate time in bed, grouped by wake date. Add, edit or delete records under the seven-day chart. Secretary does not infer sleep onset or sleep stages. Sleep records and alarms are local to this installation. Saving a check-in copies the reviewed duration into the planner, where existing sync and sharing choices apply.
+
+After updating, open the app and check permissions. Force-stopping the app, revoking alarm access or turning off the phone can prevent alarms from ringing.
 
 ## Focus timer
 

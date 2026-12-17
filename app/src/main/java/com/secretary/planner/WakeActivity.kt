@@ -34,6 +34,7 @@ import java.util.Locale
 
 class WakeActivity: ComponentActivity() {
     private var ring by mutableLongStateOf(0)
+    private var testing by mutableStateOf(false)
     private var failed by mutableStateOf(false)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -70,7 +71,7 @@ class WakeActivity: ComponentActivity() {
                     while (WakeBook.read(this@WakeActivity).ringing == ring && ring > 0) delay(500)
                     if (!isFinishing) finishAndRemoveTask()
                 }
-                RingScreen(failed,{resolve(SNOOZE)},{resolve(AWAKE)})
+                RingScreen(failed,testing,{resolve(SNOOZE)},{resolve(AWAKE)})
             }
         }
     }
@@ -80,7 +81,9 @@ class WakeActivity: ComponentActivity() {
         accept(intent)
     }
     private fun accept(intent: Intent) {
-        ring=WakeBook.read(this).ringing
+        val current=WakeBook.read(this)
+        ring=current.ringing
+        testing=current.testAt==ring
         if (ring == 0L) finishAndRemoveTask()
         else if (intent.action==AWAKE && intent.data?.lastPathSegment?.toLongOrNull()==ring) resolve(AWAKE)
     }
@@ -89,7 +92,7 @@ class WakeActivity: ComponentActivity() {
             failed=true
             return
         }
-        if (action==AWAKE) {
+        if (action==AWAKE && !testing) {
             // Never show planner content over the lock screen. Android handles unlock.
             if (getSystemService(android.os.UserManager::class.java).isUserUnlocked)
                 startActivity(WakeBook.route(this,"morning"))
@@ -120,7 +123,7 @@ internal fun Dawn(radius: Int = 104) {
 }
 
 @Composable
-internal fun RingScreen(failed:Boolean,snooze:()->Unit,awake:()->Unit) {
+internal fun RingScreen(failed:Boolean,testing:Boolean,snooze:()->Unit,awake:()->Unit) {
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(Unit) { while(true) {delay(1000);now=System.currentTimeMillis()} }
     val colors=MaterialTheme.colorScheme
@@ -131,7 +134,7 @@ internal fun RingScreen(failed:Boolean,snooze:()->Unit,awake:()->Unit) {
                 Text("Secretary",style=MaterialTheme.typography.titleMedium,color=colors.onSurfaceVariant)
                 Spacer(Modifier.height(28.dp))
                 Dawn(116)
-                Text(tr("Time to wake up","起きる時間です"),style=MaterialTheme.typography.headlineSmall,
+                Text(if(testing)tr("Test alarm","アラームテスト")else tr("Time to wake up","起きる時間です"),style=MaterialTheme.typography.headlineSmall,
                     textAlign=TextAlign.Center)
                 Text(now.clockLabel(),fontSize=70.sp,lineHeight=90.sp,fontWeight=FontWeight.Light,
                     maxLines=1,style=MaterialTheme.typography.displayLarge.copy(fontFeatureSettings="tnum"))
@@ -141,9 +144,9 @@ internal fun RingScreen(failed:Boolean,snooze:()->Unit,awake:()->Unit) {
                 Button(onClick=awake,modifier=Modifier.fillMaxWidth().heightIn(min=64.dp)) {
                     Icon(Icons.Outlined.WbSunny,null)
                     Spacer(Modifier.width(12.dp))
-                    Text(tr("I'm awake","起きました"),style=MaterialTheme.typography.titleMedium)
+                    Text(if(testing)tr("Dismiss","閉じる")else tr("I'm awake","起きました"),style=MaterialTheme.typography.titleMedium)
                 }
-                Text(tr("Open your morning check-in","朝の振り返りを開く"),style=MaterialTheme.typography.bodySmall,
+                if(!testing)Text(tr("Open your morning check-in","朝の振り返りを開く"),style=MaterialTheme.typography.bodySmall,
                     modifier=Modifier.padding(vertical=10.dp))
                 FilledTonalButton(onClick=snooze,modifier=Modifier.fillMaxWidth().heightIn(min=56.dp)){
                     Icon(Icons.Outlined.Snooze,null)

@@ -7,37 +7,38 @@ import android.os.Build
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.UUID
+import java.time.ZoneId
 
 internal data class WakeRule(
     val minute: Int, val days: Int, val next: Long,
     val id: String = UUID.randomUUID().toString(), val nap: Boolean = false
 ) {
-    fun after(now: Long) = if (days == 0) copy(next=0) else copy(next=nextWake(minute,days,now))
+    fun after(now: Long, zone: ZoneId) = if (days == 0) copy(next=0) else copy(next=nextWake(minute,days,now,zone))
 }
 
 internal data class WakeState(
     val rules: List<WakeRule> = emptyList(), val snooze: Long = 0, val ringing: Long = 0,
-    val missed: Long = 0, val wake: Long = 0
+    val missed: Long = 0, val wake: Long = 0, val testAt: Long = 0
 ) {
     val next get() = (rules.map { it.next } + snooze).filter { it > 0 }.minOrNull() ?: 0L
-    fun due(at: Long, now: Long): WakeState {
+    fun due(at: Long, now: Long, zone: ZoneId = ZoneId.systemDefault()): WakeState {
         if (at <= 0 || at != next || now < at) return this
         val stale = now - at >= RING_MS
         return copy(
             rules = rules.filterNot { it.nap && it.next in 1..now }.map {
-                if (it.next in 1..now) it.after(now) else it
+                if (it.next in 1..now) it.after(now,zone) else it
             },
             snooze = if (snooze <= now) 0 else snooze,
             ringing = if (stale) ringing else at,
-            missed = if (stale) at else 0
+            missed = if (stale && at!=testAt) at else 0
         )
     }
     fun action(token: Long, command: String, now: Long): WakeState {
         if (token == 0L || ringing != token) return this
         return when (command) {
-            AWAKE -> copy(ringing=0,wake=now,snooze=0)
-            SNOOZE -> copy(ringing=0,snooze=now + 300000)
-            TIMEOUT -> copy(ringing=0,missed=token)
+            AWAKE -> copy(ringing=0,wake=if(token==testAt) wake else now,snooze=0,testAt=0)
+            SNOOZE -> copy(ringing=0,snooze=now + 300000,testAt=if(token==testAt) now+300000 else 0)
+            TIMEOUT -> copy(ringing=0,missed=if(token==testAt) 0 else token,testAt=0)
             else -> this
         }
     }
@@ -79,7 +80,7 @@ internal object WakeBook {
             val o = array.getJSONObject(i)
             WakeRule(o.getInt("time"),o.getInt("days"),o.getLong("next"),o.getString("id"),o.optBoolean("nap"))
         }
-        return WakeState(rules,p.getLong("snooze",0),p.getLong("ringing",0),p.getLong("missed",0),pendingWake(c))
+        return WakeState(rules,p.getLong("snooze",0),p.getLong("ringing",0),p.getLong("missed",0),pendingWake(c),p.getLong("testAt",0))
     }
 
     private fun save(c: Context, state: WakeState): Boolean {
@@ -89,7 +90,7 @@ internal object WakeBook {
                 .put("next",it.next).put("nap",it.nap))
         }
         return prefs(c).edit().putString("rules",array.toString()).putLong("snooze",state.snooze)
-            .putLong("ringing",state.ringing).putLong("missed",state.missed).putLong("wake",state.wake).commit()
+            .putLong("testAt",state.testAt).putLong("ringing",state.ringing).putLong("missed",state.missed).putLong("wake",state.wake).commit()
     }
     fun route(c: Context, name: String) = Intent(c,MainActivity::class.java)
         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)

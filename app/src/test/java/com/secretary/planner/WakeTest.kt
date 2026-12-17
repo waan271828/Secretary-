@@ -26,11 +26,11 @@ class WakeTest {
         val pending=WakeState(listOf(WakeRule(420,0,at),WakeRule(420,127,at)))
         assertEquals(pending,pending.due(at,at-1))
         assertEquals(pending,pending.due(at-1,at))
-        val live=pending.due(at,at)
+        val live=pending.due(at,at,zone)
         assertEquals(at,live.ringing)
         assertEquals(0L,live.rules[0].next)
         assertEquals(at+86400000,live.next)
-        assertEquals(live,live.due(at,at))
+        assertEquals(live,live.due(at,at,zone))
     }
     @Test fun snoozeDoesNotCountAsWakeAndOldCommandsCannotStopNextAlarm() {
         val ring=at("2026-12-18T07:00")
@@ -44,6 +44,16 @@ class WakeTest {
         assertEquals(ring+310000,done.wake)
         assertEquals(0L,done.ringing)
         assertEquals(0L,done.next)
+    }
+    @Test fun testAlarmAndItsSnoozeNeverWriteToTheJournal() {
+        val time=at("2026-12-18T08:00")
+        val test=WakeState(rules=listOf(WakeRule(480,0,time,nap=true)),testAt=time,wake=10)
+        val live=test.due(time,time)
+        assertTrue(live.rules.isEmpty())
+        assertEquals(10L,live.action(time,AWAKE,time+1).wake)
+        val snooze=live.action(time,SNOOZE,time+2)
+        val again=snooze.due(snooze.next,snooze.next)
+        assertEquals(10L,again.action(snooze.next,AWAKE,snooze.next+1).wake)
     }
     @Test fun missedAlarmsNeverInventWakeTimes() {
         val t=at("2026-12-18T08:00")

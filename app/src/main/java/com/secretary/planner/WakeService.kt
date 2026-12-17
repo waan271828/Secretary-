@@ -37,7 +37,9 @@ class WakeService: Service() {
 
     override fun onBind(intent: Intent?) = null
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        val active = WakeBook.read(this).ringing
+        val current = WakeBook.read(this)
+        val active = current.ringing
+        val test = current.testAt==active
         if (active <= 0) { stopSelf();return START_NOT_STICKY }
         if (token == active) return START_STICKY
         clear()
@@ -57,13 +59,13 @@ class WakeService: Service() {
         val open = screen(RING)
         val notice = Notification.Builder(this,WAKE_CHANNEL)
             .setSmallIcon(R.drawable.ic_notification_task)
-            .setContentTitle(label("Time to wake up","起きる時間です")+"  ·  "+active.clockLabel())
-            .setContentText(label("Open your morning check-in","朝の振り返りを開く"))
+            .setContentTitle((if(test)label("Test alarm","アラームテスト")else label("Time to wake up","起きる時間です"))+"  ·  "+active.clockLabel())
+            .setContentText(if(test)"Secretary" else label("Open your morning check-in","朝の振り返りを開く"))
             .setCategory(Notification.CATEGORY_ALARM).setVisibility(Notification.VISIBILITY_PUBLIC)
             .setContentIntent(open).setOngoing(true).setOnlyAlertOnce(true).setShowWhen(false)
             .setForegroundServiceBehaviorIfAvailable()
             .addAction(Notification.Action.Builder(null,label("Snooze 5 min","5分スヌーズ"),WakeBook.operation(this,SNOOZE,active)).build())
-            .addAction(Notification.Action.Builder(null,label("I'm awake","起きました"),screen(AWAKE)).build())
+            .addAction(Notification.Action.Builder(null,if(test)label("Dismiss","閉じる")else label("I'm awake","起きました"),screen(AWAKE)).build())
         if (WakeBook.full(this)) notice.setFullScreenIntent(open,true)
         startForeground(WAKE_NOTICE,notice.build())
         lock = getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK,"Secretary:Wake")
