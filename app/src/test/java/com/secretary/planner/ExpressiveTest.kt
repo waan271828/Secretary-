@@ -34,13 +34,19 @@ class ExpressiveTest {
     }
 
     @Test fun hapticsRespectModesAndUseCompatibleEffects() {
-        Cue.entries.forEach { assertNull(feedbackCode(it, FeedbackMode.Off, 35)) }
-        assertNull(feedbackCode(Cue.Step, FeedbackMode.Essential, 35))
-        assertEquals(H.CONFIRM, feedbackCode(Cue.Confirm, FeedbackMode.Essential, 35))
-        assertEquals(H.GESTURE_THRESHOLD_ACTIVATE, feedbackCode(Cue.Arm, FeedbackMode.Full, 34))
-        assertEquals(H.CLOCK_TICK, feedbackCode(Cue.Arm, FeedbackMode.Full, 26))
-        assertNull(feedbackCode(Cue.Disarm, FeedbackMode.Full, 26))
-        assertNotEquals(feedbackCode(Cue.Start, FeedbackMode.Full, 35),feedbackCode(Cue.Stop, FeedbackMode.Full, 35))
+        Cue.entries.forEach { assertNull(feedbackCode(it, FeedbackMode.Off)) }
+        assertNull(feedbackCode(Cue.Step, FeedbackMode.Essential))
+        assertEquals(H.CONFIRM, feedbackCode(Cue.Confirm, FeedbackMode.Essential))
+        assertEquals(H.GESTURE_THRESHOLD_ACTIVATE, feedbackCode(Cue.Arm, FeedbackMode.Full))
+        assertNotEquals(feedbackCode(Cue.Start, FeedbackMode.Full),feedbackCode(Cue.Stop, FeedbackMode.Full))
+    }
+
+    @Test @Config(sdk=[26])
+    fun oldAndroidUsesSupportedCuesOnly() {
+        assertEquals(H.CLOCK_TICK, feedbackCode(Cue.Arm, FeedbackMode.Full))
+        assertNull(feedbackCode(Cue.Disarm, FeedbackMode.Full))
+        assertEquals(H.VIRTUAL_KEY, feedbackCode(Cue.Confirm, FeedbackMode.Full))
+        assertEquals(H.LONG_PRESS, feedbackCode(Cue.Reject, FeedbackMode.Full))
     }
 
     @Test fun corruptTimerIsSafeAtLaunchAndReload() {

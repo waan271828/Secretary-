@@ -20,6 +20,8 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.SystemBarStyle
+import androidx.compose.ui.graphics.toArgb
+import androidx.core.view.WindowCompat
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.rememberScrollState
@@ -90,7 +92,11 @@ class MainActivity: ComponentActivity() {
         synchronized(AppPresence.lock){AppPresence.active=true}
         super.onCreate(savedInstanceState)
         acceptRoute(intent)
-        enableEdgeToEdge()
+        // Install edge-to-edge once. Reinstalling when colors change can reset
+        // inset handling and expose the launch background under the system bars.
+        val clear = android.graphics.Color.TRANSPARENT
+        enableEdgeToEdge(statusBarStyle=SystemBarStyle.auto(clear,clear),
+            navigationBarStyle=SystemBarStyle.auto(clear,clear))
         val store = Store(this)
         val prefs = DeviceFeatures.prefs(this)
         StartupGuideState.initialize(prefs)
@@ -110,7 +116,13 @@ class MainActivity: ComponentActivity() {
             val scheme = if(dynamicPalette && Build.VERSION.SDK_INT>=31) {
                 expressiveScheme(if(dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context),dark)
             } else secretaryScheme(dark,accentChoice)
-            SideEffect { enableEdgeToEdge(statusBarStyle=if(dark) SystemBarStyle.dark(android.graphics.Color.TRANSPARENT) else SystemBarStyle.light(android.graphics.Color.TRANSPARENT,android.graphics.Color.TRANSPARENT),navigationBarStyle=if(dark) SystemBarStyle.dark(android.graphics.Color.TRANSPARENT) else SystemBarStyle.light(android.graphics.Color.TRANSPARENT,android.graphics.Color.TRANSPARENT)) }
+            DisposableEffect(dark, scheme.background) {
+                window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(scheme.background.toArgb()))
+                val bars = WindowCompat.getInsetsController(window, window.decorView)
+                bars.isAppearanceLightStatusBars = !dark
+                bars.isAppearanceLightNavigationBars = !dark
+                onDispose { }
+            }
             MaterialTheme(colorScheme=scheme, typography=SecretaryTypography, shapes=Shapes(extraSmall=RoundedCornerShape(12.dp),small=RoundedCornerShape(18.dp),medium=RoundedCornerShape(24.dp),large=RoundedCornerShape(32.dp),extraLarge=RoundedCornerShape(36.dp))) {
                 CompositionLocalProvider(LocalContentColor provides scheme.onSurface) {
                     val holder=rememberSaveableStateHolder()

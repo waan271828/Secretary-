@@ -22,20 +22,20 @@ private fun SharedPreferences.feedbackMode() =
 
 // Let Android choose the actuator waveform and honor device settings. Avoid raw vibration,
 // background notifications and time-based vibration sequences on older hardware.
-internal fun feedbackCode(cue: Cue, mode: FeedbackMode, sdk: Int): Int? {
+internal fun feedbackCode(cue: Cue, mode: FeedbackMode): Int? {
     if (mode == FeedbackMode.Off) return null
     if (mode == FeedbackMode.Essential && cue in setOf(Cue.Select, Cue.Step, Cue.Disarm)) return null
     return when (cue) {
-        Cue.Select -> if (sdk >= 34) H.SEGMENT_TICK else H.CLOCK_TICK
-        Cue.Step -> if (sdk >= 34) H.SEGMENT_FREQUENT_TICK else H.CLOCK_TICK
-        Cue.Arm -> if (sdk >= 34) H.GESTURE_THRESHOLD_ACTIVATE else H.CLOCK_TICK
-        Cue.Disarm -> if (sdk >= 34) H.GESTURE_THRESHOLD_DEACTIVATE else null
-        Cue.Start -> if (sdk >= 34) H.TOGGLE_ON else H.VIRTUAL_KEY
-        Cue.Stop -> if (sdk >= 34) H.TOGGLE_OFF else H.CLOCK_TICK
+        Cue.Select -> if (Build.VERSION.SDK_INT >= 34) H.SEGMENT_TICK else H.CLOCK_TICK
+        Cue.Step -> if (Build.VERSION.SDK_INT >= 34) H.SEGMENT_FREQUENT_TICK else H.CLOCK_TICK
+        Cue.Arm -> if (Build.VERSION.SDK_INT >= 34) H.GESTURE_THRESHOLD_ACTIVATE else H.CLOCK_TICK
+        Cue.Disarm -> if (Build.VERSION.SDK_INT >= 34) H.GESTURE_THRESHOLD_DEACTIVATE else null
+        Cue.Start -> if (Build.VERSION.SDK_INT >= 34) H.TOGGLE_ON else H.VIRTUAL_KEY
+        Cue.Stop -> if (Build.VERSION.SDK_INT >= 34) H.TOGGLE_OFF else H.CLOCK_TICK
         Cue.Hold -> H.LONG_PRESS
-        Cue.Confirm -> if (sdk >= 30) H.CONFIRM else H.VIRTUAL_KEY
-        Cue.Undo -> if (sdk >= 30) H.GESTURE_END else H.CLOCK_TICK
-        Cue.Reject -> if (sdk >= 30) H.REJECT else H.LONG_PRESS
+        Cue.Confirm -> if (Build.VERSION.SDK_INT >= 30) H.CONFIRM else H.VIRTUAL_KEY
+        Cue.Undo -> if (Build.VERSION.SDK_INT >= 30) H.GESTURE_END else H.CLOCK_TICK
+        Cue.Reject -> if (Build.VERSION.SDK_INT >= 30) H.REJECT else H.LONG_PRESS
     }
 }
 
@@ -44,7 +44,7 @@ internal class TouchFeedback(private val view: View) {
     private var lastLight = -100L
 
     fun play(cue: Cue) {
-        val code = feedbackCode(cue, prefs.feedbackMode(), Build.VERSION.SDK_INT) ?: return
+        val code = feedbackCode(cue, prefs.feedbackMode()) ?: return
         if (!view.isAttachedToWindow || !view.isHapticFeedbackEnabled) return
         // Keep rapid dragging across discrete steps from becoming a continuous buzz.
         if (cue == Cue.Step || cue == Cue.Arm || cue == Cue.Disarm) {
