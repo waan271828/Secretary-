@@ -100,7 +100,7 @@ internal object WeeklyPlanner {
             else Button(onClick={apply(plan)}){Text(tr("Apply","適用"))}
         },
         content={
-                LazyColumn(Modifier.fillMaxSize(),contentPadding=PaddingValues(start=20.dp,end=20.dp,top=16.dp,bottom=36.dp),verticalArrangement=Arrangement.spacedBy(14.dp)){
+                LazyColumn(Modifier.fillMaxSize().secretaryArrival(plan==null),contentPadding=PaddingValues(start=20.dp,end=20.dp,top=16.dp,bottom=36.dp),verticalArrangement=Arrangement.spacedBy(14.dp)){
                     if(plan==null)item{
                         Text(start.toString()+" — "+start.plusDays(6),style=MaterialTheme.typography.titleMedium)
                         Text(tr("Protect uninterrupted work. Assign dates, not start or finish times. Timed appointments, recurring tasks, reminders and existing rest stay unchanged.","時間制限のない作業を確保します。時刻ではなく日付を割り当てます。時刻指定、繰り返し、通知、休憩は変更しません。"))
