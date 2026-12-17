@@ -1,6 +1,8 @@
 package com.secretary.planner
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.animation.*
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.foundation.background
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextAlign
@@ -204,6 +206,7 @@ private fun AiScope.label()=when(this){
     }
     val feedback = rememberFeedback()
     val colors = MaterialTheme.colorScheme
+    var writing by remember { mutableStateOf(false) }
     val typing = WindowInsets.ime.getBottom(LocalDensity.current)>0
     val chatScroll=rememberLazyListState()
     LaunchedEffect(history.size,memory.activeId,asking,settingsOnly){if(settingsOnly)return@LaunchedEffect;if(asking)chatScroll.scrollToItem(if(history.isEmpty())1 else history.size)else if(history.isNotEmpty())chatScroll.scrollToItem(history.size-1)}
@@ -220,20 +223,39 @@ private fun AiScope.label()=when(this){
         LazyColumn(Modifier.weight(1f).fillMaxWidth(),state=chatScroll,contentPadding=PaddingValues(vertical=12.dp),verticalArrangement=Arrangement.spacedBy(18.dp, if(history.isEmpty()&&!asking) Alignment.CenterVertically else Alignment.Top)){
             if(history.isEmpty())item{
                 Column(Modifier.fillMaxWidth().padding(vertical=24.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(10.dp)){
-                    Box(Modifier.size(68.dp).clip(RoundedCornerShape(50)).colorWash(featured=true),contentAlignment=Alignment.Center){
-                        Icon(Icons.Outlined.AutoAwesome,null,Modifier.size(32.dp),tint=colors.primary)
-                    }
+                    Prism()
                     Text(tr("How can I help?","何をお手伝いしましょうか？"),style=MaterialTheme.typography.headlineMedium,textAlign=TextAlign.Center)
-                    Text(tr("Ask about your plans, goals or next steps.","予定や目標、次の行動について質問してください。"),style=MaterialTheme.typography.bodyMedium,textAlign=TextAlign.Center,color=colors.onSurfaceVariant)
+                    if(!typing && !asking && prompt.isBlank()) {
+                        Spacer(Modifier.height(22.dp))
+                        val starters=listOf(
+                            Triple(Icons.Outlined.Schedule,tr("Plan day","計画"),tr("Propose a realistic schedule for my remaining tasks, including recovery breaks.","残りのタスクと休憩の現実的な計画を提案して。")),
+                            Triple(Icons.Outlined.TrendingUp,tr("Analyze","分析"),tr("Analyze today's workload and suggest priorities.","今日の作業量を分析し優先順位を提案して。")),
+                            Triple(Icons.Outlined.Flag,tr("Goals","目標"),tr("Review my goals and propose specific next tasks.","目標に向けたタスクを提案して。"))
+                        )
+                        starters.forEachIndexed { index, (icon,title,question) ->
+                            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).clickable(enabled=!disabled){
+                                feedback.play(Cue.Select)
+                                prompt=question
+                                if(index==2)selection.replace(selection.ordinary+setOf(AiScope.GOALS,AiScope.BACKLOG,AiScope.TODAY))
+                            }.padding(horizontal=12.dp,vertical=8.dp),horizontalArrangement=Arrangement.spacedBy(16.dp)) {
+                                Icon(icon,null,Modifier.size(21.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Text(title,style=MaterialTheme.typography.titleMedium)
+                                    Text(question,style=MaterialTheme.typography.bodyMedium,color=colors.onSurfaceVariant,
+                                        maxLines=2,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                                }
+                            }
+                        }
+                    }
                 }
             }
             items(history){turn->
                 Column(rowMotion(),verticalArrangement=Arrangement.spacedBy(12.dp)){
-                    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.End){Surface(Modifier.widthIn(max=320.dp),shape=RoundedCornerShape(22.dp),color=MaterialTheme.colorScheme.primaryContainer){Text(turn.question,Modifier.padding(13.dp),style=MaterialTheme.typography.bodyLarge)}}
+                    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.End){Surface(Modifier.widthIn(max=320.dp),shape=RoundedCornerShape(26.dp),color=MaterialTheme.colorScheme.surfaceContainerHigh){Text(turn.question,Modifier.padding(13.dp),style=MaterialTheme.typography.bodyLarge)}}
                     SelectionContainer{AiMarkdown(turn.answer)}
                 }
             }
-            if(asking)item(key="thinking"){Column(rowMotion(),verticalArrangement=Arrangement.spacedBy(10.dp)){pendingQuestion?.let{q->Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.End){Surface(shape=RoundedCornerShape(22.dp),color=MaterialTheme.colorScheme.primaryContainer){Text(q,Modifier.padding(12.dp))}}};Row(verticalAlignment=Alignment.CenterVertically){CircularProgressIndicator(Modifier.size(18.dp),strokeWidth=2.dp);Spacer(Modifier.width(8.dp));Text(tr("Thinking…","考え中…"),style=MaterialTheme.typography.bodySmall)}}}
+            if(asking)item(key="thinking"){Column(rowMotion(),verticalArrangement=Arrangement.spacedBy(10.dp)){pendingQuestion?.let{q->Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.End){Surface(shape=RoundedCornerShape(26.dp),color=MaterialTheme.colorScheme.surfaceContainerHigh){Text(q,Modifier.padding(12.dp))}}};Row(verticalAlignment=Alignment.CenterVertically){CircularProgressIndicator(Modifier.size(18.dp),strokeWidth=2.dp);Spacer(Modifier.width(8.dp));Text(tr("Thinking…","考え中…"),style=MaterialTheme.typography.bodySmall)}}}
         }
             proposal?.let{result->
                 result.warning?.let{
@@ -256,6 +278,8 @@ private fun AiScope.label()=when(this){
                 DropdownMenuItem({Text(AiTitles.shortcut)},{
                     actions=false;translateOpen=true
                 },enabled=selected!=null && attachments.isEmpty() && !attachmentLoading && (prompt.isBlank()||AiTitles.requested(prompt,history)))
+                DropdownMenuItem(text={Text(tr("Plan week","週間計画"))},onClick={actions=false;prompt=tr("Propose a realistic seven-day plan with one or two main priorities per day. Protect appointments and leave recovery time.","固定予定と休憩を確保し、毎日1〜2件の優先事項を含む週間計画を提案して。");selection.replace(selection.ordinary+setOf(AiScope.WEEK,AiScope.TODAY,AiScope.BACKLOG,AiScope.GOALS))})
+                DropdownMenuItem(text={Text(tr("Insights","分析"))},onClick={actions=false;prompt=tr("Analyze my recorded work, recovery and wellbeing. Suggest realistic improvements and distinguish missing data from zero activity.","記録した作業、休憩、体調を分析し改善を提案して。未記録とゼロを区別して。");selection.replace(selection.ordinary+setOf(AiScope.STATS,AiScope.CHECKINS))})
                 listOf("Manage my tasks" to "Help me update my tasks and reminders: ",
                     "Manage goals" to "Help me manage my goals: ",
                     "Start focus" to "Start my focus timer.",
@@ -274,14 +298,6 @@ private fun AiScope.label()=when(this){
                 })}
             }
         }
-        if(history.isEmpty() && !typing && !asking && prompt.isBlank())Strip{
-            TonalAction(onClick={prompt=tr("Analyze today's workload and suggest priorities.","今日の作業量を分析し優先順位を提案して。")},enabled=!disabled,contentPadding=PaddingValues(horizontal=14.dp)){Text(tr("Analyze","分析"),maxLines=1)}
-            TonalAction(onClick={prompt=tr("Propose a realistic schedule for my remaining tasks, including recovery breaks.","残りのタスクと休憩の現実的な計画を提案して。")},enabled=!disabled,contentPadding=PaddingValues(horizontal=14.dp)){Text(tr("Plan day","計画"),maxLines=1)}
-            TonalAction(onClick={prompt=tr("Review my goals and propose specific next tasks.","目標に向けたタスクを提案して。");selection.replace(selection.ordinary+setOf(AiScope.GOALS,AiScope.BACKLOG,AiScope.TODAY))},enabled=!disabled,contentPadding=PaddingValues(horizontal=14.dp)){Text(tr("Goals","目標"),maxLines=1)}
-
-            TonalAction(onClick={prompt=tr("Propose a realistic seven-day plan with one or two main priorities per day. Protect appointments and leave recovery time.","固定予定と休憩を確保し、毎日1〜2件の優先事項を含む週間計画を提案して。");selection.replace(selection.ordinary+setOf(AiScope.WEEK,AiScope.TODAY,AiScope.BACKLOG,AiScope.GOALS))},enabled=!disabled,contentPadding=PaddingValues(horizontal=14.dp)){Text(tr("Plan week","週間計画"))}
-            TonalAction(onClick={prompt=tr("Analyze my recorded work, recovery and wellbeing. Suggest realistic improvements and distinguish missing data from zero activity.","記録した作業、休憩、体調を分析し改善を提案して。未記録とゼロを区別して。");selection.replace(selection.ordinary+setOf(AiScope.STATS,AiScope.CHECKINS))},enabled=!disabled,contentPadding=PaddingValues(horizontal=14.dp)){Text(tr("Insights","分析"))}
-        }
         if(canUndo)MotionTextButton(onClick={undoReview=true},enabled=!disabled){Text(tr("Undo last AI changes","最後のAIタスク変更を取り消す"))}
         Text(tr("Context: ","共有データ：")+scopes.size+" "+tr("categories","項目")+(if(AiScope.SHARED_MEMORY in scopes)" · "+tr("Sheets memory","Sheets共有メモリ")else "")+(if(shareHistory)" · "+tr("Chat history","会話履歴")else ""),style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant,modifier=Modifier.clickable(enabled=!disabled,onClick=onOpenSettings))
         if(selected==null&&!connectionBusy)MotionTextButton(onClick=loadModels,enabled=!disabled){Text(tr("Retry model connection","モデル接続を再試行"))}
@@ -291,12 +307,12 @@ private fun AiScope.label()=when(this){
         }
         if(attachmentLoading)Text(tr("Reading attachments…","添付を読み込み中…"),style=MaterialTheme.typography.bodySmall)
         if(sharedSession.loadingSubject==subject)Text(tr("Refreshing shared memory…","共有メモリを更新中…"),style=MaterialTheme.typography.bodySmall)
-        Row(Modifier.fillMaxWidth().padding(bottom=8.dp).tonalSurface(RoundedCornerShape(32.dp)).padding(4.dp),verticalAlignment=Alignment.CenterVertically){
+        Row(Modifier.fillMaxWidth().litInput(writing || asking || typing).padding(4.dp),verticalAlignment=Alignment.CenterVertically){
             MotionIconButton(onClick={attachmentPicker.launch(arrayOf("image/jpeg","image/png","image/webp","application/pdf","text/*","application/json","application/xml"))},enabled=!disabled&&!attachmentLoading&&attachments.size<4){Icon(Icons.Outlined.Add,tr("Attach photos or files","写真・ファイルを添付"))}
             TextField(prompt,{prompt=it.take(4000)},colors=TextFieldDefaults.colors(
                 focusedContainerColor=Color.Transparent,unfocusedContainerColor=Color.Transparent,disabledContainerColor=Color.Transparent,
                 focusedIndicatorColor=Color.Transparent,unfocusedIndicatorColor=Color.Transparent,disabledIndicatorColor=Color.Transparent),
-                placeholder={Text(tr("Ask Secretary","Secretaryに質問"))},modifier=Modifier.weight(1f),shape=RoundedCornerShape(26.dp),minLines=1,maxLines=5,enabled=!disabled)
+                placeholder={Text(tr("Ask Secretary","Secretaryに質問"))},modifier=Modifier.weight(1f).onFocusChanged{writing=it.hasFocus},shape=RoundedCornerShape(26.dp),minLines=1,maxLines=5,enabled=!disabled)
             MotionFilledIconButton(onClick={feedback.play(Cue.Start);send()},enabled=!disabled&&!attachmentLoading&&selected!=null&&(prompt.isNotBlank()||attachments.isNotEmpty())&&sharedSession.loadingSubject!=subject,modifier=Modifier.size(48.dp)){Icon(Icons.Outlined.ArrowUpward,tr("Send","送信"))}
         }
     }

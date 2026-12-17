@@ -45,7 +45,7 @@ internal fun libraryResults(tasks:List<Task>,query:String,list:String?,filter:Li
 }
 
 @OptIn(ExperimentalFoundationApi::class)
-@Composable internal fun TaskLibrary(tasks:List<Task>,pending:Set<String>,modifier:Modifier=Modifier,reset:Int=0,categories:List<TaskCategory> = emptyList(),edit:(Task)->Unit,openDay:(Task)->Unit,remove:(Task)->Unit,toggle:(Task)->Unit,skip:(Task,LocalDate)->Unit,restoreSkipped:(Task,LocalDate)->Unit){
+@Composable internal fun TaskLibrary(tasks:List<Task>,pending:Set<String>,modifier:Modifier=Modifier,reset:Int=0,recent:Set<String> = emptySet(),categories:List<TaskCategory> = emptyList(),edit:(Task)->Unit,openDay:(Task)->Unit,remove:(Task)->Unit,toggle:(Task)->Unit,skip:(Task,LocalDate)->Unit,restoreSkipped:(Task,LocalDate)->Unit){
     val tools=LocalTaskTools.current
     val haptic=rememberFeedback()
     var query by rememberSaveable(reset){mutableStateOf("")}
@@ -55,7 +55,10 @@ internal fun libraryResults(tasks:List<Task>,query:String,list:String?,filter:Li
     val lists=remember(tasks){tasks.map(::libraryList).distinct().sorted()}
     val selectedList = list?.takeIf { it in lists }
     LaunchedEffect(selectedList) { if(selectedList==null) list=null }
-    val results=remember(tasks,query,selectedList,filter,categories,appLanguage){libraryResults(tasks,query,selectedList,filter,categories)}
+    val results=remember(tasks,query,selectedList,filter,categories,appLanguage,recent){
+        libraryResults(tasks.map{if(it.id in recent && libraryCompleted(it)) it.copy(completed=emptySet()) else it},
+            query,selectedList,filter,categories)
+    }
     val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
     val scroll = androidx.compose.foundation.lazy.rememberLazyListState()
     var previous by remember { mutableStateOf(Triple(query,selectedList,filter)) }
@@ -66,7 +69,7 @@ internal fun libraryResults(tasks:List<Task>,query:String,list:String?,filter:Li
     }
     Column(modifier.fillMaxSize()){
         Column(Modifier.fillMaxWidth().padding(horizontal=18.dp,vertical=10.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
-            TextField(query,{query=it},modifier=Modifier.fillMaxWidth(),singleLine=true,
+            TextField(query,{query=it},modifier=Modifier.fillMaxWidth().floatingField(),singleLine=true,
                 keyboardOptions=androidx.compose.foundation.text.KeyboardOptions(imeAction=androidx.compose.ui.text.input.ImeAction.Search),
                 keyboardActions=androidx.compose.foundation.text.KeyboardActions(onSearch={focusManager.clearFocus()}),
                 colors=TextFieldDefaults.colors(
@@ -107,7 +110,7 @@ internal fun libraryResults(tasks:List<Task>,query:String,list:String?,filter:Li
                 val skipped=task.isSkipped(day)
                 val canSkip=task.isActionable()&&!task.extra.archived&&!task.isDone(day)&&!skipped&&
                     (task.occurs(day)||task.unscheduled)
-                Surface(shape=RoundedCornerShape(22.dp),color=if(task.reminder)MaterialTheme.colorScheme.surfaceContainerHighest else MaterialTheme.colorScheme.surfaceContainerLow,modifier=rowMotion().fillMaxWidth().combinedClickable(onClick={edit(task)},
+                Surface(shape=RoundedCornerShape(22.dp),color=if(task.reminder)MaterialTheme.colorScheme.surfaceContainerHighest else MaterialTheme.colorScheme.surfaceContainerLow,modifier=rowMotion().iceCut(task.id in recent).fillMaxWidth().combinedClickable(onClick={edit(task)},
                     onLongClickLabel=tr("Task options","タスクのオプション"),
                     onLongClick={haptic.play(Cue.Hold);menu=true})){
                     Row(Modifier.padding(14.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
@@ -139,7 +142,7 @@ internal fun libraryResults(tasks:List<Task>,query:String,list:String?,filter:Li
                                 if (!skipped && task.repeat == Repeat.NONE) {
                                     DropdownMenuItem(
                                         text={Text(if (libraryCompleted(task)) tr("Reopen task","未完了に戻す") else tr("Complete task","完了にする"))},
-                                        onClick={menu=false;toggle(task)}
+                                        onClick={menu=false;if(task.id !in recent)toggle(task)}
                                     )
                                 }
                                 DropdownMenuItem(text={Text(tr("Edit","編集"))},onClick={menu=false;edit(task)})

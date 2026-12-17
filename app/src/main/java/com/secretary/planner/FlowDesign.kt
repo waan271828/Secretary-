@@ -50,7 +50,7 @@ internal fun flowSelected(tab:Int)=if(tab in setOf(0,1,4,5))tab else 8
         }
     }
 }
-@Composable internal fun FlowMore(goalCount:Int,listCount:Int,onGo:(Int)->Unit,onSettings:()->Unit,onCheckIn:()->Unit,onDevice:()->Unit){
+@Composable internal fun FlowMore(goalCount:Int,listCount:Int,onGo:(Int)->Unit,onSettings:()->Unit,onCheckIn:()->Unit,onDevice:()->Unit,onSleep:()->Unit){
     Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(16.dp)){
         Row(Modifier.height(IntrinsicSize.Max),horizontalArrangement=Arrangement.spacedBy(10.dp)){
             WorkspaceTile(Icons.Outlined.Flag,tr("Goals & projects","目標・プロジェクト"),goalCount.toString()+" "+tr("items","件"),{onGo(2)},Modifier.weight(1f).fillMaxHeight())
@@ -59,6 +59,8 @@ internal fun flowSelected(tab:Int)=if(tab in setOf(0,1,4,5))tab else 8
         Text(tr("Organize","整理"),style=MaterialTheme.typography.labelLarge,color=MaterialTheme.colorScheme.onSurfaceVariant)
         MenuGroup{
             CompactMenuRow(Icons.Outlined.Search,tr("Task library","タスク一覧"),tr("Search all tasks","タスクを検索"),{onGo(6)})
+            MenuDivider()
+            CompactMenuRow(Icons.Outlined.Alarm,sleepTitle(),tr("Night sleep, naps and wake times","睡眠・昼寝・起床時刻"),onSleep)
             MenuDivider()
             CompactMenuRow(Icons.Outlined.List,tr("Reference lists","参考リスト"),listCount.toString()+" "+tr("lists","件"),{onGo(7)})
             MenuDivider()

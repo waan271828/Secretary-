@@ -108,7 +108,7 @@ internal fun DaySummary(
     ).joinToString("  ·  ")
 
     val colors = MaterialTheme.colorScheme
-    Column(Modifier.fillMaxWidth().tonalSurface().padding(horizontal=14.dp,vertical=10.dp)) {
+    Column(Modifier.fillMaxWidth().padding(horizontal=4.dp,vertical=2.dp)) {
         Row(Modifier.fillMaxWidth().clickable(role=Role.Button,onClick=statistics),
             verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
             val ink = colors.primary
@@ -130,8 +130,8 @@ internal fun DaySummary(
                     remaining.isEmpty() -> tr("All done","すべて完了")
                     else -> tr("Completed","完了")+" $done / ${tasks.size}"
                 },style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.SemiBold)
-                Text(tr("Focus time","集中時間")+" "+durationText(stats.focus)+"  ·  "+
-                    tr("Rest time","休憩時間")+" "+durationText(stats.recordedRest),
+                Text(tr("Focus","集中")+" "+durationText(stats.focus)+"  ·  "+
+                    tr("Rest","休憩")+" "+durationText(stats.recordedRest),
                     style=MaterialTheme.typography.bodySmall,color=colors.onSurfaceVariant)
             }
             Icon(Icons.Outlined.ChevronRight,null,tint=colors.onSurfaceVariant)
@@ -154,7 +154,7 @@ internal fun DaySummary(
 
 @Composable
 internal fun DoNowCard(
-    choice: NowTask, edit: () -> Unit, complete: () -> Unit, start: () -> Unit, skip: (() -> Unit)?
+    choice: NowTask, cutting:Boolean, edit: () -> Unit, complete: () -> Unit, start: () -> Unit, skip: (() -> Unit)?
 ) {
     val task = choice.task
     val whenLabel = when {
@@ -168,39 +168,28 @@ internal fun DoNowCard(
         .joinToString("  ·  ")
     val colors = MaterialTheme.colorScheme
     val ink = colors.onSurface
-    Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(30.dp)).colorWash(featured=true)) {
-        Canvas(Modifier.matchParentSize()) {
-            val w = size.width
-            val h = size.height
-            val ribbon = Path().apply {
-                moveTo(w*.27f,h)
-                cubicTo(w*.72f,h*.98f,w*.67f,-h*.1f,w*1.04f,h*.28f)
-                lineTo(w*1.04f,h*.64f)
-                cubicTo(w*.78f,h*.16f,w*.79f,h*1.06f,w*.27f,h)
-                close()
-            }
-            drawPath(ribbon,Brush.horizontalGradient(listOf(Color.Transparent,colors.primary.copy(.09f),colors.tertiary.copy(.14f))))
-        }
-        Column(Modifier.padding(start=18.dp,end=14.dp,top=14.dp,bottom=12.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
-            Row(verticalAlignment=Alignment.CenterVertically) {
-                Column(Modifier.weight(1f).clickable(onClick=edit).heightIn(min=48.dp).secretaryArrival(task.id,1)) {
-                    Text(detail,color=ink.copy(alpha=.82f),style=MaterialTheme.typography.labelMedium)
-                    Text(task.displayTitle(),color=ink,style=MaterialTheme.typography.titleLarge,
-                        maxLines=3,overflow=TextOverflow.Ellipsis,fontWeight=FontWeight.Medium)
+    Box(Modifier.fillMaxWidth().iceCut(cutting).lightPool()) {
+        Column(Modifier.padding(horizontal=16.dp,vertical=14.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
+            Row(verticalAlignment=Alignment.CenterVertically){
+                Column(Modifier.weight(1f).clickable(enabled=!cutting,onClick=edit).heightIn(min=48.dp)
+                    .secretaryArrival(task.id,1),verticalArrangement=Arrangement.spacedBy(4.dp)){
+                    Text(detail,color=colors.onSurfaceVariant,style=MaterialTheme.typography.labelMedium)
+                    Text(task.displayTitle(),color=ink,style=MaterialTheme.typography.headlineSmall,maxLines=3,
+                        overflow=TextOverflow.Ellipsis,fontWeight=FontWeight.Medium)
                 }
-                if (skip!=null) MotionIconButton(onClick=skip) {
+                if(skip!=null) MotionIconButton(onClick=skip,enabled=!cutting){
                     Icon(Icons.Outlined.SkipNext,tr("Suggest another task","別のタスクを提案"),tint=ink)
                 }
             }
             Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                MotionButton(onClick=start,modifier=Modifier.weight(1.25f),contentPadding=PaddingValues(6.dp),
-                    colors=ButtonDefaults.buttonColors(containerColor=colors.primary,contentColor=colors.onPrimary)) {
+                MotionButton(onClick={if(!cutting)start()},modifier=Modifier.weight(1.25f),contentPadding=PaddingValues(6.dp),
+                    colors=ButtonDefaults.buttonColors(containerColor=ink,contentColor=colors.background)){
                     Icon(Icons.Outlined.PlayArrow,null,Modifier.size(20.dp))
                     Spacer(Modifier.width(4.dp))
                     Text(tr("Start focus","集中を開始"))
                 }
-                MotionButton(onClick=complete,modifier=Modifier.weight(1f),contentPadding=PaddingValues(6.dp),
-                    colors=ButtonDefaults.buttonColors(containerColor=colors.surfaceContainerLow,contentColor=ink)) {
+                MotionButton(onClick={if(!cutting)complete()},modifier=Modifier.weight(1f),contentPadding=PaddingValues(6.dp),
+                    colors=ButtonDefaults.buttonColors(containerColor=colors.surfaceContainerLow.copy(.84f),contentColor=ink)){
                     Icon(Icons.Outlined.Check,null,Modifier.size(18.dp))
                     Spacer(Modifier.width(4.dp))
                     Text(tr("Done","完了"))

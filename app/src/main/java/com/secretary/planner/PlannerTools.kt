@@ -128,7 +128,7 @@ internal val extraSaver=Saver<Extras,String>(save={it.json().toString()},restore
     val focus=remember{FocusRequester()}
     ToolPanel(tr("Quick capture","クイック追加"),close){
         LaunchedEffect(Unit){focus.requestFocus()}
-        OutlinedTextField(text,{text=it},label={Text(tr("Task, time, duration, #tag","タスク、時刻、所要時間、#タグ"))},modifier=Modifier.fillMaxWidth().focusRequester(focus),
+        OutlinedTextField(text,{text=it},label={Text(tr("Task, time, duration, #tag","タスク、時刻、所要時間、#タグ"))},modifier=Modifier.fillMaxWidth().floatingField().focusRequester(focus),
             placeholder={Text("Anki tomorrow 18:00 20m")})
         Strip {
             MotionFilterChip(parse,{parse=!parse},{Text(tr("Recognize dates","日付を認識"))})

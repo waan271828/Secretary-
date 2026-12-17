@@ -83,7 +83,7 @@ class MainActivity: ComponentActivity() {
     private var locked by mutableStateOf(false)
     internal val taskEditor by viewModels<TaskEditorSession>()
     internal var widgetRoute by mutableStateOf<String?>(null);private set
-    private fun acceptRoute(i:android.content.Intent?){widgetRoute=i?.getStringExtra("secretary_screen")?.takeIf{it in setOf("today","add","focus","ai","sync","checkin","progress","capture","week","habits","priorities","deadlines")}}
+    private fun acceptRoute(i:android.content.Intent?){widgetRoute=i?.getStringExtra("secretary_screen")?.takeIf{it in setOf("today","add","focus","ai","sync","checkin","progress","capture","week","habits","priorities","deadlines","sleep","morning")}}
     internal fun clearWidgetRoute(){widgetRoute=null;intent.removeExtra("secretary_screen")}
     override fun onNewIntent(intent:android.content.Intent){super.onNewIntent(intent);setIntent(intent);acceptRoute(intent)}
     override fun onStart(){synchronized(AppPresence.lock){AppPresence.active=true};super.onStart()}
@@ -92,6 +92,7 @@ class MainActivity: ComponentActivity() {
         synchronized(AppPresence.lock){AppPresence.active=true}
         super.onCreate(savedInstanceState)
         acceptRoute(intent)
+        if(widgetRoute==null && WakeBook.pendingWake(this)>0L)widgetRoute="morning"
         // Install edge-to-edge once. Reinstalling when colors change can reset
         // inset handling and expose the launch background under the system bars.
         val clear = android.graphics.Color.TRANSPARENT
@@ -113,6 +114,11 @@ class MainActivity: ComponentActivity() {
             val context = LocalContext.current
             LaunchedEffect(Unit) { selectSecretaryIcon(context,prefs,iconChoice) }
             val dark = when(appTheme) { "dark" -> true; "light" -> false; else -> isSystemInDarkTheme() }
+            LaunchedEffect(appTheme,accentChoice,dynamicPalette,appLanguage) {
+                WakeBook.prefs(applicationContext).edit().putString("language",appLanguage)
+                    .putString("theme",appTheme).putString("accent",accentChoice)
+                    .putBoolean("dynamic",dynamicPalette).apply()
+            }
             val scheme = if(dynamicPalette && Build.VERSION.SDK_INT>=31) {
                 expressiveScheme(if(dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context),dark)
             } else secretaryScheme(dark,accentChoice)
@@ -179,6 +185,7 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
     var editor by activity.taskEditor.original
     var editOpen by activity.taskEditor.visible
     var seed by activity.taskEditor.seed
+    var sleepOpen by rememberSaveable { mutableStateOf(false) }
     var checkOpen by rememberSaveable { mutableStateOf(false) }
     var libraryReset by rememberSaveable { mutableIntStateOf(0) }
     var goalOpen by remember { mutableStateOf(false) }
@@ -397,7 +404,10 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
     }
     // Defer incoming shortcuts until the active form is closed. Switching day
     // underneath a draft can save it to the wrong date.
-    val routeBlocked = guideOpen || tool.isNotBlank() || toolsFor!=null || editOpen || checkOpen || settings || planOpen || weekPlanOpen || move!=null || goalOpen || androidOpen
+    LaunchedEffect(activity.widgetRoute) {
+        if (activity.widgetRoute=="morning") sleepOpen=false
+    }
+    val routeBlocked = sleepOpen || guideOpen || tool.isNotBlank() || toolsFor!=null || editOpen || checkOpen || settings || planOpen || weekPlanOpen || move!=null || goalOpen || androidOpen
     LaunchedEffect(activity.widgetRoute,foreground,routeBlocked){
         if(!foreground || routeBlocked)return@LaunchedEffect
         val route=activity.widgetRoute?:return@LaunchedEffect
@@ -409,6 +419,12 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
             "priorities" -> {homeTab(0);proactivePriorityPicker=true}
             "add" -> { homeTab(0); editor=null; editOpen=true }
             "focus" -> homeTab(4)
+            "sleep" -> { homeTab(0); sleepOpen=true }
+            "morning" -> {
+                SleepJournal.read(context)
+                homeTab(0)
+                checkOpen=true
+            }
             "checkin" -> { homeTab(0); checkOpen=true }
             "progress" -> homeTab(3)
             "ai" -> homeTab(5)
@@ -424,7 +440,7 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
         if(completed) {
             recent[id]=occurrence
             haptic.play(Cue.Confirm)
-            completionJobs[id]=scope.launch { delay(280); if(recent[id]==occurrence)recent.remove(id);completionJobs.remove(id) }
+            completionJobs[id]=scope.launch { delay(if(android.animation.ValueAnimator.areAnimatorsEnabled()) 395L else 0L); if(recent[id]==occurrence)recent.remove(id);completionJobs.remove(id) }
         } else { recent.remove(id);haptic.play(Cue.Undo) }
         snackbar.currentSnackbarData?.dismiss()
         scope.launch {
@@ -723,17 +739,19 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
     var skipped by rememberSaveable(currentDate) { mutableStateOf(emptyList<String>()) }
     // Cycle through the remaining tasks even if the last unskipped task
     // was completed or moved while the user was looking at it.
-    val suggestion = choices.firstOrNull { it.task.id !in skipped }
+    var lastFeature by remember(currentDate,tab) { mutableStateOf<NowTask?>(null) }
+    val settling = lastFeature?.takeIf { recent[it.task.id]==it.occurrence }
+    val suggestion = settling ?: choices.firstOrNull { it.task.id !in skipped }
         ?: choices.minByOrNull { skipped.indexOf(it.task.id) }
     val config = androidx.compose.ui.platform.LocalConfiguration.current
-    val pinTask = config.screenHeightDp >= 640 && config.fontScale <= 1.2f
+    val pinTask = config.screenHeightDp >= 760 && config.fontScale <= 1.2f
     val nowCard: @Composable () -> Unit = {
         if (focusBusy) ActiveSession(timer,openFocus,actionable) { homeTab(4) }
         else if (suggestion != null) {
             val task = suggestion.task
-            DoNowCard(suggestion,
+            DoNowCard(suggestion,cutting=settling!=null,
                 edit={editor=task;editOpen=true},
-                complete={toggleTask(task.id,suggestion.occurrence)},
+                complete={lastFeature=suggestion;toggleTask(task.id,suggestion.occurrence)},
                 start={
                     if (dayFocus.enabled(currentDate)) { openFocus.start(task.id,currentDate); haptic.play(Cue.Start) }
                     else if(timer.startForTask(task.id,task.categoryKey()))haptic.play(Cue.Start)
@@ -744,8 +762,8 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
                 }))
         }
     }
-    LaunchedEffect(foreground,adaptive.enabled,adaptive.autoMove,adaptivePlan,focusBusy,readBlocked,saveFailed,sheets.busy,editOpen,checkOpen,settings,planOpen,weekPlanOpen,adaptivePreview,tool,toolsFor,guideOpen){
-        if(guideOpen||!foreground||!adaptive.enabled||tool.isNotBlank()||toolsFor!=null||focusBusy||readBlocked||saveFailed||sheets.busy||editOpen||checkOpen||settings||planOpen||weekPlanOpen||adaptivePreview!=null)return@LaunchedEffect
+    LaunchedEffect(sleepOpen,foreground,adaptive.enabled,adaptive.autoMove,adaptivePlan,focusBusy,readBlocked,saveFailed,sheets.busy,editOpen,checkOpen,settings,planOpen,weekPlanOpen,adaptivePreview,tool,toolsFor,guideOpen){
+        if(sleepOpen||guideOpen||!foreground||!adaptive.enabled||tool.isNotBlank()||toolsFor!=null||focusBusy||readBlocked||saveFailed||sheets.busy||editOpen||checkOpen||settings||planOpen||weekPlanOpen||adaptivePreview!=null)return@LaunchedEffect
         if(adaptive.autoMove&&adaptivePlan.moves.isNotEmpty()&&!adaptive.lastMoved(adaptiveDay)){
             val nextState=AdaptiveEngine.apply(state,adaptivePlan,adaptiveDay,protectedFocusIds())
             if(nextState!=null&&commit(nextState,track=true,origin="Adaptive day")){
@@ -799,7 +817,7 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
     else Scaffold(containerColor = Color.Transparent, contentColor=MaterialTheme.colorScheme.onSurface, snackbarHost={SnackbarHost(snackbar)}, modifier=Modifier.colorWash().statusBarsPadding(), topBar = {
         if(aiSettings) Row(Modifier.fillMaxWidth().padding(8.dp),verticalAlignment=Alignment.CenterVertically){MotionIconButton(onClick={closeAiSettings()}){Icon(Icons.Outlined.ArrowBack,tr("Back","戻る"))};Text(tr("Secretary AI","Secretary AI"),style=MaterialTheme.typography.titleLarge)}
         else if(tab==0) Column {
-            TodayHeader(currentDate, onSearch={openChild(6)},onAdd={addTask()},onSettings={aiSettingsFromChat=false;settingsPage="hub";settings=true})
+            TodayHeader(currentDate, onSleep={sleepOpen=true}, onSearch={openChild(6)},onAdd={addTask()},onSettings={aiSettingsFromChat=false;settingsPage="hub";settings=true})
             if(sheets.configured && (sheets.busy||sheets.pendingCount>0||sheets.failureCount>0))Text(sheets.status(),Modifier.padding(horizontal=18.dp).clickable{connectionOpen=true},style=MaterialTheme.typography.labelSmall,maxLines=1)
             if (pinTask) Box(Modifier.padding(horizontal=16.dp).animateContentSize(travel())) { nowCard() }
         }
@@ -815,8 +833,8 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
             if (tab==6) AddButton { addTask() }
         }
     },bottomBar={
-        if(!aiSettings&&WindowInsets.ime.getBottom(androidx.compose.ui.platform.LocalDensity.current)==0)Surface(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal=10.dp,vertical=6.dp),
-            shape=RoundedCornerShape(36.dp),color=secretaryColorScheme.surfaceContainerLow,shadowElevation=3.dp){
+        if(!aiSettings&&WindowInsets.ime.getBottom(androidx.compose.ui.platform.LocalDensity.current)==0)Surface(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal=14.dp,vertical=8.dp),
+            shape=RoundedCornerShape(36.dp),color=secretaryColorScheme.surfaceContainerLow.copy(.94f),shadowElevation=2.dp){
             BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal=4.dp,vertical=5.dp)){
                 val cell=maxWidth/destinations.size
                 val indicatorWidth=minOf(56.dp,(cell-6.dp).coerceAtLeast(24.dp))
@@ -872,7 +890,7 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
                 openChild(1)
             },
             remove={remove=it},
-            toggle={task->toggleTask(task.id,task.date)},
+            toggle={task->toggleTask(task.id,task.date)},recent=recent.keys.toSet(),
             skip=::skipOccurrence,
             restoreSkipped={task,slot->
                 val saved=state.tasks.find{it.id==task.id}
@@ -966,7 +984,7 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
                                 val canFocus = allowFocus && !focusBusy && !task.reminder && !task.isDone(displayDay)
                                 TaskCard(taskOptions,task,displayDay,{skipOccurrence(task,displayDay)},{toggleTask(task.id,displayDay)},{editor=task;editOpen=true},
                                     {move=task},{remove=task},
-                                    rowMotion(),
+                                    rowMotion().iceCut(task.id in recentIds),
                                     highlight=priority || (!focused && screen==0 && task.id==next?.id),
                                     start=if(canFocus) ({startFocus(task)}) else null)
                             }
@@ -1073,11 +1091,11 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
                         item{FlowSectionTitle(tr("Completed","完了"),completed.size,showDone,{showDone=!showDone})}
                         if(showDone)items(completed,key={it.id}){task->TaskCard(taskOptions,task,displayDay,{skipOccurrence(task,displayDay)},{toggleTask(task.id,displayDay)},{editor=task;editOpen=true},{move=task},{remove=task},rowMotion())}
                     }
-                    if(!minimal && screen == 0 && overdue.isNotEmpty()) { item { FlowSectionTitle(tr("Overdue","期限超過"),overdue.size) }; items(overdue, key = { "overdue-${it.first.id}" }) { (task,slot) -> TaskCard(taskOptions,task, slot, {skipOccurrence(task,slot)}, { toggleTask(task.id,slot) }, { editor = task; editOpen = true }, { move = task }, { remove = task },rowMotion()) } }
+                    if(!minimal && screen == 0 && overdue.isNotEmpty()) { item { FlowSectionTitle(tr("Overdue","期限超過"),overdue.size) }; items(overdue, key = { "overdue-${it.first.id}" }) { (task,slot) -> TaskCard(taskOptions,task, slot, {skipOccurrence(task,slot)}, { toggleTask(task.id,slot) }, { editor = task; editOpen = true }, { move = task }, { remove = task },rowMotion().iceCut(recent[task.id]==slot)) } }
                     if(!minimal && screen == 0) {
                         if(backlog.isNotEmpty()) {
                             item { FlowSectionTitle(tr("Unscheduled","日付なし"),backlog.size,showBacklog,{showBacklog=!showBacklog}) }
-                            if(showBacklog)items(backlog,key={"backlog-${it.id}"}) { task -> TaskCard(taskOptions,task,task.date,{skipOccurrence(task,task.date)},{toggleTask(task.id,task.date)},{editor=task;editOpen=true},{move=task},{remove=task},rowMotion()) }
+                            if(showBacklog)items(backlog,key={"backlog-${it.id}"}) { task -> TaskCard(taskOptions,task,task.date,{skipOccurrence(task,task.date)},{toggleTask(task.id,task.date)},{editor=task;editOpen=true},{move=task},{remove=task},rowMotion().iceCut(recent[task.id]==task.date)) }
                         }
                     }
                     if(!minimal&&screen==0&&displayDay==adaptiveDay&&adaptive.enabled)item{
@@ -1137,7 +1155,7 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
                     MotionOutlinedButton({tool="trash"}){Text("Trash")}
                     MotionOutlinedButton({tool="habits"}){Text("Routines")}
                     MotionOutlinedButton({tool="review"}){Text("Daily review")}
-                }; FlowMore(state.goals.size,CollectionCatalog.visibleRecords(state).values.count{!it.deleted}, {openChild(it)},{aiSettingsFromChat=false;settingsPage="hub";settings=true},{checkOpen=true},{androidOpen=true}); if(sheets.configured){ MotionOutlinedButton(onClick={if(syncConflicts.isNotEmpty())conflictsOpen=true else refreshSheets()},enabled=!sheets.busy&&!readBlocked&&!saveFailed,modifier=Modifier.fillMaxWidth()){ if(sheets.busy)CircularProgressIndicator(Modifier.size(18.dp),strokeWidth=2.dp) else Icon(Icons.Outlined.Sync,null,Modifier.size(18.dp));Spacer(Modifier.width(8.dp));Text(tr("Sync tasks","タスクを同期")) };Text(sheets.status(),style=MaterialTheme.typography.bodySmall,color=muted) } else MotionTextButton(onClick={connectionOpen=true}){Text(tr("Google Sheets connection","Google Sheets接続"))} } }
+                }; FlowMore(state.goals.size,CollectionCatalog.visibleRecords(state).values.count{!it.deleted}, {openChild(it)},{aiSettingsFromChat=false;settingsPage="hub";settings=true},{checkOpen=true},{androidOpen=true},{sleepOpen=true}); if(sheets.configured){ MotionOutlinedButton(onClick={if(syncConflicts.isNotEmpty())conflictsOpen=true else refreshSheets()},enabled=!sheets.busy&&!readBlocked&&!saveFailed,modifier=Modifier.fillMaxWidth()){ if(sheets.busy)CircularProgressIndicator(Modifier.size(18.dp),strokeWidth=2.dp) else Icon(Icons.Outlined.Sync,null,Modifier.size(18.dp));Spacer(Modifier.width(8.dp));Text(tr("Sync tasks","タスクを同期")) };Text(sheets.status(),style=MaterialTheme.typography.bodySmall,color=muted) } else MotionTextButton(onClick={connectionOpen=true}){Text(tr("Google Sheets connection","Google Sheets接続"))} } }
                 else -> {}
             }
         }
@@ -1147,6 +1165,12 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
         }
     }
     }
+    if(sleepOpen) SleepPanel({sleepOpen=false},{
+        sleepOpen=false
+        currentDate=LocalDate.now()
+        homeTab(0)
+        checkOpen=true
+    })
     if(androidOpen) AndroidControls(context,{androidOpen=false},{DeviceFeatures.refresh(context,state);BackgroundSync.schedule(context)})
     fun taskStillCurrent(original: Task): Boolean {
         if (state.tasks.find { it.id == original.id } == original) return true
@@ -1515,7 +1539,9 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
     var concentration by rememberSaveable(day){mutableFloatStateOf((check?.concentration?:5).toFloat())}
     var stress by rememberSaveable(day){mutableFloatStateOf((check?.stress?:0).toFloat())}
     var rateConcentration by rememberSaveable(day){mutableStateOf(check?.concentration!=null)}
-    var sleep by rememberSaveable(day){mutableStateOf(check?.sleep?.toString().orEmpty())}
+    val sleepContext=LocalContext.current
+    val duration=remember(day){SleepJournal.read(sleepContext).suggestion(day)}
+    var sleep by rememberSaveable(day){mutableStateOf(check?.sleep?.toString() ?: duration.orEmpty())}
     var notes by rememberSaveable(day){mutableStateOf(check?.notes.orEmpty())}
     val hours=sleep.replace(',','.').toDoubleOrNull()
     val valid=hours!=null&&hours in 0.0..24.0
@@ -1532,6 +1558,9 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
                 val level=Checkin(day,energy.toInt(),motivation.toInt(),hours!!,"",concentration.toInt().takeIf{rateConcentration},stress.toInt()).capacity()
                 Text(if(level<=5) tr("Lighter plan · shorter, easier tasks first","負担を軽くし、短く簡単なタスクを優先")
                     else tr("Standard plan · priorities first","通常の計画・優先事項から"),color=MaterialTheme.colorScheme.primary)
+            }
+            if (duration!=null && sleep!=duration) MotionTextButton({sleep=duration}){
+                Text(tr("Use sleep record","睡眠記録を使用")+" · "+duration+tr("h","時間"))
             }
             OutlinedTextField(sleep,{sleep=it.take(5)},label={Text(tr("Sleep (hours)","睡眠時間"))},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Decimal),singleLine=true,isError=sleep.isNotBlank()&&!valid,modifier=Modifier.fillMaxWidth())
             OutlinedTextField(notes,{notes=it},label={Text(tr("What went well? What got in the way?","うまくいったこと、妨げになったことは？"))},modifier=Modifier.fillMaxWidth(),minLines=3)

@@ -83,7 +83,8 @@ internal object DailyPlanner{
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable internal fun DailyPlanDialog(state:State,day:LocalDate,dismiss:()->Unit,apply:(DailyPlan)->Unit,openWeek:()->Unit={},protectedIds:Set<String> = emptySet(),saveCheck:(Checkin)->Boolean={false},keepSchedule:()->Unit=dismiss){
     val now=LocalTime.now()
-    val settings=DeviceFeatures.prefs(androidx.compose.ui.platform.LocalContext.current)
+    val settingsContext=androidx.compose.ui.platform.LocalContext.current
+    val settings=DeviceFeatures.prefs(settingsContext)
     val from=settings.getInt("workingStart",8)*60
     val startDefault=if(day==LocalDate.now())maxOf(from,((now.hour*60+now.minute+14)/15)*15).coerceAtMost(1439)else from
     var start by remember{mutableStateOf(DailyPlanner.label(startDefault))}
@@ -112,8 +113,16 @@ internal object DailyPlanner{
         content={
                 if(current==null)LazyColumn(Modifier.fillMaxSize().secretaryArrival(direction=-1),contentPadding=PaddingValues(start=20.dp,end=20.dp,top=16.dp,bottom=36.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
                   if(day==LocalDate.now())item{
-                    ElevatedCard(Modifier.fillMaxWidth()){
+                    Column(Modifier.fillMaxWidth().lightPool()){
                         Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
+                            val sleep=remember(day){SleepJournal.read(settingsContext)}
+                            if(sleep.wake>0 && sleep.wake.local().toLocalDate()==day){
+                                Dawn(56)
+                                Text(tr("Good morning","おはようございます"),style=MaterialTheme.typography.headlineMedium)
+                                Text(tr("Wake time","起床")+" · "+sleep.wake.clockLabel()+
+                                    (sleep.suggestion(day)?.let{"   ·   "+sleepLength(sleep.total(day))} ?: ""),
+                                    color=MaterialTheme.colorScheme.primary)
+                            }
                             Text(tr("1. Check-in","1. 振り返り"),style=MaterialTheme.typography.titleLarge)
                             Text(if(check==null)tr("Record how you feel to personalize today's workload.","今日の状態を記録して作業量を調整します。")else tr("Check-in saved","振り返りを保存しました"),style=MaterialTheme.typography.bodyMedium)
                             if(checkExpanded)CheckinFields(day,check){c->

@@ -138,7 +138,7 @@ import java.util.Locale
                 Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(start=20.dp,end=20.dp,top=12.dp,bottom=28.dp),verticalArrangement=Arrangement.spacedBy(16.dp)){
                     LaunchedEffect(Unit) { if(task==null && title.isEmpty()) focus.requestFocus() }
                     TextField(value=title,onValueChange={title=it},placeholder={Text(tr("What needs to be done?","何をしますか？"))},label={Text(tr("Task name","タスク名"))},
-                        modifier=Modifier.fillMaxWidth().focusRequester(focus),shape=RoundedCornerShape(20.dp),textStyle=MaterialTheme.typography.titleLarge,
+                        modifier=Modifier.fillMaxWidth().floatingField().focusRequester(focus),shape=RoundedCornerShape(20.dp),textStyle=MaterialTheme.typography.titleLarge,
                         colors=TextFieldDefaults.colors(focusedIndicatorColor=androidx.compose.ui.graphics.Color.Transparent,unfocusedIndicatorColor=androidx.compose.ui.graphics.Color.Transparent),maxLines=3)
                     FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                         MotionFilterChip(!reminder && !habit,{reminder=false;habit=false},label={Text(tr("Task","タスク"))})

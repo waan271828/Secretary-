@@ -34,7 +34,7 @@ import java.util.Locale
     val interaction=remember{MutableInteractionSource()}
     IconButton(onClick=onClick,interactionSource=interaction,modifier=Modifier.size(48.dp).secretaryPress(interaction).tonalSurface(RoundedCornerShape(50)),content=content)
 }
-@Composable internal fun TodayHeader(day:LocalDate,onSearch:()->Unit,onAdd:()->Unit,onSettings:()->Unit){
+@Composable internal fun TodayHeader(day:LocalDate,onSleep:()->Unit,onSearch:()->Unit,onAdd:()->Unit,onSettings:()->Unit){
     Row(Modifier.fillMaxWidth().padding(start=18.dp,end=8.dp,top=6.dp,bottom=6.dp),verticalAlignment=Alignment.CenterVertically){
         Column(Modifier.weight(1f)) {
             BoxWithConstraints(Modifier.fillMaxWidth()) {
@@ -46,13 +46,14 @@ import java.util.Locale
             }
             Text(agendaDate(day),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
         }
+        MotionIconButton(onClick=onSleep){Icon(Icons.Outlined.Alarm,sleepTitle())}
         MotionIconButton(onClick=onSearch){Icon(Icons.Outlined.Search,tr("Search tasks","タスクを検索"))}
         MotionIconButton(onClick=onSettings){Icon(Icons.Outlined.Settings,tr("Settings","設定"))}
         AddButton(onClick=onAdd)
     }
 }
 @Composable internal fun FocusSurface(content:@Composable ColumnScope.()->Unit){
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(30.dp)).colorWash(featured=true).padding(16.dp),
+    Column(Modifier.fillMaxWidth().lightPool().padding(16.dp),
         verticalArrangement=Arrangement.spacedBy(12.dp),content=content)
 }
 @Composable private fun FocusRing(timer:FocusTimer,running:Boolean,onPlay:()->Unit,enabled:Boolean,modifier:Modifier=Modifier,openEnded:Boolean=false){
