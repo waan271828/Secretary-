@@ -24,6 +24,8 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.sin
+import kotlin.math.roundToInt
+import androidx.compose.ui.unit.IntOffset
 
 @Composable
 internal fun SwipeTask(
@@ -32,14 +34,14 @@ internal fun SwipeTask(
 ) {
     val currentToggle by rememberUpdatedState(toggle)
     val currentTools by rememberUpdatedState(tools)
-    val haptic = rememberFeedback()
+    val haptic by rememberUpdatedState(rememberFeedback())
     val scope = rememberCoroutineScope()
     val settle = remember { Animatable(0f) }
     var returnJob by remember { mutableStateOf<Job?>(null) }
     var contact by remember { mutableStateOf<Float?>(null) }
     var action by remember { mutableStateOf(SwipeAction.None) }
     val offset = { contact ?: settle.value }
-    val gesture = Modifier.pointerInput(done, haptic) {
+    val gesture = Modifier.pointerInput(done) {
         val threshold = 84.dp.toPx()
         var distance = 0f
         var origin = 0f
@@ -93,7 +95,9 @@ internal fun SwipeTask(
             Modifier.align(AbsoluteAlignment.CenterLeft).then(reveal(1)).size(26.dp), tint = colors.primary)
         if (!done) Icon(Icons.Outlined.Schedule, null,
             Modifier.align(AbsoluteAlignment.CenterRight).then(reveal(-1)).size(26.dp), tint = colors.primary)
-        content(Modifier.graphicsLayer { translationX = offset() * 84.dp.toPx() })
+        // Position in the placement phase. Drawing, hit testing and accessibility
+        // bounds now follow the same offset, without remeasuring the row.
+        content(Modifier.absoluteOffset { IntOffset((offset() * 84.dp.toPx()).roundToInt(), 0) })
     }
 }
 

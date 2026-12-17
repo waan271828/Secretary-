@@ -112,7 +112,7 @@ class MainActivity: ComponentActivity() {
             } else secretaryScheme(dark,accentChoice)
             SideEffect { enableEdgeToEdge(statusBarStyle=if(dark) SystemBarStyle.dark(android.graphics.Color.TRANSPARENT) else SystemBarStyle.light(android.graphics.Color.TRANSPARENT,android.graphics.Color.TRANSPARENT),navigationBarStyle=if(dark) SystemBarStyle.dark(android.graphics.Color.TRANSPARENT) else SystemBarStyle.light(android.graphics.Color.TRANSPARENT,android.graphics.Color.TRANSPARENT)) }
             MaterialTheme(colorScheme=scheme, typography=SecretaryTypography, shapes=Shapes(extraSmall=RoundedCornerShape(12.dp),small=RoundedCornerShape(18.dp),medium=RoundedCornerShape(24.dp),large=RoundedCornerShape(32.dp),extraLarge=RoundedCornerShape(36.dp))) {
-                Surface(Modifier.fillMaxSize(),color=scheme.background,contentColor=scheme.onSurface) {
+                CompositionLocalProvider(LocalContentColor provides scheme.onSurface) {
                     val holder=rememberSaveableStateHolder()
                     if(locked)Unlock(this@MainActivity){locked=false}
                     else holder.SaveableStateProvider("planner"){
