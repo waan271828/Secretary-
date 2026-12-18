@@ -145,7 +145,7 @@ class ScreenReviewTest {
                 assertTrue(device.wait(Until.gone(By.text("Undo")), 10_000))
                 device.waitForIdle()
                 assertEquals(selected,topTitle())
-                for ((language,label) in mapOf("ru" to "Сегодня","zh-Hans" to "今天","zh-Hant" to "今天",
+                for ((language,label) in mapOf("ja" to "今日","ru" to "Сегодня","zh-Hans" to "今天","zh-Hant" to "今天",
                     "fr" to "Aujourd’hui","es" to "Hoy","pt" to "Hoje")) {
                     scenario.onActivity { appLanguage=language }
                     expect(label)

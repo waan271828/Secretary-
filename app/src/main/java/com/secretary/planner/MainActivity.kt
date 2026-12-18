@@ -32,7 +32,6 @@ import android.os.Build
 import android.content.Context
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -857,7 +856,7 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
                         val labelColor by animateColorAsState(if(selected)secretaryColorScheme.primary else muted,tone(),label="navigation label")
                         val interaction=remember{MutableInteractionSource()}
                         Column(Modifier.weight(1f).heightIn(min=60.dp).secretaryPress(interaction).clip(RoundedCornerShape(20.dp))
-                            .clickable(interactionSource=interaction,indication=LocalIndication.current){
+                            .clickable(interactionSource=interaction,indication=null){
                                 if(tab!=d.tab)haptic.play(Cue.Select)
                                 if (tab == d.tab) {
                                     reselected++

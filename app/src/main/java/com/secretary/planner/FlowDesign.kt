@@ -107,8 +107,11 @@ internal fun FlowMore(
 }
 @OptIn(ExperimentalTextApi::class)
 private val SecretaryFont=FontFamily(
-    listOf(FontWeight.Light,FontWeight.Normal,FontWeight.Medium,FontWeight.SemiBold,FontWeight.Bold,FontWeight.ExtraBold).map{weight->
-        Font(R.font.manrope_variable,weight=weight,variationSettings=FontVariation.Settings(FontVariation.weight(weight.weight)))
+    // MiSans has its own variable weight scale. Keep UI hierarchy soft.
+    listOf(FontWeight.Light to 250, FontWeight.Normal to 330, FontWeight.Medium to 380,
+        FontWeight.SemiBold to 450, FontWeight.Bold to 520, FontWeight.ExtraBold to 630
+    ).map { (weight, axis) ->
+        Font(R.font.misans_variable,weight=weight,variationSettings=FontVariation.Settings(FontVariation.weight(axis)))
     }
 )
 internal val SecretaryTypography = Typography().let { base ->
@@ -116,9 +119,9 @@ internal val SecretaryTypography = Typography().let { base ->
         displayLarge=base.displayLarge.copy(fontFamily=SecretaryFont,letterSpacing=(-0.4).sp,fontWeight=FontWeight.Medium,fontFeatureSettings="tnum"),
         displayMedium=base.displayMedium.copy(fontFamily=SecretaryFont,letterSpacing=(-0.4).sp,fontWeight=FontWeight.Medium,fontFeatureSettings="tnum"),
         displaySmall=base.displaySmall.copy(fontFamily=SecretaryFont,letterSpacing=(-0.4).sp,fontWeight=FontWeight.Medium,fontFeatureSettings="tnum"),
-        headlineLarge=base.headlineLarge.copy(fontFamily=SecretaryFont,letterSpacing=(-0.65).sp,fontWeight=FontWeight.Medium),
-        headlineMedium=base.headlineMedium.copy(fontFamily=SecretaryFont,letterSpacing=(-0.65).sp,fontWeight=FontWeight.Medium),
-        headlineSmall=base.headlineSmall.copy(fontFamily=SecretaryFont,letterSpacing=(-0.65).sp,fontWeight=FontWeight.Medium),
+        headlineLarge=base.headlineLarge.copy(fontFamily=SecretaryFont,letterSpacing=(-0.4).sp,fontWeight=FontWeight.Medium),
+        headlineMedium=base.headlineMedium.copy(fontFamily=SecretaryFont,letterSpacing=(-0.4).sp,fontWeight=FontWeight.Medium),
+        headlineSmall=base.headlineSmall.copy(fontFamily=SecretaryFont,letterSpacing=(-0.4).sp,fontWeight=FontWeight.Medium),
         titleLarge=base.titleLarge.copy(fontFamily=SecretaryFont,letterSpacing=0.sp,fontWeight=FontWeight.SemiBold),
         titleMedium=base.titleMedium.copy(fontFamily=SecretaryFont,letterSpacing=0.sp),
         titleSmall=base.titleSmall.copy(fontFamily=SecretaryFont,letterSpacing=0.sp),
