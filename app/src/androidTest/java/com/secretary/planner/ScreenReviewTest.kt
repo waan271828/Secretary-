@@ -86,6 +86,12 @@ class ScreenReviewTest {
                 icon("Full screen")
                 assertTrue(device.wait(Until.hasObject(By.desc("Play")),10000))
                 assertFalse(device.hasObject(By.desc("Rotate display")))
+                // On a fresh emulator Android covers the top of the first
+                // immersive window with its own system navigation tutorial.
+                device.wait(Until.findObject(By.text("Got it")), 5000)?.let {
+                    it.click()
+                    assertTrue(device.wait(Until.gone(By.text("Got it")),5000))
+                }
                 picture("ambient")
                 if(android.os.Build.HARDWARE=="ranchu"){
                     try {
@@ -100,6 +106,8 @@ class ScreenReviewTest {
                         device.unfreezeRotation()
                     }
                 }
+                picture("ambient-return")
+                assertTrue(device.displayHeight>device.displayWidth)
                 icon("Close")
                 expect("Focus timer")
                 tab("Stopwatch")
@@ -110,7 +118,10 @@ class ScreenReviewTest {
                 icon("Full screen")
                 expect("00:00:00")
                 expect("Review calculus notes")
+                picture("ambient-stopwatch")
                 icon("Close")
+                expect("Choose task")
+                expect("Review calculus notes")
                 tab("AI")
                 expect("Connect ChatGPT to chat")
                 picture("assistant")
