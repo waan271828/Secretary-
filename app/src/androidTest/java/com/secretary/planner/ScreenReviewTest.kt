@@ -208,4 +208,60 @@ class ScreenReviewTest {
             assertEquals(seeded.tasks, restored.tasks.filterNot{it.title=="Shower"})
         }
     }
+
+    @Test fun tallAgendaScrollsBeneathStationaryControls() {
+        // Only resize the dedicated disposable screenshot emulator.
+        assumeTrue(InstrumentationRegistry.getArguments().getString("captureScreens") == "true")
+        assumeTrue(android.os.Build.HARDWARE == "ranchu")
+        val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
+        val context: Context = ApplicationProvider.getApplicationContext()
+        val folder = "/data/local/tmp/secretary-screens"
+        device.executeShellCommand("mkdir -p $folder")
+        val previous = Regex("Override size: ([0-9]+x[0-9]+)")
+            .find(device.executeShellCommand("wm size"))?.groupValues?.get(1) ?: "reset"
+        val store = Store(context)
+        val original = store.load()
+        val today = LocalDate.now()
+        val prefs = DeviceFeatures.prefs(context)
+        val names = listOf("Prepare a short presentation for the seminar", "Review lecture notes",
+            "Pick up library books", "Write a project outline", "Practice Japanese",
+            "Read the next chapter", "Email the study group", "Take a walk",
+            "Update the calendar", "Call the library", "Pack for tomorrow", "Review the day")
+        val tasks = names.mapIndexed { i, title ->
+            Task(title=title, date=today, time=LocalTime.of(8+i, 0), minutes=40)
+        }
+        prefs.edit().putBoolean(StartupGuideState.KEY,true).putString("morningShown",today.toString()).commit()
+        requireNotNull(store.updateInactive(original,State(tasks=tasks)))
+        fun bounds(label:String) =
+            requireNotNull(device.wait(Until.findObject(By.text(label)), 12_000)) { label }.visibleBounds
+        try {
+            val density = context.resources.displayMetrics.density
+            device.executeShellCommand("wm size " + (412*density).toInt() + "x" + (916*density).toInt())
+            device.waitForIdle()
+            val launch = Intent(context, MainActivity::class.java).setFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            ActivityScenario.launch<MainActivity>(launch).use {
+                bounds("Start focus")
+                device.waitForIdle()
+                val focus = bounds("Start focus")
+                val dock = bounds("More")
+                fun capture(name:String) {
+                    device.waitForIdle()
+                    assertEquals("", device.executeShellCommand("screencap -p $folder/$name.png").trim())
+                }
+                capture("tall-before")
+                val x = device.displayWidth/2
+                val height = device.displayHeight
+                device.swipe(x, height*3/4, x, height*9/20, 65)
+                device.waitForIdle()
+                capture("tall-scroll")
+                assertEquals(focus, bounds("Start focus"))
+                assertEquals(dock, bounds("More"))
+                assertFalse("List should have scrolled", device.hasObject(By.text("Quick add")))
+            }
+        } finally {
+            device.executeShellCommand("wm size $previous")
+            device.waitForIdle()
+            assertNotNull(store.updateInactive(store.load(), original))
+        }
+    }
 }

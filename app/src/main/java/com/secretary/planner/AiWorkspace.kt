@@ -224,28 +224,32 @@ private fun AiScope.label()=when(this){
                 Column(Modifier.fillMaxWidth().padding(vertical=24.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(10.dp)){
                     Prism()
                     Text(tr("How can I help?","何をお手伝いしましょうか？"),style=MaterialTheme.typography.headlineMedium,textAlign=TextAlign.Center)
-                    if(!asking && prompt.isBlank()) {
+                    AnimatedVisibility(
+                        visible=!asking && prompt.isBlank(),
+                        enter=fadeIn()+expandVertically(expandFrom=Alignment.Top),
+                        exit=fadeOut()+shrinkVertically(shrinkTowards=Alignment.Top)
+                    ) {
                         Column(Modifier.fillMaxWidth().foldWithKeyboard(),verticalArrangement=Arrangement.spacedBy(10.dp)){
-                        Spacer(Modifier.height(22.dp))
-                        val starters=listOf(
-                            Triple(SecretaryIcons.Schedule,tr("Plan day","計画"),tr("Propose a realistic schedule for my remaining tasks, including recovery breaks.","残りのタスクと休憩の現実的な計画を提案して。")),
-                            Triple(SecretaryIcons.TrendingUp,tr("Analyze","分析"),tr("Analyze today's workload and suggest priorities.","今日の作業量を分析し優先順位を提案して。")),
-                            Triple(SecretaryIcons.Flag,tr("Goals","目標"),tr("Review my goals and propose specific next tasks.","目標に向けたタスクを提案して。"))
-                        )
-                        starters.forEachIndexed { index, (icon,title,question) ->
-                            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).clickable(enabled=!disabled){
-                                feedback.play(Cue.Select)
-                                prompt=question
-                                if(index==2)selection.replace(selection.ordinary+setOf(AiScope.GOALS,AiScope.BACKLOG,AiScope.TODAY))
-                            }.padding(horizontal=12.dp,vertical=8.dp),horizontalArrangement=Arrangement.spacedBy(16.dp)) {
-                                Icon(icon,null,Modifier.size(21.dp))
-                                Column(Modifier.weight(1f)) {
-                                    Text(title,style=MaterialTheme.typography.titleMedium)
-                                    Text(question,style=MaterialTheme.typography.bodyMedium,color=colors.onSurfaceVariant,
-                                        maxLines=2,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                            Spacer(Modifier.height(22.dp))
+                            val starters=listOf(
+                                Triple(SecretaryIcons.Schedule,tr("Plan day","計画"),tr("Propose a realistic schedule for my remaining tasks, including recovery breaks.","残りのタスクと休憩の現実的な計画を提案して。")),
+                                Triple(SecretaryIcons.TrendingUp,tr("Analyze","分析"),tr("Analyze today's workload and suggest priorities.","今日の作業量を分析し優先順位を提案して。")),
+                                Triple(SecretaryIcons.Flag,tr("Goals","目標"),tr("Review my goals and propose specific next tasks.","目標に向けたタスクを提案して。"))
+                            )
+                            starters.forEachIndexed { index, (icon,title,question) ->
+                                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).clickable(enabled=!disabled){
+                                    feedback.play(Cue.Select)
+                                    prompt=question
+                                    if(index==2)selection.replace(selection.ordinary+setOf(AiScope.GOALS,AiScope.BACKLOG,AiScope.TODAY))
+                                }.padding(horizontal=12.dp,vertical=8.dp),horizontalArrangement=Arrangement.spacedBy(16.dp)) {
+                                    Icon(icon,null,Modifier.size(21.dp))
+                                    Column(Modifier.weight(1f)) {
+                                        Text(title,style=MaterialTheme.typography.titleMedium)
+                                        Text(question,style=MaterialTheme.typography.bodyMedium,color=colors.onSurfaceVariant,
+                                            maxLines=2,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                                    }
                                 }
                             }
-                        }
                         }
                     }
                 }
