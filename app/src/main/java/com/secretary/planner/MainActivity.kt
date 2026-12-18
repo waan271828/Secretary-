@@ -21,6 +21,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.SystemBarStyle
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.core.view.WindowCompat
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -557,6 +558,7 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
     val referenceItems=remember(state.tasks){state.tasks.filterNot{it.isActionable()}}
     BackHandler(enabled=!guideOpen && tab!=0 && tab!=7){back()}
     val aiSettings=settings&&settingsPage=="ai"
+    val settingsDestination=settings && settingsPage in setOf("hub","appearance","planning","data")
     BackHandler(enabled=aiSettings){closeAiSettings()}
     fun addTask() { editor=null; editOpen=true }
     val destinations=flowDestinations()
@@ -827,7 +829,12 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
         val label=actionable.firstOrNull { it.id==(openId ?: timer.taskId) }?.displayTitle()
         FocusDisplay(activity.window,timer,if(openId!=null)openFocus else null,openId,label) { fullFocus=false }
     }
-    else Scaffold(containerColor = Color.Transparent, contentColor=MaterialTheme.colorScheme.onSurface, snackbarHost={SnackbarHost(snackbar)}, modifier=Modifier.colorWash().statusBarsPadding(), topBar = {
+    // Keep ongoing work (notably an AI request) alive beneath settings.
+    // The covered scaffold should not draw or expose accessibility targets.
+    else Scaffold(containerColor = Color.Transparent, contentColor=MaterialTheme.colorScheme.onSurface,
+        snackbarHost={SnackbarHost(snackbar)}, modifier=Modifier
+            .then(if(settingsDestination) Modifier.clearAndSetSemantics {}.graphicsLayer { alpha=0f } else Modifier)
+            .colorWash().statusBarsPadding(), topBar = {
         if(aiSettings) Row(Modifier.fillMaxWidth().padding(8.dp),verticalAlignment=Alignment.CenterVertically){MotionIconButton(onClick={closeAiSettings()}){Icon(SecretaryIcons.ArrowBack,tr("Back","戻る"))};Text(tr("Secretary AI","Secretary AI"),style=MaterialTheme.typography.titleLarge)}
         else if(tab==0) Column {
             Column(Modifier.onSizeChanged { headingHeight = with(density) { it.height.toDp() } }) {
@@ -1355,8 +1362,8 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
         when(settingsPage){
             "obsidian"->ObsidianPanel(state,currentDate,timer.minutes(currentDate),timer.records(),closeSettings,{incoming->commit(state.copy(tasks=state.tasks+incoming),track=true,origin="Obsidian import")})
             "notifications"->AndroidControls(context,{settingsPage="hub"},{DeviceFeatures.refresh(context,state);BackgroundSync.schedule(context)})
-            "appearance"->SecretaryPanel(onDismissRequest=closeSettings,title={Text(tr("Appearance & language","外観・言語"))},confirmButton={MotionTextButton(onClick=closeSettings){Text(tr("Done","完了"))}},text={Column(verticalArrangement=Arrangement.spacedBy(10.dp)){PreferenceControls(prefs)}})
-            "planning"->SecretaryPanel(onDismissRequest=closeSettings,title={Text(tr("Planning & focus","計画・集中"))},confirmButton={MotionTextButton(onClick=closeSettings){Text(tr("Done","完了"))}},text={Column(verticalArrangement=Arrangement.spacedBy(12.dp)){
+            "appearance"->SettingsPage(onDismissRequest=closeSettings,title={Text(tr("Appearance & language","外観・言語"))},confirmButton={MotionTextButton(onClick=closeSettings){Text(tr("Done","完了"))}},text={Column(verticalArrangement=Arrangement.spacedBy(10.dp)){PreferenceControls(prefs)}})
+            "planning"->SettingsPage(onDismissRequest=closeSettings,title={Text(tr("Planning & focus","計画・集中"))},confirmButton={MotionTextButton(onClick=closeSettings){Text(tr("Done","完了"))}},text={Column(verticalArrangement=Arrangement.spacedBy(12.dp)){
                 TaskCategorySettings(state,taskOptions){next->commit(next,track=true,origin="Categories")}
                 TaskPreferences(prefs)
                 CalendarSetting()
@@ -1373,7 +1380,7 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
                 TimerSettingsButton(timer)
                 Text(tr("Day focus uses one or two priorities, not a countdown. Standard mode uses a timed daily schedule.","一日集中では1〜2件の優先事項を使います。通常モードでは時刻指定の計画を使います。"),style=MaterialTheme.typography.bodySmall)
             }})
-            "data"->SecretaryPanel(onDismissRequest=closeSettings,title={Text(tr("Data & sync","データ・同期"))},confirmButton={MotionTextButton(onClick=closeSettings){Text(tr("Done","完了"))}},text={Column(verticalArrangement=Arrangement.spacedBy(10.dp)){
+            "data"->SettingsPage(onDismissRequest=closeSettings,title={Text(tr("Data & sync","データ・同期"))},confirmButton={MotionTextButton(onClick=closeSettings){Text(tr("Done","完了"))}},text={Column(verticalArrangement=Arrangement.spacedBy(10.dp)){
                 SettingsLink(SecretaryIcons.Sync,tr("Google Sheets","Google Sheets"),sheets.status(),{connectionOpen=true})
                 if(syncConflicts.isNotEmpty())SettingsLink(SecretaryIcons.Warning,tr("Review conflicts","競合を確認"),syncConflicts.size.toString(),{conflictsOpen=true})
                 HorizontalDivider()

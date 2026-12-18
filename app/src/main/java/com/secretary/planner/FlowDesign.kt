@@ -24,11 +24,7 @@ import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.window.DialogWindowProvider
-import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.graphics.toArgb
-import androidx.core.view.WindowCompat
+import androidx.activity.compose.BackHandler
 import java.time.LocalDate
 import java.time.LocalTime
 
@@ -145,51 +141,28 @@ internal val SecretaryTypography = Typography().let { base ->
  */
 @Suppress("UNUSED_PARAMETER")
 @Composable internal fun SecretaryPanel(onDismissRequest:()->Unit,title:@Composable ()->Unit,text:@Composable ()->Unit,confirmButton:@Composable ()->Unit,dismissButton:(@Composable ()->Unit)?=null,scrollContent:Boolean=true,actionsAtTop:Boolean=true){
- val viewport=LocalConfiguration.current.screenHeightDp.dp.coerceAtLeast(120.dp)
- Dialog(onDismissRequest=onDismissRequest,properties=DialogProperties(usePlatformDefaultWidth=false,decorFitsSystemWindows=false)){
-  // A dialog owns its own system bars. Paint to its edges, then inset only
-  // the controls. Otherwise the dimmed activity shows through at the top.
-  val view=LocalView.current
-  val panel=(view.parent as? DialogWindowProvider)?.window
-  val light=MaterialTheme.colorScheme.background.luminance()>.5f
-  val background=MaterialTheme.colorScheme.background
-  DisposableEffect(panel,light,background){
-   val decor=panel?.decorView
-   val updateIcons=Runnable {
-    if(panel!=null && decor!=null){
-     val bars=WindowCompat.getInsetsController(panel,decor)
-     bars.isAppearanceLightStatusBars=light
-     bars.isAppearanceLightNavigationBars=light
-    }
-   }
-   val focus=android.view.ViewTreeObserver.OnWindowFocusChangeListener { active ->
-    if(active) decor?.post(updateIcons)
-   }
-   if(panel!=null && decor!=null){
-    panel.setDimAmount(0f)
-    panel.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(background.toArgb()))
-    panel.setLayout(android.view.ViewGroup.LayoutParams.MATCH_PARENT,android.view.ViewGroup.LayoutParams.MATCH_PARENT)
-    @Suppress("DEPRECATION")
-    panel.statusBarColor=android.graphics.Color.TRANSPARENT
-    @Suppress("DEPRECATION")
-    panel.navigationBarColor=android.graphics.Color.TRANSPARENT
-    if(android.os.Build.VERSION.SDK_INT>=29) {
-     panel.isStatusBarContrastEnforced=false
-     panel.isNavigationBarContrastEnforced=false
-    }
-    // The Android dialog theme applies its icon flags on attach, after the
-    // first composition. Reapply on focus and on day/night mode changes.
-    decor.viewTreeObserver.addOnWindowFocusChangeListener(focus)
-    updateIcons.run()
-    decor.post(updateIcons)
-   }
-   onDispose {
-    decor?.removeCallbacks(updateIcons)
-    decor?.viewTreeObserver?.takeIf{it.isAlive}?.removeOnWindowFocusChangeListener(focus)
-   }
-  }
+ val viewport=(LocalConfiguration.current.screenHeightDp.dp-32.dp).coerceAtLeast(120.dp)
+ Dialog(onDismissRequest=onDismissRequest,properties=DialogProperties(usePlatformDefaultWidth=false,decorFitsSystemWindows=true)){
+  PanelBody(onDismissRequest,title,text,confirmButton,scrollContent,viewport)
+ }
+}
+
+// Settings is a destination in the activity window. This keeps Android's
+// status icons, cutouts and navigation bars consistent with the rest of the app.
+@Composable internal fun SettingsPage(
+ onDismissRequest:()->Unit, title:@Composable ()->Unit,
+ text:@Composable ()->Unit, confirmButton:@Composable ()->Unit
+){
+ BackHandler(onBack=onDismissRequest)
+ PanelBody(onDismissRequest,title,text,confirmButton,true,androidx.compose.ui.unit.Dp.Infinity)
+}
+
+@Composable private fun PanelBody(
+ onDismissRequest:()->Unit, title:@Composable ()->Unit, text:@Composable ()->Unit,
+ confirmButton:@Composable ()->Unit, scrollContent:Boolean, viewport:androidx.compose.ui.unit.Dp
+){
   Surface(Modifier.fillMaxSize().colorWash().secretaryArrival(),color=Color.Transparent){
-   Column(Modifier.fillMaxWidth().safeDrawingPadding().heightIn(max=viewport).fillMaxHeight().padding(horizontal=16.dp)){
+   Column(Modifier.fillMaxWidth().heightIn(max=viewport).fillMaxHeight().safeDrawingPadding().imePadding().padding(horizontal=16.dp)){
     Row(Modifier.fillMaxWidth().padding(vertical=6.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)){
      MotionIconButton(onClick=onDismissRequest){Icon(SecretaryIcons.ArrowBack,tr("Back","戻る"))}
      Box(Modifier.weight(1f)){ProvideTextStyle(MaterialTheme.typography.titleLarge){title()}}
@@ -198,5 +171,4 @@ internal val SecretaryTypography = Typography().let { base ->
     Box(Modifier.weight(1f).fillMaxWidth().then(if(scrollContent)Modifier.verticalScroll(rememberScrollState()).padding(bottom=20.dp) else Modifier)){text()}
    }
   }
- }
 }
