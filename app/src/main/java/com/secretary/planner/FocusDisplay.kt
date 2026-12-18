@@ -23,8 +23,8 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.animation.core.tween
@@ -83,12 +83,12 @@ import kotlinx.coroutines.delay
     val offset by animateFloatAsState(if(running)((seconds/60)%7).toFloat()-3 else 0f,
         tween(1100),label="OLED drift")
     BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black)
-        .clickable(interactionSource=remember{MutableInteractionSource()},indication=null,
-            onClickLabel=tr("Show controls","操作を表示")){touch++}
+        .pointerInput(Unit){detectTapGestures { touch++ }}
         .displayCutoutPadding().padding(horizontal=18.dp,vertical=8.dp),
         contentAlignment=Alignment.Center){
         val wide=maxWidth>maxHeight
         val compact=maxHeight<420.dp
+        val showTask=maxHeight>300.dp
         val width=if(wide)minOf(maxWidth*.81f,740.dp) else minOf(maxWidth,600.dp)
         val typeSize=minOf(if(wide)214f else 176f,maxHeight.value*(if(wide).39f else .26f)).toInt().coerceAtLeast(32)
         val controlHeight=if(compact)52.dp else 78.dp
@@ -96,7 +96,7 @@ import kotlinx.coroutines.delay
         // controls dim, and follow the real window bounds after system rotation.
         Box(Modifier.fillMaxSize().drawWithCache {
             val fog=Brush.radialGradient(listOf(accent.copy(.105f),Color.Transparent),
-                radius=size.minDimension*.59f,center=center)
+                radius=(size.minDimension*.59f).coerceAtLeast(1f))
             onDrawBehind { drawRect(fog,alpha=brightness) }
         })
         Column(Modifier.width(width).verticalScroll(rememberScrollState())
@@ -118,7 +118,7 @@ import kotlinx.coroutines.delay
             ClockLabel(focusDigits(seconds,open),typeSize,digits)
             FocusHorizon(timer,open,running,accent,secondary,
                 Modifier.fillMaxWidth(if(wide).65f else .86f).height(if(compact)26.dp else 48.dp),ambient=true)
-            if(!taskTitle.isNullOrBlank() && (!compact || maxHeight>300.dp)) {
+            if(!taskTitle.isNullOrBlank() && showTask) {
                 Text(taskTitle,Modifier.fillMaxWidth(.9f),maxLines=if(compact)1 else 2,
                     overflow=TextOverflow.Ellipsis,textAlign=TextAlign.Center,
                     style=MaterialTheme.typography.bodyLarge,color=Color(0xffb7bbc6))

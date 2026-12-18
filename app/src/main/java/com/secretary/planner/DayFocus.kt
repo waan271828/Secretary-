@@ -87,15 +87,17 @@ internal class OpenFocus(private val context:Context){
     categories:List<TaskCategory>, priorityMode:Boolean, expand:(String)->Unit
 ) {
     val priorities = ids.mapNotNull { id -> eligible.find { it.id==id } }.take(2)
-    var selectedId by androidx.compose.runtime.saveable.rememberSaveable(ids) { mutableStateOf<String?>(null) }
-    var picking by remember { mutableStateOf(false) }
-    val selected = priorities.find { it.id==selectedId } ?: priorities.firstOrNull()
+    var selectedId by androidx.compose.runtime.saveable.rememberSaveable(day.toString(),priorityMode) { mutableStateOf<String?>(null) }
+    var picking by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    val selected = if(priorityMode) priorities.find { it.id==selectedId } ?: priorities.firstOrNull()
+        else eligible.find { it.id==selectedId }
+    val chooseLabel=if(priorityMode)tr("Choose priorities","優先事項を選択") else tr("Choose task","タスクを選択")
     Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(14.dp)) {
         val id=if(session.active)session.taskId else selected?.id
         FocusHeader(timer,categories,if(priorityMode)tr("Day focus","一日集中") else tr("Stopwatch","ストップウォッチ"),id!=null) {
             id?.let(expand)
         }
-        if (!session.active && priorities.size > 1) {
+        if (priorityMode && !session.active && priorities.size > 1) {
             Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                 priorities.forEach { task ->
                     MotionFilterChip(selected=task==selected,onClick={selectedId=task.id},modifier=Modifier.weight(1f),
@@ -103,12 +105,14 @@ internal class OpenFocus(private val context:Context){
                 }
             }
         }
-        OpenFocusDashboard(session,timer,selected,day,activeTitle,onStats){picking=true}
+        OpenFocusDashboard(session,timer,selected,day,activeTitle,onStats,chooseLabel,eligible.isNotEmpty()){picking=true}
         if (!session.active && selected==null) {
             if (eligible.isEmpty()) Text(tr("Add a task on Today to start a priority session.","今日にタスクを追加して集中を始めましょう。"))
-            else TonalAction({picking=true},Modifier.fillMaxWidth()) { Text(tr("Choose priorities","優先事項を選択")) }
         }
-        FocusSummary(timer)
+        FocusSummary(timer,onStats)
     }
-    if (picking) DayPriorityPicker(eligible,ids,{picking=false},{choose(it);picking=false})
+    if(picking){
+        if(priorityMode) DayPriorityPicker(eligible,ids,{picking=false},{choose(it);picking=false})
+        else FocusTaskPicker(eligible,selectedId.orEmpty(),{picking=false}){selectedId=it;picking=false}
+    }
 }

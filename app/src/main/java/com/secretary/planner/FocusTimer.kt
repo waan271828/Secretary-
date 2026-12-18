@@ -7,6 +7,8 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.clickable
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.KeyboardType
@@ -140,20 +142,51 @@ internal class FocusTimer(private val context:Context) {
  fun taskMinutes(day:LocalDate,id:String):Int { val observed=revision;return p.getInt("taskMinutes:"+day+":"+id,0) }
 }
 internal fun Phase.display()=when(this){Phase.FOCUS->tr("Focus","集中");Phase.SHORT->tr("Short break","短い休憩");Phase.LONG->tr("Long break","長い休憩")}
-@Composable internal fun FocusSummary(timer:FocusTimer){
- val day=LocalDate.now()
- Card(Modifier.fillMaxWidth(),shape=RoundedCornerShape(28.dp),colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surfaceContainerLow)){Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
-  Text(tr("Focus time","集中時間"),style=MaterialTheme.typography.titleLarge)
-  Text(minutesLabel(timer.minutes(day)),style=MaterialTheme.typography.headlineMedium,fontWeight=FontWeight.Bold)
-  Text(tr("Last 7 days","過去7日間"),style=MaterialTheme.typography.labelLarge)
-  val values=(6 downTo 0).map{timer.minutes(day.minusDays(it.toLong()))}
-  val max=maxOf(1,values.maxOrNull()?:1)
-  values.forEachIndexed{i,v->Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
-   Text(day.minusDays((6-i).toLong()).toString().takeLast(5),Modifier.width(48.dp))
-   MotionProgress(v.toFloat()/max,modifier=Modifier.weight(1f))
-   Text(minutesLabel(v))
-  }}
- }}
+@Composable internal fun FocusSummary(timer:FocusTimer,onStats:()->Unit) {
+    val c=MaterialTheme.colorScheme
+    val day=LocalDate.now()
+    val locale=Locale.forLanguageTag(appLanguage)
+    val days=remember(day,timer.revision){
+        (6 downTo 0).map{day.minusDays(it.toLong())}.map{it to timer.minutes(it)}
+    }
+    val peak=days.maxOf{it.second}.coerceAtLeast(1)
+    var selected by rememberSaveable(day.toString()){mutableIntStateOf(6)}
+    val (date,minutes)=days[selected]
+    val formatter=java.time.format.DateTimeFormatter.ofPattern(
+        if(appLanguage in listOf("ja","zh-Hans","zh-Hant")) "M月d日" else "d MMM",locale)
+    Column(Modifier.fillMaxWidth().tonalSurface().padding(horizontal=12.dp,vertical=12.dp),
+        verticalArrangement=Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).clickable(onClick=onStats)
+            .padding(horizontal=6.dp).heightIn(min=48.dp),verticalAlignment=Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(tr("Last 7 days","過去7日間"),style=MaterialTheme.typography.labelMedium,color=c.onSurfaceVariant)
+                Text(minutesLabel(days.sumOf{it.second}),style=MaterialTheme.typography.titleLarge)
+            }
+            Text(date.format(formatter)+"  ·  "+minutesLabel(minutes),style=MaterialTheme.typography.labelMedium,
+                color=c.primary)
+            Icon(SecretaryIcons.ChevronRight,null,tint=c.onSurfaceVariant,modifier=Modifier.size(18.dp))
+        }
+        Row(Modifier.fillMaxWidth()) {
+            val feedback=rememberFeedback()
+            days.forEachIndexed{i,(d,value)->
+                val active=i==selected
+                val height by animateDpAsState(4.dp+42.dp*(value.toFloat()/peak),travel(),label="Day total")
+                val tint by animateColorAsState(if(active)c.primary else c.primary.copy(.24f),tone(),label="Day selection")
+                Column(Modifier.weight(1f).clip(RoundedCornerShape(14.dp))
+                    .selectable(selected=active,role=androidx.compose.ui.semantics.Role.RadioButton){
+                        if(!active){feedback.play(Cue.Select);selected=i}
+                    }.semantics { contentDescription=d.format(formatter)+", "+minutesLabel(value) }
+                    .padding(vertical=5.dp),horizontalAlignment=Alignment.CenterHorizontally,
+                    verticalArrangement=Arrangement.spacedBy(6.dp)) {
+                    Box(Modifier.height(46.dp).fillMaxWidth(),contentAlignment=Alignment.BottomCenter){
+                        Box(Modifier.width(13.dp).height(height).background(tint,CircleShape))
+                    }
+                    Text(d.dayOfWeek.getDisplayName(java.time.format.TextStyle.NARROW_STANDALONE,locale),
+                        style=MaterialTheme.typography.labelMedium,color=if(active)c.primary else c.onSurfaceVariant)
+                }
+            }
+        }
+    }
 }
 @Composable internal fun FocusScreen(timer:FocusTimer,tasks:List<Task>,onStats:()->Unit){
  var taskMenu by rememberSaveable{mutableStateOf(false)}
@@ -163,7 +196,7 @@ internal fun Phase.display()=when(this){Phase.FOCUS->tr("Focus","集中");Phase.
       timer.attach(id,tasks.find{it.id==id}?.categoryKey().orEmpty())
       taskMenu=false
   })
-  FocusSummary(timer)
+  FocusSummary(timer,onStats)
   Text(tr("Timer continues by saved deadline. Completion is recorded when the app is active or reopened.","保存した終了時刻に基づき計測を継続し、アプリ起動中または再起動時に完了を記録します。"),style=MaterialTheme.typography.bodySmall)
  }
 }
@@ -289,7 +322,7 @@ internal fun Phase.display()=when(this){Phase.FOCUS->tr("Focus","集中");Phase.
     }
 }
 
-@Composable internal fun TimerModes(stopwatch:Boolean,select:(Boolean)->Unit) {
+@Composable internal fun TimerModes(stopwatch:Boolean,locked:Boolean,select:(Boolean)->Unit) {
     val c=MaterialTheme.colorScheme
     val cue=rememberFeedback()
     val shape=RoundedCornerShape(50)
@@ -301,10 +334,10 @@ internal fun Phase.display()=when(this){Phase.FOCUS->tr("Focus","集中");Phase.
             val bg by androidx.compose.animation.animateColorAsState(
                 if(active)c.surfaceContainerLow else Color.Transparent,tone(),label="Focus mode")
             Box(Modifier.weight(1f).secretaryPress(source).clip(shape).background(bg)
-                .selectable(selected=active,interactionSource=source,indication=null,role=androidx.compose.ui.semantics.Role.Tab){
+                .selectable(selected=active,enabled=!locked,interactionSource=source,indication=null,role=androidx.compose.ui.semantics.Role.Tab){
                     if(!active){cue.play(Cue.Select);select(i==1)}
                 }.heightIn(min=44.dp).padding(horizontal=6.dp),contentAlignment=Alignment.Center){
-                Text(label,color=if(active)c.primary else c.onSurfaceVariant,style=MaterialTheme.typography.titleSmall,
+                Text(label,color=if(active)c.primary else c.onSurfaceVariant.copy(if(locked).54f else 1f),style=MaterialTheme.typography.titleSmall,
                     textAlign=androidx.compose.ui.text.style.TextAlign.Center)
             }
         }

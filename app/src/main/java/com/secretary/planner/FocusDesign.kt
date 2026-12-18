@@ -140,11 +140,11 @@ internal fun focusStreak(today:LocalDate,minutes:(LocalDate)->Int):Int{
 }
 
 @Composable internal fun OpenFocusDashboard(session:OpenFocus,timer:FocusTimer,task:Task?,day:LocalDate,
-    activeTitle:String?=null,onStats:(()->Unit)?=null,choose:()->Unit) {
+    activeTitle:String?,onStats:()->Unit,chooseLabel:String,hasChoices:Boolean,choose:()->Unit) {
     val c=MaterialTheme.colorScheme
     val feedback=rememberFeedback()
     FocusSurface {
-        Text(activeTitle?:task?.displayTitle()?:tr("Choose a day priority first","優先事項を選択してください"),
+        Text(activeTitle?:task?.displayTitle()?:tr("Open focus","自由集中"),
             Modifier.fillMaxWidth(),style=MaterialTheme.typography.titleMedium,maxLines=2,overflow=TextOverflow.Ellipsis,
             textAlign=androidx.compose.ui.text.style.TextAlign.Center)
         Column(horizontalAlignment=Alignment.CenterHorizontally) {
@@ -159,7 +159,9 @@ internal fun focusStreak(today:LocalDate,minutes:(LocalDate)->Int):Int{
         if(session.active)TonalAction({session.finish(timer);feedback.play(Cue.Confirm)},Modifier.fillMaxWidth()){
             Text(tr("Finish & record focus time","終了して集中時間を記録"))
         } else if(task!=null) MotionTextButton(choose,Modifier.align(Alignment.CenterHorizontally)){
-            Text(tr("Choose priorities","優先事項を選択"))
+            Text(chooseLabel)
+        } else if(hasChoices) MotionButton(choose,Modifier.fillMaxWidth().heightIn(min=54.dp)){
+            Text(chooseLabel)
         }
         FocusMetrics(timer,onStats)
     }

@@ -1166,7 +1166,7 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
                     val useOpen = if(focusBusy) openFocus.active else stopwatch || priorityMode
                     Column(Modifier.fillMaxWidth().animateContentSize(travel()),
                         verticalArrangement=Arrangement.spacedBy(12.dp)) {
-                    if(!focusBusy && !priorityMode) TimerModes(stopwatch){stopwatch=it}
+                    if(!priorityMode) TimerModes(useOpen,focusBusy){stopwatch=it}
                     if (useOpen) {
                         val eligible = if(!priorityMode)focusChoices(actionable,currentDate).map{it.task}else tasksOn(actionable,currentDate).filter { !it.reminder && !it.isDone(currentDate) }
                         val ids = if (adaptive.enabled && preferredIds.isEmpty()) adaptivePlan.priorities else preferredIds
