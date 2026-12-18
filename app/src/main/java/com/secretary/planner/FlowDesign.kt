@@ -27,6 +27,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.window.DialogWindowProvider
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.toArgb
 import androidx.core.view.WindowCompat
 import java.time.LocalDate
 import java.time.LocalTime
@@ -151,20 +152,40 @@ internal val SecretaryTypography = Typography().let { base ->
   val view=LocalView.current
   val panel=(view.parent as? DialogWindowProvider)?.window
   val light=MaterialTheme.colorScheme.background.luminance()>.5f
-  SideEffect {
-   panel?.let { window ->
-    window.setDimAmount(0f)
-    @Suppress("DEPRECATION")
-    window.statusBarColor=android.graphics.Color.TRANSPARENT
-    @Suppress("DEPRECATION")
-    window.navigationBarColor=android.graphics.Color.TRANSPARENT
-    if(android.os.Build.VERSION.SDK_INT>=29) {
-     window.isStatusBarContrastEnforced=false
-     window.isNavigationBarContrastEnforced=false
+  val background=MaterialTheme.colorScheme.background
+  DisposableEffect(panel,light,background){
+   val decor=panel?.decorView
+   val updateIcons=Runnable {
+    if(panel!=null && decor!=null){
+     val bars=WindowCompat.getInsetsController(panel,decor)
+     bars.isAppearanceLightStatusBars=light
+     bars.isAppearanceLightNavigationBars=light
     }
-    val bars=WindowCompat.getInsetsController(window,view)
-    bars.isAppearanceLightStatusBars=light
-    bars.isAppearanceLightNavigationBars=light
+   }
+   val focus=android.view.ViewTreeObserver.OnWindowFocusChangeListener { active ->
+    if(active) decor?.post(updateIcons)
+   }
+   if(panel!=null && decor!=null){
+    panel.setDimAmount(0f)
+    panel.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(background.toArgb()))
+    panel.setLayout(android.view.ViewGroup.LayoutParams.MATCH_PARENT,android.view.ViewGroup.LayoutParams.MATCH_PARENT)
+    @Suppress("DEPRECATION")
+    panel.statusBarColor=android.graphics.Color.TRANSPARENT
+    @Suppress("DEPRECATION")
+    panel.navigationBarColor=android.graphics.Color.TRANSPARENT
+    if(android.os.Build.VERSION.SDK_INT>=29) {
+     panel.isStatusBarContrastEnforced=false
+     panel.isNavigationBarContrastEnforced=false
+    }
+    // The Android dialog theme applies its icon flags on attach, after the
+    // first composition. Reapply on focus and on day/night mode changes.
+    decor.viewTreeObserver.addOnWindowFocusChangeListener(focus)
+    updateIcons.run()
+    decor.post(updateIcons)
+   }
+   onDispose {
+    decor?.removeCallbacks(updateIcons)
+    decor?.viewTreeObserver?.takeIf{it.isAlive}?.removeOnWindowFocusChangeListener(focus)
    }
   }
   Surface(Modifier.fillMaxSize().colorWash().secretaryArrival(),color=Color.Transparent){

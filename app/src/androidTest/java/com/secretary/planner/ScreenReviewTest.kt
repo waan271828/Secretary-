@@ -219,8 +219,10 @@ class ScreenReviewTest {
                 picture("appearance")
                 val mid=device.displayWidth/2
                 val h=device.displayHeight
-                device.swipe(mid,h*4/5,mid,h/3,70)
-                device.waitForIdle()
+                // Move slowly enough that inertia cannot carry the first
+                // palette rows past the top of the small test device.
+                device.swipe(mid,h*3/4,mid,h*2/5,105)
+                picture("appearance-picker")
                 tab("Sunrise")
                 expect("Touch feedback")
                 tab("Essential")

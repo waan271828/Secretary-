@@ -36,7 +36,7 @@ internal fun PalettePicker(selected:String?, choose:(String)->Unit) {
     val c=MaterialTheme.colorScheme
     val feedback=rememberFeedback()
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val cellWidth=92.dp*LocalDensity.current.fontScale.coerceAtLeast(1f)
+        val cellWidth=88.dp*LocalDensity.current.fontScale.coerceAtLeast(1f)
         val columns=((maxWidth+8.dp)/(cellWidth+8.dp)).toInt().coerceIn(1,3)
         Column(Modifier.selectableGroup(),verticalArrangement=Arrangement.spacedBy(8.dp)) {
             secretaryPalettes.chunked(columns).forEach { row ->
