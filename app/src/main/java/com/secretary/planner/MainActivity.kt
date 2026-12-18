@@ -845,7 +845,7 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
         }
     },bottomBar={
         if(!aiSettings)Surface(Modifier.fillMaxWidth().retreatWithKeyboard().navigationBarsPadding().padding(horizontal=14.dp,vertical=8.dp),
-            shape=RoundedCornerShape(50),color=secretaryColorScheme.surfaceContainerLow.copy(.98f),shadowElevation=6.dp){
+            shape=RoundedCornerShape(50),color=secretaryColorScheme.surfaceContainerLow,shadowElevation=6.dp){
             BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal=4.dp,vertical=5.dp)){
                 val cell=maxWidth/destinations.size
                 val indicatorWidth=minOf(56.dp,(cell-6.dp).coerceAtLeast(24.dp))
@@ -947,7 +947,7 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
                 scroll.animateScrollToItem(0)
             }
         }
-        LazyColumn(Modifier.fillMaxSize().featherViewport(floatingTask), state=scroll,
+        LazyColumn(Modifier.fillMaxSize().featherViewport(padding.calculateBottomPadding(), top-titleSpace), state=scroll,
             contentPadding = PaddingValues(start=18.dp, end=18.dp,
                 top=top-titleSpace+(if(floatingTask) 16.dp else 8.dp),
                 bottom=padding.calculateBottomPadding()+24.dp), verticalArrangement = Arrangement.spacedBy(if(compactTasks)6.dp else 12.dp)) {

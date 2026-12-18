@@ -96,7 +96,7 @@ internal fun libraryResults(tasks:List<Task>,query:String,list:String?,filter:Li
                 MotionFilterChip(filter==LibraryFilter.RECURRING,{filter=LibraryFilter.RECURRING},label={Text(tr("Repeat","繰り返し"))})
             }
         }
-        LazyColumn(Modifier.weight(1f).fillMaxWidth().featherViewport(),state=scroll,contentPadding=PaddingValues(start=18.dp,end=18.dp,bottom=dock+24.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+        LazyColumn(Modifier.weight(1f).fillMaxWidth().featherViewport(dock),state=scroll,contentPadding=PaddingValues(start=18.dp,end=18.dp,bottom=dock+24.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
             if(results.isEmpty())item{
                 Column(Modifier.fillMaxWidth().padding(16.dp),horizontalAlignment=Alignment.CenterHorizontally) {
                     Text(if(tasks.isEmpty())tr("Tap + to add your first task","＋で最初のタスクを追加")else tr("No matching tasks","一致するタスクはありません"),color=MaterialTheme.colorScheme.onSurfaceVariant)

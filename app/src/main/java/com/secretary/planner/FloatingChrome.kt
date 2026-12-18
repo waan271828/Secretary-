@@ -7,6 +7,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 /** Keep Scaffold's measured dock height stable. The composer reserves the larger
@@ -50,15 +51,19 @@ internal fun Modifier.foldWithKeyboard(keyboard: WindowInsets = WindowInsets.ime
 
 /** Mask only the scrolling layer. The live background is visible around the
  * corners of both floating controls, even while a tall row passes behind. */
-internal fun Modifier.featherViewport(top: Boolean = false): Modifier =
+internal fun Modifier.featherViewport(dock: Dp, pinned: Dp = 0.dp): Modifier =
     graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithCache {
-        val edge = minOf(28.dp.toPx(), size.height * .25f)
+        // Anchor the ramps to the floating surfaces, including system insets.
+        // Rows should disappear inside the dock, never reappear below it.
+        val dockTop = (size.height - dock.toPx()).coerceAtLeast(0f)
+        val cardEdge = pinned.toPx()
         val fade = Brush.verticalGradient(listOf(Color.Black, Color.Transparent),
-            startY = size.height - edge, endY = size.height)
-        val start = Brush.verticalGradient(listOf(Color.Transparent, Color.Black), endY = edge)
+            startY = dockTop - 8.dp.toPx(), endY = dockTop + 58.dp.toPx())
+        val start = Brush.verticalGradient(listOf(Color.Transparent, Color.Black),
+            startY = cardEdge - 62.dp.toPx(), endY = cardEdge + 8.dp.toPx())
         onDrawWithContent {
             drawContent()
-            if (top) drawRect(start, blendMode = BlendMode.DstIn)
+            if (cardEdge > 0f) drawRect(start, blendMode = BlendMode.DstIn)
             drawRect(fade, blendMode = BlendMode.DstIn)
         }
     }

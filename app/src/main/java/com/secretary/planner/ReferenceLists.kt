@@ -83,7 +83,7 @@ internal fun newReferenceItem(list:String,listId:String,title:String,english:Str
                 MotionFilterChip(!archived,{archived=false},label={Text(tr("Lists","リスト"))})
                 MotionFilterChip(archived,{archived=true},label={Text(tr("Deleted","削除済み"))})
             }
-            LazyColumn(Modifier.weight(1f).fillMaxWidth().featherViewport(),contentPadding=PaddingValues(start=18.dp,end=18.dp,top=8.dp,bottom=dock+16.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
+            LazyColumn(Modifier.weight(1f).fillMaxWidth().featherViewport(dock),contentPadding=PaddingValues(start=18.dp,end=18.dp,top=8.dp,bottom=dock+16.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
                 if(records.isEmpty())item{Text(if(archived)tr("No deleted lists","削除済みリストはありません")else tr("Tap + to create a list","＋を押してリストを作成"),modifier=Modifier.padding(12.dp))}
                 items(records,key={it.id}){record->
                     Surface(shape=CircleShape,color=MaterialTheme.colorScheme.surfaceContainerLow,modifier=Modifier.fillMaxWidth().clickable(enabled=!record.deleted){selected=record.id;query="";showDone=false}){
@@ -116,7 +116,7 @@ internal fun newReferenceItem(list:String,listId:String,title:String,english:Str
                 Text(tr("Show completed","完了済みを表示"),style=MaterialTheme.typography.bodyMedium)
                 TouchSwitch(showDone,{showDone=it})
             }
-            LazyColumn(Modifier.weight(1f).fillMaxWidth().featherViewport(),contentPadding=PaddingValues(start=18.dp,end=18.dp,bottom=dock+28.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
+            LazyColumn(Modifier.weight(1f).fillMaxWidth().featherViewport(dock),contentPadding=PaddingValues(start=18.dp,end=18.dp,bottom=dock+28.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
                 if(visible.isEmpty())item{Text(tr("No items to show","表示する項目がありません"),modifier=Modifier.padding(12.dp),color=MaterialTheme.colorScheme.onSurfaceVariant)}
                 items(visible,key={it.id}){entry->
                     Surface(shape=CircleShape,color=MaterialTheme.colorScheme.surfaceContainerLow,modifier=Modifier.fillMaxWidth()){
