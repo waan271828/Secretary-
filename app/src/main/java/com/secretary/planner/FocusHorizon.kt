@@ -57,7 +57,8 @@ internal fun focusDigits(seconds:Long, stopwatch:Boolean):String {
         0f, 2f*PI.toFloat(), infiniteRepeatable(tween(if(ambient) 13000 else 6800,easing=LinearEasing)),label="Tide")
         else null
     val amplitude by animateFloatAsState(if(running) 1f else .40f,travel(),label="Energy")
-    val ink=remember(tint,companion){Brush.horizontalGradient(listOf(companion,tint,lerp(tint,Color.Cyan,.32f)))}
+    val flare=MaterialTheme.colorScheme.spectrum()?.highlight ?: Color.Cyan
+    val ink=remember(tint,companion,flare){Brush.horizontalGradient(listOf(companion,tint,lerp(tint,flare,.5f)))}
     val path=remember{Path()}
     Canvas(modifier){
         val pad=6.dp.toPx()
@@ -89,7 +90,7 @@ internal fun focusDigits(seconds:Long, stopwatch:Boolean):String {
 @Composable internal fun FocusPlay(running:Boolean, paused:Boolean, onPlay:()->Unit,
     modifier:Modifier=Modifier, enabled:Boolean=true, darkTint:Color?=null) {
     val feedback=rememberFeedback()
-    val colors=if(darkTint==null)ButtonDefaults.buttonColors() else
+    val colors=if(darkTint==null)actionColors() else
         ButtonDefaults.buttonColors(containerColor=darkTint.copy(.16f),contentColor=darkTint)
     val label=when {
         running -> tr("Pause","一時停止")

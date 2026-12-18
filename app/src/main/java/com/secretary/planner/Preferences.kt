@@ -94,9 +94,11 @@ internal fun selectSecretaryIcon(context:android.content.Context,prefs:SharedPre
   TouchSwitch(checked=dynamicPalette,onCheckedChange={dynamicPalette=it;prefs.edit().putBoolean("dynamic",it).apply()})
  }
  Text(tr("Accent color","アクセントカラー"),style=MaterialTheme.typography.titleMedium)
- FlowRow(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){secretaryPalettes.forEach{palette->
-  MotionFilterChip(selected=(!dynamicPalette||android.os.Build.VERSION.SDK_INT<31)&&accentChoice==palette.id,onClick={accentChoice=palette.id;dynamicPalette=false;prefs.edit().putString("accent",palette.id).putBoolean("dynamic",false).apply()},label={Text(paletteName(palette.id))},leadingIcon={Box(Modifier.size(18.dp).background(if(MaterialTheme.colorScheme.background.luminance()<.35f)palette.dark else palette.light,CircleShape).border(1.dp,MaterialTheme.colorScheme.onPrimary,CircleShape))})
- }}
+ PalettePicker(accentChoice.takeUnless{dynamicPalette && android.os.Build.VERSION.SDK_INT>=31}){id->
+  accentChoice=id
+  dynamicPalette=false
+  prefs.edit().putString("accent",id).putBoolean("dynamic",false).apply()
+ }
  FeedbackPreferences(prefs)
  Text(tr("App icon","アプリアイコン"),style=MaterialTheme.typography.titleMedium)
  Text(tr("Blue ribbon on white is the default. Choose another launcher icon if you prefer.","既定は白地に青いリボンです。別のアイコンも選べます。"),style=MaterialTheme.typography.bodySmall)

@@ -9,11 +9,17 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 
+@Composable
+internal fun actionColors():ButtonColors {
+    val p=MaterialTheme.colorScheme.spectrum() ?: return ButtonDefaults.buttonColors()
+    return ButtonDefaults.buttonColors(containerColor=p.fill,contentColor=p.onFill)
+}
+
 // Keep native ripple, minimum touch targets, disabled states, keyboard input and semantics.
 @Composable
 internal fun MotionButton(
     onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true,
-    colors: ButtonColors = ButtonDefaults.buttonColors(), contentPadding: PaddingValues = ButtonDefaults.ContentPadding,
+    colors: ButtonColors = actionColors(), contentPadding: PaddingValues = ButtonDefaults.ContentPadding,
     content: @Composable RowScope.() -> Unit
 ) {
     val source = remember { MutableInteractionSource() }
@@ -64,15 +70,16 @@ internal fun MotionFilledIconButton(
 @Composable
 internal fun MotionFilterChip(
     selected: Boolean, onClick: () -> Unit, label: @Composable () -> Unit,
-    modifier: Modifier = Modifier, enabled: Boolean = true, leadingIcon: (@Composable () -> Unit)? = null
+    modifier: Modifier = Modifier, enabled: Boolean = true, cue: Cue = Cue.Select, leadingIcon: (@Composable () -> Unit)? = null
 ) {
     val source = remember { MutableInteractionSource() }
     val feedback = rememberFeedback()
     val colors = MaterialTheme.colorScheme
-    FilterChip(selected, { feedback.play(Cue.Select); onClick() }, label, modifier.secretaryPress(source),
+    val p=colors.spectrum()
+    FilterChip(selected, { onClick(); feedback.play(cue) }, label, modifier.secretaryPress(source),
         enabled = enabled, shape = CircleShape, border = null,
         colors = FilterChipDefaults.filterChipColors(containerColor = colors.surfaceContainerHigh,
-            selectedContainerColor = colors.primary, selectedLabelColor = colors.onPrimary,
-            selectedLeadingIconColor = colors.onPrimary),
+            selectedContainerColor = p?.fill ?: colors.primary, selectedLabelColor = p?.onFill ?: colors.onPrimary,
+            selectedLeadingIconColor = p?.onFill ?: colors.onPrimary),
         leadingIcon = leadingIcon, interactionSource = source)
 }

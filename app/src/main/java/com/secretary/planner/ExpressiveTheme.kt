@@ -14,22 +14,48 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.unit.dp
 
+// Light and dark ink must work for small text. The much brighter spectrum is
+// for lighting, previews and filled controls with their own contrasting label.
 internal data class SecretaryPalette(
-    val id: String, val light: Color, val dark: Color, val companionLight: Color, val companionDark: Color
-)
+    val id:String, val light:Color, val dark:Color, val companionLight:Color, val companionDark:Color,
+    val fill:Color, val glow:Color, val highlight:Color
+) {
+    val onFill = if (fill.luminance() > .179f) Color.Black else Color.White
+}
+
+private fun palette(id:String, light:Long, dark:Long, secondary:Long, secondaryDark:Long,
+                    fill:Long, glow:Long, highlight:Long) =
+    SecretaryPalette(id, Color(light), Color(dark), Color(secondary), Color(secondaryDark),
+        Color(fill), Color(glow), Color(highlight))
+
+// Keep the original keys so existing settings, backups and widgets stay in sync.
 internal val secretaryPalettes = listOf(
-    SecretaryPalette("blue", Color(0xFF1556CF), Color(0xFFA5C8FF), Color(0xFF793EC0), Color(0xFFD1B5FF)),
-    SecretaryPalette("violet", Color(0xFF6834BD), Color(0xFFD0BCFF), Color(0xFFAC3468), Color(0xFFFFAEDA)),
-    SecretaryPalette("teal", Color(0xFF006B61), Color(0xFF75E2CB), Color(0xFF205BAA), Color(0xFF94CCFF)),
-    SecretaryPalette("rose", Color(0xFFAF3159), Color(0xFFFFB1C5), Color(0xFF984810), Color(0xFFFFC191)),
-    SecretaryPalette("graphite", Color(0xFF414B5C), Color(0xFFCCD5E8), Color(0xFF585378), Color(0xFFC9C5EE))
+    palette("blue",     0xFF1556CF,0xFFA5C8FF,0xFF793EC0,0xFFD1B5FF, 0xFF005BEE,0xFF673BFF,0xFF00C6FF),
+    palette("violet",   0xFF7040D9,0xFFC7A2FF,0xFFAE1681,0xFFFF85DF, 0xFF9054FF,0xFFE044FF,0xFF49E6FF),
+    palette("teal",     0xFF00746E,0xFF00F3D0,0xFF0066A0,0xFF26CFFF, 0xFF00E5C4,0xFF00ACEF,0xFF21FFE0),
+    palette("rose",     0xFFBB4700,0xFFFF9126,0xFFCE3000,0xFFFFBA21, 0xFFFF7200,0xFFFF4100,0xFFFFB000),
+    palette("sunrise",  0xFFC90063,0xFFFF64AD,0xFF9A5C00,0xFFFFD900, 0xFFFF3B95,0xFFFFD400,0xFFFF8D18),
+    palette("graphite", 0xFF525962,0xFFE1E7EF,0xFF60656E,0xFFB3C0CA, 0xFFC2CBD4,0xFF748291,0xFFF9FCFF),
+    palette("forest",   0xFF317509,0xFF98F646,0xFF006D42,0xFF29EE89, 0xFF8DEA22,0xFF00BC58,0xFFC9FF21),
+    palette("lava",     0xFFCE1326,0xFFFF594E,0xFFAD4100,0xFFFF962E, 0xFFE50927,0xFFFF6100,0xFFFFBC26),
+    palette("star",     0xFF3938CE,0xFF9899FF,0xFF8F5D00,0xFFFFDF51, 0xFF4537F5,0xFF8134FF,0xFFFFD745)
 )
-internal fun paletteName(id: String) = when(id) {
-    "blue" -> "Ocean"
-    "rose" -> "Sunset"
-    "violet" -> "Aurora"
-    "teal" -> "Lagoon"
-    else -> "Silver"
+internal fun paletteName(id:String) = when(id) {
+    "violet" -> tr("Aurora","オーロラ")
+    "teal" -> tr("Turquoise","ターコイズ")
+    "rose" -> tr("Sunset","夕焼け")
+    "sunrise" -> tr("Sunrise","朝焼け")
+    "graphite" -> tr("Silver","シルバー")
+    "forest" -> tr("Forest","森林")
+    "lava" -> tr("Lava","溶岩")
+    "star" -> tr("Star","星空")
+    else -> tr("Ocean","海")
+}
+
+// Read the scheme in this window (including previews and alarms). Wallpaper
+// schemes keep the system's own colors and contrast settings.
+internal fun ColorScheme.spectrum():SecretaryPalette? = secretaryPalettes.firstOrNull {
+    (primary==it.light && tertiary==it.companionLight) || (primary==it.dark && tertiary==it.companionDark)
 }
 
 internal fun secretaryScheme(dark: Boolean, id: String): ColorScheme {

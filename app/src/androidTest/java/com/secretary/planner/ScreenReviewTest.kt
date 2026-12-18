@@ -217,6 +217,21 @@ class ScreenReviewTest {
                 expect("Appearance")
                 assertFalse(device.hasObject(By.textContains("Ocean glass")))
                 picture("appearance")
+                val mid=device.displayWidth/2
+                val h=device.displayHeight
+                device.swipe(mid,h*4/5,mid,h/3,70)
+                device.waitForIdle()
+                tab("Sunrise")
+                expect("Touch feedback")
+                tab("Essential")
+                assertEquals("Essential",DeviceFeatures.prefs(context).getString("touchFeedback",null))
+                picture("appearance-sunrise")
+                tab("Full")
+                assertEquals("Full",DeviceFeatures.prefs(context).getString("touchFeedback",null))
+                assertEquals("sunrise",DeviceFeatures.prefs(context).getString("accent",null))
+                scenario.onActivity { appTheme="dark" }
+                picture("appearance-dark")
+                scenario.onActivity { appTheme="system"; dynamicPalette=savedDynamic; accentChoice=savedAccent }
                 icon("Back")
                 tab("Planning & focus")
                 expect("Add category")

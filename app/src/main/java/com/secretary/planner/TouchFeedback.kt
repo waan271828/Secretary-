@@ -95,19 +95,17 @@ internal fun TouchSlider(value: Float, onValueChange: (Float) -> Unit,
 @Composable
 internal fun FeedbackPreferences(prefs: SharedPreferences) {
     var mode by remember(prefs) { mutableStateOf(prefs.feedbackMode()) }
-    val feedback = rememberFeedback()
     Text(tr("Touch feedback","触覚フィードバック"), style=MaterialTheme.typography.titleMedium)
     FlowRow(horizontalArrangement=Arrangement.spacedBy(6.dp)) {
         FeedbackMode.entries.forEach { option ->
-            FilterChip(selected=mode == option, onClick={
+            MotionFilterChip(selected=mode == option, cue=Cue.Confirm, onClick={
                 prefs.edit().putString(key, option.name).apply()
                 mode = option
-                feedback.play(Cue.Confirm)
             }, label={ Text(when (option) {
                 FeedbackMode.Off -> tr("Off","オフ")
                 FeedbackMode.Essential -> tr("Essential","重要な操作")
                 FeedbackMode.Full -> tr("Full","すべて")
-            }) }, shape=androidx.compose.foundation.shape.CircleShape)
+            }) })
         }
     }
     Text(tr("Full adds ticks for tabs, filters and sliders. Follows Android touch settings.",

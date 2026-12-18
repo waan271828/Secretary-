@@ -92,7 +92,7 @@ Secretary keeps up to 14 verified daily snapshots on this device. The first read
 | AI workspace | Optional experimental ChatGPT sign-in, conversations, personal profile and reviewable planner and device actions. |
 | Google Sheets | Optional authenticated two-way synchronization, conflict review and CSV import. |
 | Widgets | Scrollable Today widget with shortcuts, completion and focus actions. |
-| Appearance | Five color palettes, light/dark/system modes, Android 12+ Material You dynamic colors and 12 selectable launcher icons in v0.18.1. |
+| Appearance | Nine color palettes, light/dark/system modes, Android 12+ Material You dynamic colors and 12 selectable launcher icons. |
 
 ## Design
 

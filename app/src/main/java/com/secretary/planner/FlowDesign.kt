@@ -24,6 +24,10 @@ import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.window.DialogWindowProvider
+import androidx.compose.ui.graphics.luminance
+import androidx.core.view.WindowCompat
 import java.time.LocalDate
 import java.time.LocalTime
 
@@ -140,10 +144,31 @@ internal val SecretaryTypography = Typography().let { base ->
  */
 @Suppress("UNUSED_PARAMETER")
 @Composable internal fun SecretaryPanel(onDismissRequest:()->Unit,title:@Composable ()->Unit,text:@Composable ()->Unit,confirmButton:@Composable ()->Unit,dismissButton:(@Composable ()->Unit)?=null,scrollContent:Boolean=true,actionsAtTop:Boolean=true){
- val viewport=(LocalConfiguration.current.screenHeightDp.dp-32.dp).coerceAtLeast(120.dp)
- Dialog(onDismissRequest=onDismissRequest,properties=DialogProperties(usePlatformDefaultWidth=false,decorFitsSystemWindows=true)){
+ val viewport=LocalConfiguration.current.screenHeightDp.dp.coerceAtLeast(120.dp)
+ Dialog(onDismissRequest=onDismissRequest,properties=DialogProperties(usePlatformDefaultWidth=false,decorFitsSystemWindows=false)){
+  // A dialog owns its own system bars. Paint to its edges, then inset only
+  // the controls. Otherwise the dimmed activity shows through at the top.
+  val view=LocalView.current
+  val panel=(view.parent as? DialogWindowProvider)?.window
+  val light=MaterialTheme.colorScheme.background.luminance()>.5f
+  SideEffect {
+   panel?.let { window ->
+    window.setDimAmount(0f)
+    @Suppress("DEPRECATION")
+    window.statusBarColor=android.graphics.Color.TRANSPARENT
+    @Suppress("DEPRECATION")
+    window.navigationBarColor=android.graphics.Color.TRANSPARENT
+    if(android.os.Build.VERSION.SDK_INT>=29) {
+     window.isStatusBarContrastEnforced=false
+     window.isNavigationBarContrastEnforced=false
+    }
+    val bars=WindowCompat.getInsetsController(window,view)
+    bars.isAppearanceLightStatusBars=light
+    bars.isAppearanceLightNavigationBars=light
+   }
+  }
   Surface(Modifier.fillMaxSize().colorWash().secretaryArrival(),color=Color.Transparent){
-   Column(Modifier.fillMaxWidth().heightIn(max=viewport).fillMaxHeight().safeDrawingPadding().imePadding().padding(horizontal=16.dp)){
+   Column(Modifier.fillMaxWidth().safeDrawingPadding().heightIn(max=viewport).fillMaxHeight().padding(horizontal=16.dp)){
     Row(Modifier.fillMaxWidth().padding(vertical=6.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)){
      MotionIconButton(onClick=onDismissRequest){Icon(SecretaryIcons.ArrowBack,tr("Back","戻る"))}
      Box(Modifier.weight(1f)){ProvideTextStyle(MaterialTheme.typography.titleLarge){title()}}

@@ -2,6 +2,12 @@
 
 Historical release notes below describe each release at its time, not current limitations.
 
+## v0.35.0 — Color and settings
+
+- Preview nine palettes in Appearance & language. Ocean returns alongside a brighter Aurora, Turquoise, orange Sunset, pink and gold Sunrise, reflective Silver, Forest, Lava and Star.
+- Existing Lagoon selections become Turquoise. Sunset and Silver keep their saved selections. Choosing any palette switches off wallpaper colors.
+- Full-screen panels extend behind the status bar with light or dark icons. Touch feedback now uses the same selected style as language and appearance.
+
 ## v0.34.0 — Focus and type
 
 - MiSans by Xiaomi throughout the interface with native fallback for missing characters.

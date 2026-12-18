@@ -31,20 +31,29 @@ internal fun Modifier.colorWash(featured:Boolean=false, animated:Boolean=ValueAn
     val c=MaterialTheme.colorScheme
     val dark=c.background.luminance()<.35f
     val phase=lightPhase(animated)
+    val p=c.spectrum()
     return drawWithCache {
         val w=size.width.coerceAtLeast(1f)
         val h=size.height.coerceAtLeast(1f)
         val radius=if(featured)w*.88f else minOf(w*1.24f,h*.78f,750.dp.toPx()).coerceAtLeast(1f)
-        val a=if(dark)lerp(c.primary,c.inversePrimary,.68f) else lerp(c.primary,Color.White,.22f)
-        val b=if(dark)lerp(c.tertiary,c.inversePrimary,.40f) else c.tertiary
-        val strength=if(featured) (if(dark).48f else .29f) else if(dark).60f else .36f
+        val a=p?.fill ?: c.primary
+        val b=p?.glow ?: c.tertiary
+        val flare=p?.highlight ?: c.secondary
+        val strength=when {
+            p?.id=="graphite" -> if(dark).28f else .33f
+            featured -> if(dark).37f else .31f
+            dark -> if(p?.id=="violet").60f else .52f
+            else -> .49f
+        }
+        val metal=if(p?.id=="graphite")Brush.linearGradient(silverBand(),
+            Offset(-w*.40f,h*.55f),Offset(w*1.38f,h*.90f)) else null
         fun cloud(color:Color,alpha:Float)=Brush.radialGradient(
             0f to color.copy(alpha),.48f to color.copy(alpha*.57f),1f to color.copy(0f),
             center=Offset.Zero,radius=radius)
         val primary=cloud(a,strength)
-        val soft=cloud(b,strength*.60f)
-        val haze=cloud(lerp(a,b,.55f), strength*.42f)
-        val beam=cloud(lerp(a,Color(0xff71dfff),.52f),strength*.95f)
+        val soft=cloud(b,strength*.78f)
+        val haze=cloud(b,if(dark).15f else .12f)
+        val beam=cloud(flare,strength*(if(p?.id=="star").36f else .96f))
         onDrawBehind {
             val t=phase.value
             drawRect(if(featured)c.surfaceContainerLow else c.background)
@@ -52,10 +61,16 @@ internal fun Modifier.colorWash(featured:Boolean=false, animated:Boolean=ValueAn
                 fun glow(brush:Brush,x:Float,y:Float,sx:Float,sy:Float) {
                     translate(x,y){scale(sx,sy,Offset.Zero){drawCircle(brush,radius,Offset.Zero)}}
                 }
+                if(metal!=null) {
+                    translate(w*.29f*sin(t),0f) {
+                        drawRect(metal,Offset(-w*.3f,0f),Size(w*1.6f,h),
+                            alpha=if(featured).24f else if(dark).18f else .32f)
+                    }
+                }
                 if(featured) {
                     glow(primary,w*(.68f+.38f*sin(t)),h*(.8f+.24f*cos(t)),.85f,.59f)
                     glow(soft,w*(.25f+.35f*cos(t)),h*(.91f+.19f*sin(t)),.77f,.59f)
-                    glow(beam,w*(.50f+.45f*sin(2*t)),h*1.02f,.63f,.18f)
+                    glow(beam,w*(.50f+.45f*sin(2*t)),h*1.02f,.63f,.22f)
                 } else {
                     // Keep light moving in the exposed gutters and upper third,
                     // even when the lower half is covered by a menu or keyboard.
@@ -63,6 +78,17 @@ internal fun Modifier.colorWash(featured:Boolean=false, animated:Boolean=ValueAn
                     glow(soft,w*(.56f+.53f*cos(t)),h*(.76f+.19f*sin(t)),.91f,.74f)
                     glow(primary,w*(.43f+.53f*sin(t)),h*(.90f+.12f*cos(t)),.94f,.73f)
                     glow(beam,w*(.5f+.5f*cos(2*t)),h*(.97f+.08f*sin(2*t)),.70f,.46f)
+                }
+                if(p?.id=="star") {
+                    // Fixed, sparse positions. Pulse brightness without moving through text.
+                    for(i in 1..(if(featured)7 else 19)){
+                        val x=w*((i*37)%101)/101f
+                        val y=h*(.32f+.67f*((i*29)%97)/97f)
+                        val alpha=(.44f+.29f*sin(t*2+i*2.17f))*(if(dark)1f else .7f)
+                        val star=if(i%3==0)flare else if(dark)Color.White else a
+                        if(i%4==0)drawStar(Offset(x,y),3.5.dp.toPx(),star.copy(alpha))
+                        else drawCircle(star.copy(alpha),1.dp.toPx(),Offset(x,y))
+                    }
                 }
             }
         }
@@ -83,6 +109,7 @@ internal fun Modifier.litInput(active:Boolean):Modifier {
     val dark=c.background.luminance()<.35f
     val phase=lightPhase()
     val focus by animateFloatAsState(if(active)1f else 0f,spring(.82f,440f),label="Field lift")
+    val p=c.spectrum()
     val shape=RoundedCornerShape(32.dp)
     return padding(horizontal=4.dp,vertical=5.dp).graphicsLayer {
         translationY=-focus*4.dp.toPx()
@@ -93,8 +120,8 @@ internal fun Modifier.litInput(active:Boolean):Modifier {
         .drawWithCache {
             val w=size.width.coerceAtLeast(1f)
             val h=size.height.coerceAtLeast(1f)
-            val glow=Brush.radialGradient(listOf(lerp(c.primary,Color.Cyan,.26f),c.primary.copy(.6f),
-                c.tertiary.copy(.15f),Color.Transparent),Offset.Zero,w*.72f)
+            val glow=Brush.radialGradient(listOf(p?.highlight ?: c.secondary,(p?.fill ?: c.primary).copy(.7f),
+                (p?.glow ?: c.tertiary).copy(.20f),Color.Transparent),Offset.Zero,w*.72f)
             val rim=Brush.verticalGradient(listOf(Color.White.copy(.10f),Color.Transparent,
                 c.primary.copy(.84f),Color.White.copy(.92f)))
             onDrawBehind {
@@ -123,9 +150,13 @@ internal fun Modifier.floatingField():Modifier {
 internal fun Prism(sizeDp:Int=42) {
     val c=MaterialTheme.colorScheme
     val t=lightPhase()
+    val p=c.spectrum()
+    val brush=remember(p,c) { Brush.sweepGradient(when {
+        p==null -> listOf(c.primary,c.secondary,c.tertiary,c.primary)
+        p.id=="graphite" -> silverBand()+silverBand().first()
+        else -> listOf(p.fill,p.highlight,p.glow,p.fill)
+    }) }
     Canvas(Modifier.size(sizeDp.dp)) {
-        val brush=Brush.sweepGradient(listOf(c.primary,lerp(c.primary,Color.Cyan,.55f),c.tertiary,
-            lerp(c.tertiary,Color(0xffffb55c),.54f),c.primary))
         val r=size.minDimension*.40f
         rotate(t.value*57.296f) {
             val path=Path()

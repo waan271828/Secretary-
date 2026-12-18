@@ -26,11 +26,20 @@ class ExpressiveTest {
         }
         for (dark in listOf(true,false)) for (p in secretaryPalettes) {
             val theme = secretaryScheme(dark, p.id)
-            val pairs = listOf(theme.primary to theme.onPrimary, theme.primaryContainer to theme.onPrimaryContainer,
+            assertEquals(p,theme.spectrum())
+            val pairs = listOf(p.fill to p.onFill, theme.tertiary to theme.onTertiary,
+                theme.tertiary to theme.background, theme.primary to theme.onPrimary, theme.primaryContainer to theme.onPrimaryContainer,
                 theme.tertiaryContainer to theme.onTertiaryContainer, theme.onSurface to theme.background,
                 theme.onSurfaceVariant to theme.surfaceContainerLow, theme.primary to theme.background)
             for ((a,b) in pairs) assertTrue("Poor contrast in ${p.id}, dark=$dark, $a vs $b", contrast(a,b) >= 4.5f)
         }
+    }
+
+    @Test fun savedAccentsAndNewPalettesRemainDistinct() {
+        assertEquals(setOf("blue","teal","rose","violet","graphite","forest","star","sunrise","lava"),
+            secretaryPalettes.map { it.id }.toSet())
+        assertEquals(9,secretaryPalettes.map { it.fill }.distinct().size)
+        assertEquals(secretaryPalettes.first(),secretaryScheme(false,"unknown").spectrum())
     }
 
     @Test fun hapticsRespectModesAndUseCompatibleEffects() {
