@@ -16,7 +16,7 @@ import java.time.LocalDate
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk=[35],application=CaptureTestApp::class,qualifiers="w411dp-h891dp")
 class AiNavigationTest {
-    @get:Rule val ui=createAndroidComposeRule<MainActivity>()
+    @get:Rule val ui=createAndroidComposeRule<androidx.activity.ComponentActivity>()
 
     @Test fun leavingChatKeepsRequestAndReviewAlive() = exerciseChat(false)
     @Test fun optedInEditsApplyOnceWhileAway() = exerciseChat(true)

@@ -41,7 +41,7 @@ class FocusChoicesTest {
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk=[35],application=CaptureTestApp::class,qualifiers="w360dp-h720dp")
 class FocusDisplayTest {
-    @get:Rule val ui=createAndroidComposeRule<MainActivity>()
+    @get:Rule val ui=createAndroidComposeRule<androidx.activity.ComponentActivity>()
 
     @Test fun fullscreenFitsThreeDigitsAndUsesSystemOrientation(){
         val activity=ui.activity
@@ -53,29 +53,16 @@ class FocusDisplayTest {
                 if(open)FocusDisplay(activity.window,timer){open=false}
             }
         }
-        ui.onNodeWithText("180:00").assertIsDisplayed()
         ui.onNodeWithContentDescription("Rotate display").assertDoesNotExist()
         ui.onNodeWithText("180:00").assertIsDisplayed()
         ui.onNodeWithContentDescription("Close").performClick()
         ui.onNodeWithText("180:00").assertDoesNotExist()
     }
 
-    @Test fun fullscreenReplacesTheFocusPage(){
-        ui.waitUntil(15000){ui.onAllNodesWithText("Focus").fetchSemanticsNodes().isNotEmpty()}
-        ui.onNodeWithText("Focus").performClick()
-        ui.onNodeWithContentDescription("Full screen").performClick()
-        ui.onNodeWithContentDescription("Focus options").assertDoesNotExist()
-        ui.onNodeWithContentDescription("Rotate display").assertDoesNotExist()
-        ui.onNodeWithContentDescription("Focus options").assertDoesNotExist()
-        ui.runOnUiThread{ui.activity.onBackPressedDispatcher.onBackPressed()}
-        ui.onNodeWithContentDescription("Full screen").assertIsDisplayed()
-    }
-
     @Test fun fullScreenStopwatchUsesItsTaskAndLeavesCountdownIdle() {
         val activity=ui.activity
         val timer=FocusTimer(activity)
         val session=OpenFocus(activity)
-        ui.waitUntil(15000){ui.onAllNodesWithText("Focus").fetchSemanticsNodes().isNotEmpty()}
         ui.runOnUiThread {
             activity.setContent {
                 FocusDisplay(activity.window,timer,session,"seminar","Read notes") {}
@@ -101,8 +88,6 @@ class FocusDisplayTest {
             Task(title="Review today",date=day),Task(title="Review missed",date=day.minusDays(1)))
         var result=""
         val activity=ui.activity
-        // Let the initial planner finish opening before replacing its composition.
-        ui.waitUntil(15000){ui.onAllNodesWithText("Focus").fetchSemanticsNodes().isNotEmpty()}
         ui.runOnUiThread{activity.setContent{FocusTaskPicker(tasks,"",{},{result=it})}}
         // A Dialog has a separate Android window. Its semantics can precede layout.
         ui.waitUntil(5000){ui.onNodeWithText("Today · 1").isDisplayed()}
@@ -114,5 +99,21 @@ class FocusDisplayTest {
         ui.onNodeWithText("Inbox").assertDoesNotExist()
         ui.onNodeWithText("Review today").performClick()
         ui.runOnIdle{assertEquals(tasks[2].id,result)}
+    }
+}
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk=[35],application=CaptureTestApp::class,qualifiers="w360dp-h720dp")
+class FocusNavigationTest {
+    @get:Rule val ui=createAndroidComposeRule<MainActivity>()
+
+    @Test fun fullscreenReplacesTheFocusPage(){
+        ui.waitUntil(15000){ui.onAllNodesWithText("Focus").fetchSemanticsNodes().isNotEmpty()}
+        ui.onNodeWithText("Focus").performClick()
+        ui.onNodeWithContentDescription("Full screen").performClick()
+        ui.onNodeWithContentDescription("Rotate display").assertDoesNotExist()
+        ui.onNodeWithContentDescription("Focus options").assertDoesNotExist()
+        ui.runOnUiThread{ui.activity.onBackPressedDispatcher.onBackPressed()}
+        ui.onNodeWithContentDescription("Full screen").assertIsDisplayed()
     }
 }
