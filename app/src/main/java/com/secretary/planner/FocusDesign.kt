@@ -75,7 +75,7 @@ internal fun focusStreak(today:LocalDate,minutes:(LocalDate)->Int):Int{
     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
         Row(Modifier.weight(1f),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
             Icon(SecretaryIcons.Timer,null,Modifier.size(24.dp),tint=c.primary)
-            Column{Text(tr("Today's focus","今日の集中"),style=MaterialTheme.typography.labelSmall,color=c.onSurfaceVariant);Text(if(mins>=60)String.format(Locale.ROOT,"%.1f h",mins/60.0)else minutesLabel(mins),style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.SemiBold)}
+            Column{Text(tr("Today's focus","今日の集中"),style=MaterialTheme.typography.labelSmall,color=c.onSurfaceVariant);Text(sleepLength(mins*60000L),style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.SemiBold)}
         }
         Box(Modifier.width(1.dp).height(32.dp).background(c.onSurface.copy(alpha=.12f)))
         Row(Modifier.weight(1f),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){

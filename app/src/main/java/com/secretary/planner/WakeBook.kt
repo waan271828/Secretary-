@@ -21,27 +21,36 @@ internal data class WakeState(
     val missed: Long = 0, val wake: Long = 0, val testAt: Long = 0
 ) {
     val next get() = (rules.map { it.next } + snooze).filter { it > 0 }.minOrNull() ?: 0L
+    // Test alarms share the single snooze slot. Never replace a pending wake-up.
+    fun canTest(now: Long) = ringing == 0L && snooze == 0L && (next == 0L || next > now + 30000)
     fun due(at: Long, now: Long, zone: ZoneId = ZoneId.systemDefault()): WakeState {
         if (at <= 0 || at != next || now < at) return this
         val stale = now - at >= RING_MS
         // On reboot, skip only expired events. A second alarm may still be
         // inside its delivery window even when the earliest one was missed.
         val cutoff = if (stale) now - RING_MS else now
+        // A delayed broadcast can cover both a test and a real alarm.
+        val realDue = rules.any { it.next in 1..cutoff && (!it.nap || it.next != testAt) } ||
+            (snooze in 1..cutoff && snooze != testAt)
+        val testing = at == testAt && !realDue
         return copy(
+            testAt = if (testAt <= cutoff && (stale || !testing)) 0 else testAt,
             rules = rules.filterNot { it.nap && it.next in 1..cutoff }.map {
                 if (it.next in 1..cutoff) it.after(cutoff,zone) else it
             },
             snooze = if (snooze <= cutoff) 0 else snooze,
             ringing = if (stale) ringing else at,
-            missed = if (stale && at!=testAt) at else 0
+            missed = if (testing) missed else if (stale) at else 0
         )
     }
     fun action(token: Long, command: String, now: Long): WakeState {
         if (token == 0L || ringing != token) return this
         return when (command) {
-            AWAKE -> copy(ringing=0,wake=if(token==testAt) wake else now,snooze=0,testAt=0)
+            AWAKE -> if (token == testAt) copy(ringing=0,testAt=0)
+                else copy(ringing=0,wake=now,snooze=0,testAt=0)
             SNOOZE -> copy(ringing=0,snooze=now + 300000,testAt=if(token==testAt) now+300000 else 0)
-            TIMEOUT -> copy(ringing=0,missed=if(token==testAt) 0 else token,testAt=0)
+            TIMEOUT -> copy(ringing=0,missed=if(token==testAt) missed else token,
+                testAt=if(testAt==snooze) testAt else 0)
             else -> this
         }
     }

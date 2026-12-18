@@ -256,7 +256,7 @@ internal fun SleepPanel(close: ()->Unit, morning: ()->Unit) {
             if(book.ringing>0) MotionButton({
                 c.startActivity(Intent(c,WakeActivity::class.java).setAction(RING))
             }){Text(tr("Open alarm","アラームを開く"))}
-            if(book.snooze>0)MotionTextButton({change{it.copy(snooze=0)}}){
+            if(book.snooze>0)MotionTextButton({change{it.copy(snooze=0,testAt=if(it.snooze==it.testAt)0L else it.testAt)}}){
                 Text(tr("Cancel snooze","スヌーズを解除")+" · "+book.snooze.clockLabel())
             }
             if(book.missed>0)MotionTextButton({change{it.copy(missed=0)}}){
@@ -335,9 +335,9 @@ internal fun SleepPanel(close: ()->Unit, morning: ()->Unit) {
             FilledTonalButton({
                 val end=System.currentTimeMillis()+10000
                 val rule=WakeRule(end.local().hour*60+end.local().minute,0,end,nap=true)
-                change{s->s.copy(rules=s.rules+rule,testAt=end)}
-            },enabled=ready && !active && book.ringing==0L && book.next !in 1..now+30000,modifier=Modifier.fillMaxWidth()){
-                Text(tr("Test alarm in 10 seconds","10秒後にテスト"))
+                change{s->if(s.canTest(end-10000)) s.copy(rules=s.rules+rule,testAt=end) else s}
+            },enabled=ready && !active && book.canTest(now),modifier=Modifier.fillMaxWidth()){
+                Text(if(book.snooze>0) tr("Snooze active","スヌーズ中") else tr("Test alarm in 10 seconds","10秒後にテスト"))
             }
             Text(tr("Last 7 days","過去7日間"),style=MaterialTheme.typography.titleLarge)
             SleepWeek(log,today)

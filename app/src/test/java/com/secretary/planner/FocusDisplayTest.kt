@@ -14,6 +14,21 @@ import java.time.LocalDate
 import java.time.LocalTime
 
 class FocusChoicesTest {
+    @Test fun transitionsFollowTheFinishedPhaseEvenWhenChosenManually(){
+        assertFalse(Phase.LONG.canAutoAdvance(0))
+        assertTrue(Phase.SHORT.canAutoAdvance(60000))
+        assertTrue(Phase.FOCUS.canAutoAdvance(0))
+        assertFalse(Phase.FOCUS.canAutoAdvance(60001))
+        assertFalse(Phase.SHORT.canAutoAdvance(-1))
+    }
+
+    @Test fun expiredSeriesAreHiddenButActiveRecurringTasksRemain(){
+        val day=LocalDate.of(2026,12,14)
+        val weekly=Task(title="Read",date=day.minusDays(8),repeat=Repeat.WEEKLY)
+        val expired=weekly.copy(id="expired",until=day.minusDays(1))
+        assertEquals(listOf(weekly),focusChoices(listOf(weekly,expired),day).map{it.task})
+    }
+
     @Test fun countdownAndStopwatchHaveStableFormats(){
         assertEquals("00:00",focusDigits(-1,false))
         assertEquals("180:00",focusDigits(10800,false))
@@ -97,6 +112,10 @@ class FocusDisplayTest {
         ui.onNodeWithText("No date · 1").assertIsDisplayed()
         ui.onNode(hasSetTextAction()).performTextInput("Review")
         ui.onNodeWithText("Inbox").assertDoesNotExist()
+        ui.onNode(hasSetTextAction()).performTextReplacement("No such task")
+        ui.onNodeWithText("Clear search").performClick()
+        ui.onNodeWithText("Inbox").assertIsDisplayed()
+        ui.onNode(hasSetTextAction()).performTextInput("Review")
         ui.onNodeWithText("Review today").performClick()
         ui.runOnIdle{assertEquals(tasks[2].id,result)}
     }

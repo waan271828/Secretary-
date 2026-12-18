@@ -55,6 +55,26 @@ class WakeTest {
         val again=snooze.due(snooze.next,snooze.next)
         assertEquals(10L,again.action(snooze.next,AWAKE,snooze.next+1).wake)
     }
+    @Test fun testsCannotDisplaceASnoozeOrEraseAnEarlierMiss() {
+        val now=at("2026-12-18T08:00")
+        val waiting=WakeState(snooze=now+300000)
+        assertFalse(waiting.canTest(now))
+        assertFalse(waiting.copy(testAt=waiting.snooze).canTest(now))
+        assertFalse(WakeState(listOf(WakeRule(480,0,now+30000))).canTest(now))
+        assertTrue(WakeState().canTest(now))
+        val test=WakeState(listOf(WakeRule(480,0,now,nap=true)),testAt=now,missed=12)
+        val live=test.due(now,now)
+        assertEquals(12L,live.action(now,TIMEOUT,now+RING_MS).missed)
+        assertEquals(12L,live.action(now,AWAKE,now+1).missed)
+        assertEquals(0L,test.due(now,now+RING_MS).testAt)
+    }
+    @Test fun realWakeWinsWhenAndroidDeliversBothAlarmsTogether() {
+        val t=at("2026-12-18T08:00")
+        val state=WakeState(listOf(WakeRule(480,0,t,nap=true),WakeRule(481,0,t+60000)),testAt=t)
+        val live=state.due(t,t+61000,zone)
+        assertEquals(0L,live.testAt)
+        assertEquals(t+62000,live.action(t,AWAKE,t+62000).wake)
+    }
     @Test fun bootAfterAnOlderMissStillDeliversARecentAlarm() {
         val at=at("2026-12-18T07:00")
         val next=at+3600000

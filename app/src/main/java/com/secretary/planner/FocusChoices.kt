@@ -20,6 +20,7 @@ internal fun focusChoices(tasks:List<Task>,today:LocalDate):List<FocusChoice> =
     tasks.mapNotNull{task->
         if(!task.isActionable() || task.extra.archived || task.reminder ||
             libraryCompleted(task) || task.skippedOneOff() || task.isDone(today))return@mapNotNull null
+        if(task.repeat!=Repeat.NONE && task.until?.isBefore(today)==true)return@mapNotNull null
         when {
             task.unscheduled -> FocusChoice(task,FocusGroup.UNDATED,null)
             task.occurs(today) -> FocusChoice(task,FocusGroup.TODAY,today)

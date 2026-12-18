@@ -35,6 +35,7 @@ import java.util.Locale
 import kotlin.math.ceil
 
 enum class Phase { FOCUS, SHORT, LONG }
+internal fun Phase.canAutoAdvance(delayMillis: Long) = this != Phase.LONG && delayMillis in 0..60000
 internal class FocusTimer(private val context:Context) {
  private val p=context.getSharedPreferences("secretary-focus",Context.MODE_PRIVATE)
  private val settings=DeviceFeatures.prefs(context)
@@ -79,6 +80,7 @@ internal class FocusTimer(private val context:Context) {
   DeviceFeatures.focusFinished(context,end,phase.name)
   val completedAt=java.time.Instant.ofEpochMilli(end).atZone(java.time.ZoneId.systemDefault()).toLocalDate()
   val deadline=end
+  val finishedPhase=phase
   val wasFocus=phase==Phase.FOCUS
   val kind=if(phase==Phase.FOCUS)ActivityKind.POMODORO else ActivityKind.BREAK
   activityLog.add(ActivityEntry("timer:"+end+":"+phase.name,completedAt,kind,(duration/60).toInt(),if(phase==Phase.FOCUS)taskId else "",end))
@@ -87,7 +89,7 @@ internal class FocusTimer(private val context:Context) {
    count++
    phase=if(count%cycle==0)Phase.LONG else Phase.SHORT
   }else phase=Phase.FOCUS
-  val auto=(wasFocus || count % cycle != 0) && settings.getBoolean("autoBreak",false) && DeviceFeatures.allowed(context) && System.currentTimeMillis()-deadline in 0..60000
+  val auto=finishedPhase.canAutoAdvance(System.currentTimeMillis()-deadline) && settings.getBoolean("autoBreak",false) && DeviceFeatures.allowed(context)
   end=if(auto)System.currentTimeMillis()+duration*1000 else 0
   if(wasFocus&&!auto){
    completedSession=taskId
@@ -197,7 +199,7 @@ internal fun Phase.display()=when(this){Phase.FOCUS->tr("Focus","集中");Phase.
       taskMenu=false
   })
   FocusSummary(timer,onStats)
-  Text(tr("Timer continues by saved deadline. Completion is recorded when the app is active or reopened.","保存した終了時刻に基づき計測を継続し、アプリ起動中または再起動時に完了を記録します。"),style=MaterialTheme.typography.bodySmall)
+  if(timer.running) Text(tr("You can leave this screen while the timer runs.","画面を閉じてもタイマーは続きます。"),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
  }
 }
 
@@ -249,7 +251,10 @@ internal fun Phase.display()=when(this){Phase.FOCUS->tr("Focus","集中");Phase.
  var query by rememberSaveable{mutableStateOf("")}
  val today=LocalDate.now()
  val choices=remember(tasks,today){focusChoices(tasks,today)}
- val groups=choices.filter{it.task.displayTitle().contains(query.trim(),true)||it.task.title.contains(query.trim(),true)}.groupBy{it.group}
+ val term=query.trim()
+ val groups=remember(choices,term,appLanguage){
+  choices.filter{it.task.displayTitle().contains(term,true)||it.task.title.contains(term,true)}.groupBy{it.group}
+ }
  SecretaryPanel(onDismissRequest=dismiss,title={Text(tr("Choose task","タスクを選択"))},confirmButton={
   MotionTextButton(onClick=dismiss){Text(tr("Close","閉じる"))}
  },scrollContent=false,text={
@@ -260,22 +265,32 @@ internal fun Phase.display()=when(this){Phase.FOCUS->tr("Focus","集中");Phase.
       else if(selected.isNotEmpty())MotionTextButton({choose("")}){Text(tr("No task","タスクなし"))}})
    key(query){
     LazyColumn(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(6.dp)){
-     if(groups.isEmpty())item{Text(tr("No matching tasks","該当するタスクはありません"))}
+     if(groups.isEmpty())item{
+      Column(Modifier.fillMaxWidth().padding(vertical=24.dp),horizontalAlignment=Alignment.CenterHorizontally){
+       Icon(SecretaryIcons.ListAlt,null,tint=MaterialTheme.colorScheme.onSurfaceVariant)
+       Spacer(Modifier.height(8.dp))
+       Text(if(term.isEmpty())tr("No tasks available","選択できるタスクはありません") else tr("No matching tasks","該当するタスクはありません"),
+        style=MaterialTheme.typography.titleMedium)
+       if(term.isNotEmpty()) MotionTextButton({query=""}){Text(tr("Clear search","検索をクリア"))}
+      }
+     }
      groups.forEach{(group,rows)->
       item{Text(group.label()+" · "+rows.size,Modifier.padding(top=8.dp,start=6.dp),
        style=MaterialTheme.typography.titleSmall,color=MaterialTheme.colorScheme.primary)}
       items(rows,key={it.task.id}){row->
        val task=row.task
-       Surface(onClick={choose(task.id)},shape=RoundedCornerShape(22.dp),color=MaterialTheme.colorScheme.surfaceContainerLow){
+       Surface(selected=task.id==selected,onClick={choose(task.id)},shape=RoundedCornerShape(22.dp),
+        color=if(task.id==selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainerLow){
         Row(Modifier.fillMaxWidth().padding(14.dp),verticalAlignment=Alignment.CenterVertically){
-         Text(task.displayTitle(),Modifier.weight(1f))
+         Text(task.displayTitle(),Modifier.weight(1f).padding(end=8.dp),maxLines=2,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis)
          val detail=when(group){
           FocusGroup.TODAY->task.time?.toString()?.take(5)
-          FocusGroup.OVERDUE,FocusGroup.LATER->row.date?.toString()
+          FocusGroup.OVERDUE,FocusGroup.LATER->row.date?.format(java.time.format.DateTimeFormatter
+              .ofLocalizedDate(java.time.format.FormatStyle.SHORT).withLocale(Locale.forLanguageTag(appLanguage)))
           else->null
          }
          if(detail!=null)Text(detail,Modifier.padding(start=8.dp),style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
-         if(task.id==selected)Icon(SecretaryIcons.Check,null)
+         if(task.id==selected)Icon(SecretaryIcons.Check,null,Modifier.padding(start=6.dp),tint=MaterialTheme.colorScheme.primary)
         }
        }
       }
