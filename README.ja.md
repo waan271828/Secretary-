@@ -1,11 +1,22 @@
 <p align="center">
-  <img src="app/src/main/res/drawable-nodpi/secretary_icon_0.png" width="112" alt="Secretary logo">
+  <img src="app/src/main/res/drawable-nodpi/secretary_icon_1.png" width="88" alt="Secretary logo">
 </p>
 <h1 align="center">Secretary</h1>
-<p align="center">Android 向け個人プランナー。毎日の予定を整理し、集中して目標へ進む。</p>
+<p align="center">一日の予定を立て、一つの作業に集中し、一週間を振り返る。基本機能はオフラインでも使えます。</p>
 <p align="center"><a href="README.md">English</a> · <a href="README.zh-CN.md">简体中文</a> · <a href="README.ja.md">日本語</a> · <a href="README.ru.md">Русский</a></p>
 
-> 0.33.0 では動くグラデーションとタスク完了アニメーション、睡眠記録とアラームを追加しました。今日のアラームアイコンから通知・正確なアラーム・全画面表示を許可し、10秒後のテストを実行してください。就寝時に計測を始め、「起きました」を押すと、起床時刻を記録し、振り返りと予定作成に進みます。睡眠は推定で、後から編集できます。
+<p align="center"><strong><a href="https://github.com/waan271828/Secretary-/releases/latest">APK をダウンロード</a></strong> · Android 8.0+</p>
+
+<p align="center">
+  <img src="docs/screens/today.png" width="23%" alt="今日の予定（ダークモード）">
+  <img src="docs/screens/calendar.png" width="23%" alt="カレンダー">
+  <img src="docs/screens/ambient.png" width="23%" alt="全画面の休憩タイマー">
+  <img src="docs/screens/appearance-sunrise.png" width="23%" alt="配色の選択">
+</p>
+
+## 睡眠とアラーム
+
+今日のアラームアイコンから通知・正確なアラーム・全画面表示を許可し、10秒後のテストを実行してください。就寝時に計測を始め、「起きました」を押すと、起床時刻を記録し、振り返りと予定作成に進みます。睡眠は推定で、後から編集できます。
 
 ## 主な機能
 
@@ -16,17 +27,15 @@
 - **AI ワークスペース：** 任意の実験的な ChatGPT ログイン、会話、プロフィール、確認可能なタスク提案。
 - **Google Sheets：** 任意の認証付き双方向同期、競合の確認、CSV インポート。
 - **ウィジェット：** スクロール可能な今日のタスクとショートカット。
-- **外観：** 5 種類の配色、ライト・ダーク・システム設定、Android 12 以降の Material You ダイナミックカラー、v0.18.1 の 12 種類のアイコン。
+- **外観：** 9 種類の配色、ライト・ダーク・システム設定、Android 12 以降の壁紙に合わせた配色と 12 種類のアイコン。
 
 ## デザイン
 
-Orbit Flow は円形グラデーションタイマー、丸みのあるタスクカード、フローティングナビゲーションを組み合わせています。配色とアプリアイコンは個別に選べます。
-
-<!-- SCREENSHOTS -->
+ポモドーロとストップウォッチを切り替えられます。全画面の時計は端末の回転設定に従います。配色とアプリアイコンは個別に選べます。
 
 ## ダウンロード
 
-[GitHub Actions](https://github.com/waan271828/Secretary-/actions) で成功した Build Secretary APK を選択し、`Secretary-release-apk` をダウンロード・展開して `app-release.apk` をインストールしてください。Android 8.0 以上が必要です。ダウンロードにはリポジトリへのアクセス権が必要な場合があります。署名証明書が同じ場合は上書き更新できます。アンインストールや証明書変更前にはバックアップしてください。
+[最新リリース](https://github.com/waan271828/Secretary-/releases/latest) の **Assets** から **.apk** をダウンロードし、Android 8.0 以降の端末で開きます。更新前にアプリの外に JSON バックアップを保存し、上書きインストールしてください。署名が一致しない場合は、バックアップを確認するまでアプリを削除しないでください。
 
 ## ビルド
 
@@ -39,8 +48,8 @@ gradle :app:testDebugUnitTest
 
 ## プライバシーと制限
 
-基本データは端末に保存され、JSON バックアップに対応します。タイマー履歴と暗号化された AI 会話は別に保存されます。オンライン連携は任意です。AI には選択したデータのみが送信され、タスク変更は確認が必要です。ChatGPT ログインは実験的機能です。同期競合は手動で解決し、バックグラウンド同期や通知は Android の権限や電池設定に依存します。
+基本機能はアカウントなしで使えます。JSON は暗号化されていないので安全に保管してください。AI には選択した情報が送信されます。初期設定ではタスクの変更に確認が必要です。ChatGPT ログインは実験的な機能です。Google Sheets 連携は任意です。アラームの権限を確認し、事前にテストしてください。
 
-アプリの UI は現在英語と日本語に対応しています。中国語とロシア語はドキュメントの翻訳です。
+日本語、英語、ロシア語、中国語（簡体字・繁体字）、スペイン語、フランス語、ポルトガル語に対応しています。一部の表示は英語です。
 
 [変更履歴](CHANGELOG.md) · [Google Sheets 設定](integration/google-apps-script/README.md) · [問題報告](https://github.com/waan271828/Secretary-/issues)

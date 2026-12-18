@@ -2,6 +2,14 @@
 
 Historical release notes below describe each release at its time, not current limitations.
 
+## v1.0.0 — First stable Android release
+
+- Download a signed APK and its SHA-256 checksum from [GitHub Releases](https://github.com/waan271828/Secretary-/releases/tag/v1.0.0).
+- Test alarms respect pending snoozes and missed alarms. Real alarms take priority if the system delivers both together.
+- Automatic transitions now follow the phase you completed, including manually selected breaks.
+- Focus shows exact time totals, highlights the selected task, formats dates in your language and filters out expired series with a past end date.
+- See the [release notes](docs/releases/1.0.0.md) and [user guide](docs/guide.md) for setup and upgrade instructions.
+
 ## v0.35.0 — Color and settings
 
 - Preview nine palettes in Appearance & language. Ocean returns alongside a brighter Aurora, Turquoise, orange Sunset, pink and gold Sunrise, reflective Silver, Forest, Lava and Star.
