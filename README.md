@@ -96,7 +96,9 @@ Secretary keeps up to 14 verified daily snapshots on this device. The first read
 
 ## Design
 
-The interface uses bundled [Manrope](https://github.com/googlefonts/manrope) typography (SIL Open Font License 1.1; Android fallback for unsupported characters) and shared spring-based motion. The Orbit Flow interface combines a circular gradient timer, rounded task cards and floating navigation. Users can choose the visual style independently of their launcher icon.
+Secretary uses MiSans by Xiaomi for the app interface and falls back to Android for missing glyphs. The build retrieves the original variable font at a pinned revision and verifies its SHA-256 digest. The installed application works offline. See the [MiSans license](https://hyperos.mi.com/font/en/download/).
+
+Focus uses a wide, animated progress line. Tap the expand icon for a black full-screen view of the countdown or a selected stopwatch task. Android controls rotation. The controls dim while running, and a tap on the background restores their brightness. Choose the sliders icon to adjust durations and focus options.
 
 <!-- SCREENSHOTS: add verified, privacy-safe device captures here. -->
 

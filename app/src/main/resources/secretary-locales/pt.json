@@ -555,7 +555,7 @@
   "Restore backup?": "Restaurar o backup?",
   "Restore default icon": "Restaurar o ícone padrão",
   "Restore the previous tasks and remove tasks created by that batch. Undo is refused if affected tasks changed or are active.": "Restaure as tarefas anteriores e remova as tarefas criadas por esse lote. Desfazer é recusado se as tarefas afetadas forem alteradas ou estiverem ativas.",
-  "Resume": "Continuar",
+  "Resume": "Retomar",
   "Retry model connection": "Repetir a ligação ao modelo",
   "Retry saving": "Repetir a gravação",
   "Review": "Revisão",
@@ -880,5 +880,11 @@
   "Daily rhythm": "Ritmo diário",
   "Habits & routines": "Hábitos e rotinas",
   "Progress": "Progresso",
-  "Daily review": "Resumo do dia"
+  "Daily review": "Resumo do dia",
+  "Focus options": "Opções de foco",
+  "Full screen": "Tela cheia",
+  "Stopwatch": "Cronômetro",
+  "Finish & log": "Terminar e registrar",
+  "Show controls": "Mostrar controles",
+  "Play": "Iniciar"
 }

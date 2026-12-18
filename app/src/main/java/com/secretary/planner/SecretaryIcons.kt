@@ -105,5 +105,5 @@ internal object SecretaryIcons {
     val Tune by glyph("Tune","M3 7 H6 M11 7 H21 M13 17 H3 M18 17 H21 M8.5 4.5 A2.5 2.5 0 1 1 8.5 9.5 A2.5 2.5 0 1 1 8.5 4.5 M15.5 14.5 A2.5 2.5 0 1 1 15.5 19.5 A2.5 2.5 0 1 1 15.5 14.5")
     val Widgets by glyph("Widgets","M3 6 Q3 3 6 3 H7 Q10 3 10 6 V7 Q10 10 7 10 H6 Q3 10 3 7 Z M14 6.5 A3.5 3.5 0 1 1 21 6.5 A3.5 3.5 0 1 1 14 6.5 M3 17.5 A3.5 3.5 0 1 1 10 17.5 A3.5 3.5 0 1 1 3 17.5 M14 17 Q14 14 17 14 H18 Q21 14 21 17 V18 Q21 21 18 21 H17 Q14 21 14 18 Z")
     val WbSunny by glyph("WbSunny","M12 7 A5 5 0 1 1 12 17 A5 5 0 1 1 12 7 M12 2 V3.5 M12 20.5 V22 M2 12 H3.5 M20.5 12 H22 M5 5 L6 6 M18 18 L19 19 M5 19 L6 18 M18 6 L19 5")
-    val ScreenRotation by glyph("ScreenRotation","M3 14 Q3 20 10 21 M21 10 Q21 4 14 3 M4 8 L8 4 Q9 3 10 4 L20 14 Q21 15 20 16 L16 20 Q15 21 14 20 L4 10 Q3 9 4 8 Z")
+    val Fullscreen by glyph("Fullscreen","M3 9 V6 Q3 3 6 3 H9 M15 3 H18 Q21 3 21 6 V9 M21 15 V18 Q21 21 18 21 H15 M9 21 H6 Q3 21 3 18 V15")
 }

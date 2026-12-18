@@ -1,6 +1,6 @@
 package com.secretary.planner
 import androidx.compose.animation.core.*
-import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
@@ -60,30 +60,6 @@ import java.util.Locale
     Column(Modifier.fillMaxWidth().lightPool().padding(16.dp),
         verticalArrangement=Arrangement.spacedBy(12.dp),content=content)
 }
-@Composable private fun FocusRing(timer:FocusTimer,running:Boolean,onPlay:()->Unit,enabled:Boolean,modifier:Modifier=Modifier,openEnded:Boolean=false){
-    val c=MaterialTheme.colorScheme
-    val feedback = rememberFeedback()
-    val progress = if (openEnded) null else focusProgress(timer)
-    val active by animateFloatAsState(if (running) 1f else 0f, travel(), label="Ring weight")
-    val colors=remember(c.primary,c.tertiary){listOf(c.primary,c.tertiary,lerp(c.primary,c.tertiary,.4f),c.primary)}
-    Box(modifier.aspectRatio(1f),contentAlignment=Alignment.Center){
-        Canvas(Modifier.fillMaxSize()){
-            val stroke=(8f + active * 1.5f).dp.toPx()
-            val diameter=(size.minDimension-28.dp.toPx()).coerceAtLeast(1f)
-            val origin=Offset((size.width-diameter)/2,(size.height-diameter)/2)
-            val sweep=(progress?.value ?: 1f).coerceIn(0f,1f)*360f
-            drawArc(c.onSurface.copy(alpha=.12f),-90f,360f,false,origin,Size(diameter,diameter),style=Stroke(stroke,cap=StrokeCap.Round))
-            if(sweep>0f){
-                val gradient=Brush.sweepGradient(colors,center=center)
-                drawArc(gradient,-90f,sweep,false,origin,Size(diameter,diameter),style=Stroke(stroke,cap=StrokeCap.Round))
-            }
-        }
-        val interaction=remember{MutableInteractionSource()}
-        IconButton(onClick={feedback.play(if(running) Cue.Stop else Cue.Start);onPlay()},enabled=enabled,interactionSource=interaction,modifier=Modifier.size(56.dp).secretaryPress(interaction).background(c.primary,RoundedCornerShape(50))){
-            SecretaryPlayIcon(running,Modifier.size(34.dp),tint=if(enabled)c.onPrimary else c.onPrimary.copy(alpha=.38f),playLabel=tr("Play","開始"))
-        }
-    }
-}
 internal fun focusStreak(today:LocalDate,minutes:(LocalDate)->Int):Int{
     var date=if(minutes(today)>0)today else today.minusDays(1)
     var count=0
@@ -109,77 +85,82 @@ internal fun focusStreak(today:LocalDate,minutes:(LocalDate)->Int):Int{
         }
     }
 }
-@Composable private fun phaseName(phase:Phase)=when(phase){Phase.FOCUS->tr("Focus","集中");Phase.SHORT->tr("Short break","短い休憩");Phase.LONG->tr("Long break","長い休憩")}
-@Composable private fun ClockLabel(value:String, maxSize:Int) {
-    val measurer = androidx.compose.ui.text.rememberTextMeasurer()
-    val style = MaterialTheme.typography.headlineLarge.copy(fontFeatureSettings="tnum",fontSize=maxSize.sp,
-        letterSpacing=(-.6).sp,fontWeight=FontWeight.Medium)
-    BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val sample=remember(value.length,style,measurer) { measurer.measure(value.map { if(it.isDigit()) '8' else it }.joinToString(""),style,softWrap=false).size.width }
-        val scale=(constraints.maxWidth.toFloat()/sample.coerceAtLeast(1)).coerceIn(.2f,1f)
-        Text(value,style=style,fontSize=(maxSize*scale).sp,maxLines=1,softWrap=false)
-    }
-}
-
-@Composable internal fun TimerDashboard(timer:FocusTimer,title:String?,onPlay:()->Unit,onStats:(()->Unit)?=null){
+@Composable internal fun TimerDashboard(timer:FocusTimer,title:String?,chooseTask:()->Unit,onStats:()->Unit) {
     val c=MaterialTheme.colorScheme
     val feedback=rememberFeedback()
-    val idle=!timer.running&&timer.remaining==timer.duration
-    var phaseMenu by remember{mutableStateOf(false)}
-    FocusSurface{
-        Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
-            Box{
-                TonalAction({phaseMenu=true},enabled=idle,contentPadding=PaddingValues(horizontal=8.dp,vertical=6.dp)){
-                    Icon(SecretaryIcons.CenterFocusStrong,null,Modifier.size(18.dp));Spacer(Modifier.width(4.dp));Text(phaseName(timer.phase),maxLines=1);Icon(SecretaryIcons.ExpandMore,null,Modifier.size(18.dp))
+    val idle=!timer.running && timer.remaining==timer.duration
+    var phaseMenu by remember { mutableStateOf(false) }
+    val accent=if(timer.phase==Phase.FOCUS)c.primary else c.tertiary
+    FocusSurface {
+        Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
+            Box {
+                MotionTextButton({phaseMenu=true},enabled=idle,contentPadding=PaddingValues(horizontal=6.dp)){
+                    Icon(if(timer.phase==Phase.FOCUS)SecretaryIcons.CenterFocusStrong else SecretaryIcons.Coffee,
+                        null,Modifier.size(18.dp),tint=accent)
+                    Spacer(Modifier.width(6.dp))
+                    Text(timer.phase.display(),color=c.onSurface,style=MaterialTheme.typography.titleSmall)
+                    if(idle) Icon(SecretaryIcons.ExpandMore,null,Modifier.size(18.dp))
                 }
-                DropdownMenu(expanded=phaseMenu,onDismissRequest={phaseMenu=false}){Phase.entries.forEach{phase->DropdownMenuItem(text={Text(phaseName(phase))},onClick={if(idle)timer.select(phase);phaseMenu=false})}}
-            }
-            Spacer(Modifier.weight(1f))
-            TonalIcon({feedback.play(Cue.Undo);timer.reset()}){Icon(SecretaryIcons.Replay,tr("Reset","リセット"))}
-            Spacer(Modifier.width(6.dp))
-            TonalIcon({feedback.play(Cue.Select);timer.skip()}){Icon(SecretaryIcons.SkipNext,tr("Skip phase","フェーズをスキップ"))}
-        }
-        Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(4.dp)){
-            Column(Modifier.weight(1.03f),verticalArrangement=Arrangement.spacedBy(7.dp)){
-                ClockLabel(String.format(Locale.ROOT,"%02d:%02d",timer.remaining/60,timer.remaining%60),42)
-                Text(tr("Sessions: ","セッション：")+timer.count,style=MaterialTheme.typography.bodySmall,color=c.onSurfaceVariant)
-                title?.takeIf{it.isNotBlank()}?.let{Text(it,maxLines=2,overflow=TextOverflow.Ellipsis,style=MaterialTheme.typography.bodySmall)}
-            }
-            FocusRing(timer,timer.running,onPlay,true,Modifier.weight(.97f).heightIn(max=170.dp))
-        }
-        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
-            val presets=listOf(Triple(tr("Focus","集中"),timer.focus,SecretaryIcons.CenterFocusStrong),Triple(tr("Rest","休憩"),if(timer.phase==Phase.LONG)timer.long else timer.short,SecretaryIcons.Coffee))
-            presets.forEachIndexed{index,(name,minutes,icon)->
-                val selected=if(index==1)timer.phase!=Phase.FOCUS else timer.phase==Phase.FOCUS
-                val shape=RoundedCornerShape(17.dp)
-                val source=remember { MutableInteractionSource() }
-                Surface(interactionSource=source,onClick={if(idle){if(!selected)feedback.play(Cue.Select);if(index==1){if(timer.phase==Phase.FOCUS)timer.select(Phase.SHORT)}else timer.select(Phase.FOCUS)}},enabled=idle,modifier=Modifier.weight(1f).secretaryPress(source).tonalSurface(shape,highlighted=selected),shape=shape,color=Color.Transparent){
-                    Row(Modifier.fillMaxWidth().padding(vertical=11.dp,horizontal=10.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(9.dp)){
-                        Icon(icon,null,Modifier.size(21.dp),tint=if(selected)c.primary else c.onSurfaceVariant)
-                        Column{Text(name,style=MaterialTheme.typography.titleSmall,maxLines=1);Text(minutesLabel(minutes),style=MaterialTheme.typography.labelSmall,color=c.onSurfaceVariant,maxLines=1)}
+                DropdownMenu(phaseMenu,{phaseMenu=false}){
+                    Phase.entries.forEach{phase->
+                        val minutes=when(phase){Phase.FOCUS->timer.focus;Phase.SHORT->timer.short;Phase.LONG->timer.long}
+                        DropdownMenuItem(text={Text(phase.display()+"  ·  "+minutesLabel(minutes))},
+                            leadingIcon={if(timer.phase==phase)Icon(SecretaryIcons.Check,null)},
+                            onClick={if(idle)timer.select(phase);phaseMenu=false})
                     }
                 }
             }
+            Text(tr("Sessions: ","セッション：")+timer.count,Modifier.weight(1f),
+                style=MaterialTheme.typography.labelMedium,color=c.onSurfaceVariant,
+                textAlign=androidx.compose.ui.text.style.TextAlign.End,maxLines=1,overflow=TextOverflow.Ellipsis)
+        }
+        Column(horizontalAlignment=Alignment.CenterHorizontally) {
+            ClockLabel(focusDigits(timer.remaining,false),84,SolidColor(c.onSurface))
+            FocusHorizon(timer,false,timer.running,accent,c.tertiary,Modifier.fillMaxWidth(.90f).height(38.dp))
+        }
+        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(10.dp),
+            verticalAlignment=Alignment.CenterVertically){
+            TonalIcon({feedback.play(Cue.Undo);timer.reset()}){Icon(SecretaryIcons.Replay,tr("Reset","リセット"))}
+            FocusPlay(timer.running,!idle,{timer.startPause()},Modifier.weight(1f))
+            TonalIcon({feedback.play(Cue.Select);timer.skip()}){Icon(SecretaryIcons.SkipNext,tr("Skip phase","フェーズをスキップ"))}
+        }
+        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).clickable(enabled=idle,onClick=chooseTask)
+            .heightIn(min=48.dp).padding(horizontal=10.dp),verticalAlignment=Alignment.CenterVertically,
+            horizontalArrangement=Arrangement.spacedBy(10.dp)){
+            Icon(SecretaryIcons.ListAlt,null,Modifier.size(19.dp),tint=accent)
+            Text(title?.takeIf{it.isNotBlank()} ?: tr("Choose task (optional)","タスクを選択（任意）"),
+                Modifier.weight(1f),style=MaterialTheme.typography.bodyMedium,maxLines=2,overflow=TextOverflow.Ellipsis)
+            if(idle)Icon(SecretaryIcons.ChevronRight,null,Modifier.size(18.dp),tint=c.onSurfaceVariant)
+        }
+        if(!idle) MotionTextButton({timer.finishEarly()},modifier=Modifier.align(Alignment.CenterHorizontally)){
+            Text(tr("Finish & log","終了して記録"))
         }
         FocusMetrics(timer,onStats)
     }
 }
-@Composable internal fun OpenFocusDashboard(session:OpenFocus,timer:FocusTimer,task:Task?,day:LocalDate,activeTitle:String?=null,onStats:(()->Unit)?=null){
-    val feedback=rememberFeedback()
-    val seconds=session.elapsed
+
+@Composable internal fun OpenFocusDashboard(session:OpenFocus,timer:FocusTimer,task:Task?,day:LocalDate,
+    activeTitle:String?=null,onStats:(()->Unit)?=null,choose:()->Unit) {
     val c=MaterialTheme.colorScheme
-    FocusSurface{
-        Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(7.dp)){Icon(SecretaryIcons.CenterFocusStrong,null,tint=c.primary);Text(tr("Open focus","自由集中"),style=MaterialTheme.typography.titleMedium)}
-        Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)){
-            Column(Modifier.weight(1.03f),verticalArrangement=Arrangement.spacedBy(8.dp)){
-                ClockLabel(String.format(Locale.ROOT,"%02d:%02d:%02d",seconds/3600,(seconds/60)%60,seconds%60),30)
-                Text(activeTitle?:task?.displayTitle()?:tr("Choose a day priority first","優先事項を選択してください"),style=MaterialTheme.typography.bodyMedium,maxLines=3,overflow=TextOverflow.Ellipsis)
-            }
-            FocusRing(timer,session.running,{if(session.active)session.toggle()else task?.let{session.start(it.id,day)}},session.active||(!timer.running&&timer.remaining==timer.duration&&task!=null),Modifier.weight(.97f).heightIn(max=170.dp),openEnded=true)
+    val feedback=rememberFeedback()
+    FocusSurface {
+        Text(activeTitle?:task?.displayTitle()?:tr("Choose a day priority first","優先事項を選択してください"),
+            Modifier.fillMaxWidth(),style=MaterialTheme.typography.titleMedium,maxLines=2,overflow=TextOverflow.Ellipsis,
+            textAlign=androidx.compose.ui.text.style.TextAlign.Center)
+        Column(horizontalAlignment=Alignment.CenterHorizontally) {
+            ClockLabel(focusDigits(session.elapsed,true),68,SolidColor(c.onSurface))
+            FocusHorizon(timer,true,session.running,c.primary,c.tertiary,Modifier.fillMaxWidth(.90f).height(38.dp))
         }
-        if(session.active)TonalAction({session.finish(timer);feedback.play(Cue.Confirm)},Modifier.fillMaxWidth()){Text(tr("Finish & record focus time","終了して集中時間を記録"))}
-        else if(timer.running||timer.remaining!=timer.duration)Text(tr("Finish or reset the Pomodoro timer first.","先にポモドーロを終了またはリセットしてください。"),style=MaterialTheme.typography.bodySmall)
-        Text(tr("No countdown. Take breaks and finish when you need to.","時間制限なし。休憩を取り、必要に応じて終了してください。"),style=MaterialTheme.typography.bodySmall,color=c.onSurfaceVariant)
+        if(session.active || task!=null) {
+            FocusPlay(session.running,session.active,
+                {if(session.active)session.toggle()else task?.let{session.start(it.id,day)}},
+                Modifier.fillMaxWidth(),enabled=session.active||(!timer.running&&timer.remaining==timer.duration))
+        }
+        if(session.active)TonalAction({session.finish(timer);feedback.play(Cue.Confirm)},Modifier.fillMaxWidth()){
+            Text(tr("Finish & record focus time","終了して集中時間を記録"))
+        } else if(task!=null) MotionTextButton(choose,Modifier.align(Alignment.CenterHorizontally)){
+            Text(tr("Choose priorities","優先事項を選択"))
+        }
         FocusMetrics(timer,onStats)
     }
 }

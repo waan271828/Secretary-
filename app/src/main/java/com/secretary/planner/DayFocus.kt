@@ -83,14 +83,18 @@ internal class OpenFocus(private val context:Context){
 
 @Composable internal fun PriorityFocus(
     session: OpenFocus, timer: FocusTimer, day: LocalDate, eligible: List<Task>,
-    ids: List<String>, activeTitle: String?, choose: (List<String>) -> Unit, onStats: () -> Unit
+    ids: List<String>, activeTitle: String?, choose: (List<String>) -> Unit, onStats: () -> Unit,
+    categories:List<TaskCategory>, priorityMode:Boolean, expand:(String)->Unit
 ) {
     val priorities = ids.mapNotNull { id -> eligible.find { it.id==id } }.take(2)
-    var selectedId by remember(ids) { mutableStateOf<String?>(null) }
+    var selectedId by androidx.compose.runtime.saveable.rememberSaveable(ids) { mutableStateOf<String?>(null) }
     var picking by remember { mutableStateOf(false) }
     val selected = priorities.find { it.id==selectedId } ?: priorities.firstOrNull()
     Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(14.dp)) {
-        Text(tr("Day focus","一日集中"),style=MaterialTheme.typography.headlineMedium,fontWeight=FontWeight.Bold)
+        val id=if(session.active)session.taskId else selected?.id
+        FocusHeader(timer,categories,if(priorityMode)tr("Day focus","一日集中") else tr("Stopwatch","ストップウォッチ"),id!=null) {
+            id?.let(expand)
+        }
         if (!session.active && priorities.size > 1) {
             Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                 priorities.forEach { task ->
@@ -99,8 +103,8 @@ internal class OpenFocus(private val context:Context){
                 }
             }
         }
-        OpenFocusDashboard(session,timer,selected,day,activeTitle,onStats)
-        if (!session.active) {
+        OpenFocusDashboard(session,timer,selected,day,activeTitle,onStats){picking=true}
+        if (!session.active && selected==null) {
             if (eligible.isEmpty()) Text(tr("Add a task on Today to start a priority session.","今日にタスクを追加して集中を始めましょう。"))
             else TonalAction({picking=true},Modifier.fillMaxWidth()) { Text(tr("Choose priorities","優先事項を選択")) }
         }

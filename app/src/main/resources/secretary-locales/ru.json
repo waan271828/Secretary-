@@ -556,7 +556,7 @@
   "Restore backup?": "Восстановить резервную копию?",
   "Restore default icon": "Восстановление значка default",
   "Restore the previous tasks and remove tasks created by that batch. Undo is refused if affected tasks changed or are active.": "Восстановите предыдущие задачи и удалите задачи, созданные этой партией.Отказ в удалении выполняется, если затронутые задачи изменились или активны.",
-  "Resume": "Резюме",
+  "Resume": "Продолжить",
   "Retry model connection": "Соединение модели Retry",
   "Retry saving": "Сохранение в обратном направлении",
   "Review": "Обзор",
@@ -912,5 +912,11 @@
   "Daily rhythm": "Режим дня",
   "Habits & routines": "Привычки и ритуалы",
   "Progress": "Прогресс",
-  "Daily review": "Итоги дня"
+  "Daily review": "Итоги дня",
+  "Focus options": "Настройки фокуса",
+  "Full screen": "На весь экран",
+  "Stopwatch": "Секундомер",
+  "Finish & log": "Завершить и записать",
+  "Show controls": "Показать управление",
+  "Play": "Начать"
 }

@@ -2,6 +2,13 @@
 
 Historical release notes below describe each release at its time, not current limitations.
 
+## v0.34.0 — Focus and type
+
+- MiSans by Xiaomi throughout the interface with native fallback for missing characters.
+- A centered timer, animated line and labeled controls replace the circular dial. Select the current phase to switch between focus and breaks. Set durations under the sliders icon.
+- The black full-screen clock follows system rotation, dims during a session and also supports the stopwatch. Closing the display keeps the session active.
+- Bottom tabs use spring feedback and an accent indicator without the gray tap overlay.
+
 ## v0.33.1 — Floating controls
 
 - Scroll the agenda behind the current task and bottom navigation. Keep the first and last rows fully reachable.

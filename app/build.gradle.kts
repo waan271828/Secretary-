@@ -65,12 +65,12 @@ tasks.withType<Test>().configureEach {
 }
 
 // Fetch an unmodified MiSans variable font as a build input. Verify the exact
-// upstream git blob before packaging. The application performs no font downloads.
+// SHA-256 digest before packaging. The application performs no font downloads.
 val miSansResources = layout.buildDirectory.dir("generated/miSans/res")
-val miSansBlob = "07a1ea59cebcd6469b129e59e2b6b7ec06ddde4c"
+val miSansHash = "0ddef90648998900175cfdca9a6f087a2544c182f130b0ad4f7e94a03a115e79"
 val prepareMiSans by tasks.registering {
     val output = miSansResources.map { it.file("font/misans_variable.ttf") }
-    inputs.property("gitBlob",miSansBlob)
+    inputs.property("fontHash",miSansHash)
     outputs.file(output)
     doLast {
         val url = URI("https://raw.githubusercontent.com/dsrkafuu/misans/419cea1040b9f19c0c334782d0995334b268d4b5/raw/Normal/MiSansVF.ttf")
@@ -78,9 +78,8 @@ val prepareMiSans by tasks.registering {
             connectTimeout = 20000
             readTimeout = 60000
         }.getInputStream().use { it.readBytes() }
-        val digest = MessageDigest.getInstance("SHA-1")
-        digest.update("blob ${bytes.size}\u0000".toByteArray())
-        check(digest.digest(bytes).joinToString("") { "%02x".format(it) } == miSansBlob) {
+        val digest = MessageDigest.getInstance("SHA-256")
+        check(digest.digest(bytes).joinToString("") { "%02x".format(it) } == miSansHash) {
             "Unexpected MiSans font content"
         }
         val target = output.get().asFile

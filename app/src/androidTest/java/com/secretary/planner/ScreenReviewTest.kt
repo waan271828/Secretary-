@@ -83,6 +83,28 @@ class ScreenReviewTest {
                 icon("Play")
                 icon("Pause")
                 icon("Reset")
+                icon("Full screen")
+                expect("Start")
+                assertFalse(device.hasObject(By.desc("Rotate display")))
+                picture("ambient")
+                if(android.os.Build.HARDWARE=="ranchu"){
+                    try {
+                        device.setOrientationLeft()
+                        device.waitForIdle()
+                        expect("Start")
+                        picture("ambient-wide")
+                        assertTrue(device.displayWidth>device.displayHeight)
+                    } finally {
+                        device.setOrientationNatural()
+                        device.waitForIdle()
+                        device.unfreezeRotation()
+                    }
+                }
+                icon("Close")
+                expect("Focus timer")
+                tab("Stopwatch")
+                expect("Choose priorities")
+                picture("stopwatch")
                 tab("AI")
                 expect("Connect ChatGPT to chat")
                 picture("assistant")

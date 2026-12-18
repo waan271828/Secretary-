@@ -1,6 +1,8 @@
 package com.secretary.planner
 import android.content.Context
-import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.background
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -156,13 +158,11 @@ internal fun Phase.display()=when(this){Phase.FOCUS->tr("Focus","集中");Phase.
 @Composable internal fun FocusScreen(timer:FocusTimer,tasks:List<Task>,onStats:()->Unit){
  var taskMenu by rememberSaveable{mutableStateOf(false)}
  Column(Modifier.fillMaxWidth(),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(16.dp)){
-  Text(tr("Focus timer","集中タイマー"),Modifier.fillMaxWidth(),style=MaterialTheme.typography.headlineMedium,fontWeight=FontWeight.Bold)
-  TimerDashboard(timer,tasks.find{it.id==timer.taskId}?.displayTitle(),{timer.startPause()},onStats)
-  Box(Modifier.fillMaxWidth()){
-   TonalAction(onClick={taskMenu=true},enabled=!timer.running&&timer.remaining==timer.duration,modifier=Modifier.fillMaxWidth()){Text(tasks.find{it.id==timer.taskId}?.displayTitle() ?: tr("Choose task (optional)","タスクを選択（任意）"),maxLines=1)}
-   if(taskMenu)FocusTaskPicker(tasks,timer.taskId,{taskMenu=false},{id->timer.attach(id,tasks.find{it.id==id}?.categoryKey().orEmpty());taskMenu=false})
-  }
-  TimerSettingsButton(timer)
+  TimerDashboard(timer,tasks.find{it.id==timer.taskId}?.displayTitle(),{taskMenu=true},onStats)
+  if(taskMenu)FocusTaskPicker(tasks,timer.taskId,{taskMenu=false},{id->
+      timer.attach(id,tasks.find{it.id==id}?.categoryKey().orEmpty())
+      taskMenu=false
+  })
   FocusSummary(timer)
   Text(tr("Timer continues by saved deadline. Completion is recorded when the app is active or reopened.","保存した終了時刻に基づき計測を継続し、アプリ起動中または再起動時に完了を記録します。"),style=MaterialTheme.typography.bodySmall)
  }
@@ -170,7 +170,7 @@ internal fun Phase.display()=when(this){Phase.FOCUS->tr("Focus","集中");Phase.
 
 @Composable internal fun TimerSettingsButton(timer:FocusTimer,modifier:Modifier=Modifier){
  var settings by remember{mutableStateOf(false)}
- TonalAction(onClick={settings=true},enabled=!timer.running,modifier=modifier.fillMaxWidth(),contentPadding=PaddingValues(horizontal=8.dp,vertical=10.dp)){Text(tr("Timer settings","タイマー設定"))}
+ TonalAction(onClick={settings=true},enabled=!timer.running && timer.remaining==timer.duration,modifier=modifier.fillMaxWidth(),contentPadding=PaddingValues(horizontal=8.dp,vertical=10.dp)){Text(tr("Timer settings","タイマー設定"))}
  if(settings){
   var f by remember{mutableStateOf(timer.focus.toString())};var b by remember{mutableStateOf(timer.short.toString())};var l by remember{mutableStateOf(timer.long.toString())};var c by remember{mutableStateOf(timer.cycle.toString())}
   val valid=(f.toIntOrNull()?:0) in 1..180 && (b.toIntOrNull()?:0) in 1..60 && (l.toIntOrNull()?:0) in 1..120 && (c.toIntOrNull()?:0) in 1..12
@@ -209,41 +209,6 @@ internal fun Phase.display()=when(this){Phase.FOCUS->tr("Focus","集中");Phase.
   MotionIconButton(onClick={change((number-1).coerceIn(1,max).toString())},enabled=number>1){Icon(SecretaryIcons.Remove,tr("Decrease","減らす"))}
   OutlinedTextField(value,{change(it.filter(Char::isDigit).take(3))},modifier=Modifier.width(72.dp),shape=RoundedCornerShape(16.dp),keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number),singleLine=true,isError=number !in 1..max,textStyle=MaterialTheme.typography.titleMedium.copy(textAlign=androidx.compose.ui.text.style.TextAlign.Center))
   MotionIconButton(onClick={change((number+1).coerceIn(1,max).toString())},enabled=number<max){Icon(SecretaryIcons.Add,tr("Increase","増やす"))}
- }
-}
-
-@Composable internal fun SecretaryTimerRing(timer:FocusTimer,title:String?,onPlay:()->Unit){
- val colors=MaterialTheme.colorScheme
- val ring by focusProgress(timer)
- val gradient=if(dynamicPalette) listOf(colors.primary,colors.tertiary.copy(alpha=.75f)) else when(accentChoice){
- "rose"->listOf(Color(0xFFFFB34F),Color(0xFFF52E63))
- "violet"->listOf(Color(0xFF7831D5),Color(0xFFC5A0FF))
- "teal"->listOf(Color(0xFF008D85),Color(0xFF38E4CA))
- "graphite"->listOf(colors.onSurfaceVariant,colors.onSurface)
- else->listOf(Color(0xFF004DEB),Color(0xFF00DFFF))
- }
- Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.Center){
-  MotionIconButton(onClick={timer.reset()}){Icon(SecretaryIcons.Replay,tr("Reset","リセット"),Modifier.size(28.dp))}
-  Box(Modifier.weight(1f,fill=false).widthIn(max=248.dp).aspectRatio(1f),contentAlignment=Alignment.Center){
-   Canvas(Modifier.fillMaxSize()){
-    val stroke=14.dp.toPx()
-    val d=size.minDimension-stroke
-    val origin=Offset((size.width-d)/2,(size.height-d)/2)
-    drawArc(colors.surfaceVariant,-90f,360f,false,origin,Size(d,d),style=Stroke(stroke,cap=StrokeCap.Round))
-    if(ring>0f)drawArc(Brush.linearGradient(gradient,start=Offset(0f,size.height),end=Offset(size.width,0f)),-90f,ring*360f,false,origin,Size(d,d),style=Stroke(stroke,cap=StrokeCap.Round))
-   }
-   Column(Modifier.padding(20.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(4.dp)){
-    Text(timer.phase.display(),maxLines=2,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis,style=MaterialTheme.typography.titleMedium,textAlign=androidx.compose.ui.text.style.TextAlign.Center)
-    Text(String.format(Locale.ROOT,"%02d:%02d",timer.remaining/60,timer.remaining%60),style=MaterialTheme.typography.displayLarge.copy(fontSize=44.sp,letterSpacing=(-1).sp),fontWeight=FontWeight.Medium)
-     val interaction=remember{MutableInteractionSource()}
-     val corner by animateDpAsState(if(timer.running)17.dp else 28.dp,response(),label="play shape")
-     FilledIconButton(onClick=onPlay,modifier=Modifier.size(56.dp).secretaryPress(interaction),interactionSource=interaction,shape=RoundedCornerShape(corner),colors=IconButtonDefaults.filledIconButtonColors(containerColor=colors.onBackground,contentColor=colors.background)){
-      SecretaryPlayIcon(timer.running)
-     }
-    if(timer.count>0)Text(tr("Sessions","セッション")+": "+timer.count,style=MaterialTheme.typography.bodySmall,color=colors.onSurfaceVariant)
-   }
-  }
-  MotionIconButton(onClick={timer.skip()}){Icon(SecretaryIcons.SkipNext,tr("Skip phase","フェーズをスキップ"),Modifier.size(28.dp))}
  }
 }
 
@@ -288,16 +253,21 @@ internal fun Phase.display()=when(this){Phase.FOCUS->tr("Focus","集中");Phase.
  })
 }
 
-@Composable internal fun FocusOptions(timer:FocusTimer,categories:List<TaskCategory>,busy:Boolean,openFullScreen:()->Unit){
+@Composable internal fun FocusHeader(
+    timer:FocusTimer,categories:List<TaskCategory>,title:String,canExpand:Boolean,openFullScreen:()->Unit
+) {
     val context=androidx.compose.ui.platform.LocalContext.current
     val settings=DeviceFeatures.prefs(context)
-    var options by remember{mutableStateOf(false)}
-    Strip{
-        MotionTextButton({options=true}){Text("Focus options")}
-        MotionTextButton(openFullScreen,enabled=!busy||timer.running||timer.remaining!=timer.duration){Text("Full screen")}
-        if(timer.running||timer.remaining!=timer.duration)MotionTextButton({timer.finishEarly()}){Text("Finish & log")}
+    var options by rememberSaveable { mutableStateOf(false) }
+    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
+        Text(title,Modifier.weight(1f),style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Medium)
+        MotionIconButton({options=true}) { Icon(SecretaryIcons.Tune,tr("Focus options","集中オプション")) }
+        MotionIconButton(openFullScreen,enabled=canExpand) {
+            Icon(SecretaryIcons.Fullscreen,tr("Full screen","全画面"))
+        }
     }
-    if(options) ToolPanel("Focus options",{options=false}){
+    if(options) ToolPanel(tr("Focus options","集中オプション"),{options=false}){
+        TimerSettingsButton(timer)
         var auto by remember{mutableStateOf(settings.getBoolean("autoBreak",false))}
         SettingToggle("Auto-start next phase","Continue when alarms finish on time. Stop after a long break.",auto,{
             auto=it;settings.edit().putBoolean("autoBreak",it).apply()
@@ -316,5 +286,27 @@ internal fun Phase.display()=when(this){Phase.FOCUS->tr("Focus","集中");Phase.
             }
         }
         Text("0 uses the standard focus duration.")
+    }
+}
+
+@Composable internal fun TimerModes(stopwatch:Boolean,select:(Boolean)->Unit) {
+    val c=MaterialTheme.colorScheme
+    val cue=rememberFeedback()
+    val shape=RoundedCornerShape(50)
+    Row(Modifier.fillMaxWidth().clip(shape).background(c.surfaceContainerHigh.copy(.72f)).padding(4.dp),
+        horizontalArrangement=Arrangement.spacedBy(4.dp)){
+        listOf(tr("Pomodoro","ポモドーロ"),tr("Stopwatch","ストップウォッチ")).forEachIndexed { i, label ->
+            val active=(i==1)==stopwatch
+            val source=remember{MutableInteractionSource()}
+            val bg by androidx.compose.animation.animateColorAsState(
+                if(active)c.surfaceContainerLow else Color.Transparent,tone(),label="Focus mode")
+            Box(Modifier.weight(1f).secretaryPress(source).clip(shape).background(bg)
+                .selectable(selected=active,interactionSource=source,indication=null,role=androidx.compose.ui.semantics.Role.Tab){
+                    if(!active){cue.play(Cue.Select);select(i==1)}
+                }.heightIn(min=44.dp).padding(horizontal=6.dp),contentAlignment=Alignment.Center){
+                Text(label,color=if(active)c.primary else c.onSurfaceVariant,style=MaterialTheme.typography.titleSmall,
+                    textAlign=androidx.compose.ui.text.style.TextAlign.Center)
+            }
+        }
     }
 }

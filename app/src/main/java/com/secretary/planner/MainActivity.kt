@@ -160,7 +160,9 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
     var history by rememberSaveable { mutableStateOf(listOf(0)) }
     val tab = history.last()
     var fullFocus by rememberSaveable { mutableStateOf(false) }
-    var focusRotation by rememberSaveable { mutableIntStateOf(0) }
+    var fullStopwatchId by rememberSaveable { mutableStateOf<String?>(null) }
+    var stopwatch by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(tab) { if(tab!=4) fullFocus=false }
     var reselected by remember { mutableIntStateOf(0) }
     val screens = rememberSaveableStateHolder()
     fun homeTab(destination: Int) {
@@ -820,8 +822,11 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
             weekPlanOpen=false
         }else{weekPlanOpen=false;error=tr("Tasks changed. Generate the plan again.","タスクが変更されました。計画を再作成してください。")}
     },protectedIds=setOfNotNull(openFocus.taskId.takeIf{openFocus.active},timer.taskId.takeIf{timer.running||timer.remaining!=timer.duration}).filter{it.isNotBlank()}.toSet())
-    else if(fullFocus && tab==4) FocusDisplay(activity.window,timer,focusRotation,
-        rotate={focusRotation=(focusRotation+1)%4},close={fullFocus=false})
+    else if(fullFocus && tab==4) {
+        val openId=if(openFocus.active)openFocus.taskId else fullStopwatchId
+        val label=actionable.firstOrNull { it.id==(openId ?: timer.taskId) }?.displayTitle()
+        FocusDisplay(activity.window,timer,if(openId!=null)openFocus else null,openId,label) { fullFocus=false }
+    }
     else Scaffold(containerColor = Color.Transparent, contentColor=MaterialTheme.colorScheme.onSurface, snackbarHost={SnackbarHost(snackbar)}, modifier=Modifier.colorWash().statusBarsPadding(), topBar = {
         if(aiSettings) Row(Modifier.fillMaxWidth().padding(8.dp),verticalAlignment=Alignment.CenterVertically){MotionIconButton(onClick={closeAiSettings()}){Icon(SecretaryIcons.ArrowBack,tr("Back","戻る"))};Text(tr("Secretary AI","Secretary AI"),style=MaterialTheme.typography.titleLarge)}
         else if(tab==0) Column {
@@ -1157,21 +1162,26 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
                 }
                 3 -> { item { AnalyticsScreen(state,timer,dayFocus,{checkOpen=true}) } }
                 4 -> item {
-                    var stopwatch by rememberSaveable{mutableStateOf(false)}
-                    if(!focusBusy && !dayFocus.enabled(currentDate))Strip{
-                        MotionFilterChip(!stopwatch,{stopwatch=false},{Text("Pomodoro")})
-                        MotionFilterChip(stopwatch,{stopwatch=true},{Text("Stopwatch")})
-                    }
-                    FocusOptions(timer,taskOptions,focusBusy){fullFocus=true}
-                    val useOpen = stopwatch || openFocus.active || (dayFocus.enabled(currentDate) && !focusBusy)
-                    Column(Modifier.fillMaxWidth().animateContentSize(travel()).secretaryArrival(useOpen)) {
+                    val priorityMode=dayFocus.enabled(currentDate)
+                    val useOpen = if(focusBusy) openFocus.active else stopwatch || priorityMode
+                    Column(Modifier.fillMaxWidth().animateContentSize(travel()),
+                        verticalArrangement=Arrangement.spacedBy(12.dp)) {
+                    if(!focusBusy && !priorityMode) TimerModes(stopwatch){stopwatch=it}
                     if (useOpen) {
-                        val eligible = if(stopwatch)focusChoices(actionable,currentDate).map{it.task}else tasksOn(actionable,currentDate).filter { !it.reminder && !it.isDone(currentDate) }
+                        val eligible = if(!priorityMode)focusChoices(actionable,currentDate).map{it.task}else tasksOn(actionable,currentDate).filter { !it.reminder && !it.isDone(currentDate) }
                         val ids = if (adaptive.enabled && preferredIds.isEmpty()) adaptivePlan.priorities else preferredIds
                         PriorityFocus(openFocus,timer,currentDate,eligible,ids,
                             actionable.find { it.id==openFocus.taskId }?.displayTitle(),
-                            choose={dayFocus.choose(currentDate,it)}, onStats={openChild(3)})
-                    } else FocusScreen(timer,actionable.filter{!it.reminder},onStats={openChild(3)})
+                            choose={dayFocus.choose(currentDate,it)}, onStats={openChild(3)},
+                            categories=taskOptions,priorityMode=priorityMode,
+                            expand={fullStopwatchId=it;fullFocus=true})
+                    } else {
+                        FocusHeader(timer,taskOptions,tr("Focus timer","集中タイマー"),true){
+                            fullStopwatchId=null
+                            fullFocus=true
+                        }
+                        FocusScreen(timer,actionable.filter{!it.reminder},onStats={openChild(3)})
+                    }
                     }
                 }
                 8 -> item {

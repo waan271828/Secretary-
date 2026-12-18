@@ -14,6 +14,13 @@ import java.time.LocalDate
 import java.time.LocalTime
 
 class FocusChoicesTest {
+    @Test fun countdownAndStopwatchHaveStableFormats(){
+        assertEquals("00:00",focusDigits(-1,false))
+        assertEquals("180:00",focusDigits(10800,false))
+        assertEquals("01:01:02",focusDigits(3662,true))
+        assertEquals("103:00:00",focusDigits(103*3600L,true))
+    }
+
     @Test fun todayThenMissedOccurrencesThenInboxThenLater(){
         val day=LocalDate.of(2026,12,14)
         val weekly=Task(title="Review",date=day.minusDays(15),repeat=Repeat.WEEKLY)
@@ -36,19 +43,18 @@ class FocusChoicesTest {
 class FocusDisplayTest {
     @get:Rule val ui=createAndroidComposeRule<MainActivity>()
 
-    @Test fun fullscreenRotatesAndCloses(){
+    @Test fun fullscreenFitsThreeDigitsAndUsesSystemOrientation(){
         val activity=ui.activity
         var open by mutableStateOf(true)
         ui.runOnUiThread {
             val timer=FocusTimer(activity)
             timer.configure(180,5,15,4)
             activity.setContent{
-                var turns by remember{mutableIntStateOf(0)}
-                if(open)FocusDisplay(activity.window,timer,turns,{turns++}){open=false}
+                if(open)FocusDisplay(activity.window,timer){open=false}
             }
         }
         ui.onNodeWithText("180:00").assertIsDisplayed()
-        ui.onNodeWithContentDescription("Rotate display").performClick()
+        ui.onNodeWithContentDescription("Rotate display").assertDoesNotExist()
         ui.onNodeWithText("180:00").assertIsDisplayed()
         ui.onNodeWithContentDescription("Close").performClick()
         ui.onNodeWithText("180:00").assertDoesNotExist()
@@ -57,12 +63,35 @@ class FocusDisplayTest {
     @Test fun fullscreenReplacesTheFocusPage(){
         ui.waitUntil(15000){ui.onAllNodesWithText("Focus").fetchSemanticsNodes().isNotEmpty()}
         ui.onNodeWithText("Focus").performClick()
-        ui.onNodeWithText("Full screen").performClick()
-        ui.onNodeWithText("Focus options").assertDoesNotExist()
-        ui.onNodeWithContentDescription("Rotate display").performClick()
-        ui.onNodeWithText("Focus options").assertDoesNotExist()
+        ui.onNodeWithContentDescription("Full screen").performClick()
+        ui.onNodeWithContentDescription("Focus options").assertDoesNotExist()
+        ui.onNodeWithContentDescription("Rotate display").assertDoesNotExist()
+        ui.onNodeWithContentDescription("Focus options").assertDoesNotExist()
         ui.runOnUiThread{ui.activity.onBackPressedDispatcher.onBackPressed()}
-        ui.onNodeWithText("Full screen").assertIsDisplayed()
+        ui.onNodeWithContentDescription("Full screen").assertIsDisplayed()
+    }
+
+    @Test fun fullScreenStopwatchUsesItsTaskAndLeavesCountdownIdle() {
+        val activity=ui.activity
+        val timer=FocusTimer(activity)
+        val session=OpenFocus(activity)
+        ui.waitUntil(15000){ui.onAllNodesWithText("Focus").fetchSemanticsNodes().isNotEmpty()}
+        ui.runOnUiThread {
+            activity.setContent {
+                FocusDisplay(activity.window,timer,session,"seminar","Read notes") {}
+            }
+        }
+        ui.onNodeWithText("00:00:00").assertIsDisplayed()
+        ui.onNodeWithText("Read notes").assertIsDisplayed()
+        ui.onNodeWithContentDescription("Play").performClick()
+        ui.onNodeWithContentDescription("Pause").performClick()
+        ui.runOnIdle {
+            assertEquals("seminar",session.taskId)
+            assertFalse(session.running)
+            assertFalse(timer.running)
+            assertEquals(timer.duration,timer.remaining)
+            session.finish(timer)
+        }
     }
 
     @Test fun pickerSearchRetainsOrderAndSelectsTask(){
