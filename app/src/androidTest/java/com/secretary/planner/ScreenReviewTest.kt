@@ -287,6 +287,9 @@ class ScreenReviewTest {
                     device.waitForIdle()
                     assertEquals("", device.executeShellCommand("screencap -p $folder/$name.png").trim())
                 }
+                // Quick add stays in the accessibility tree while it scrolls
+                // under the floating task. Measure a row visible on both sides.
+                val initialRow = bounds(names[1])
                 capture("tall-before")
                 val x = device.displayWidth/2
                 val height = device.displayHeight
@@ -295,7 +298,8 @@ class ScreenReviewTest {
                 capture("tall-scroll")
                 assertEquals(focus, bounds("Start focus"))
                 assertEquals(dock, bounds("More"))
-                assertFalse("List should have scrolled", device.hasObject(By.text("Quick add")))
+                val moved = initialRow.centerY() - bounds(names[1]).centerY()
+                assertTrue("Expected upward agenda movement, got $moved px", moved > height/6)
             }
         } finally {
             device.executeShellCommand("wm size $previous")
