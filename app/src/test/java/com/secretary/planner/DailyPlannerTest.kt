@@ -2,6 +2,13 @@ package com.secretary.planner
 import java.time.*
 import org.junit.Test
 import org.junit.Assert.*
+import androidx.activity.compose.setContent
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import org.junit.Rule
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 class DailyPlannerTest{
     val day=LocalDate.of(2026,12,10)
     @Test fun reservesRecoveryGapsWithoutCreatingRestTasks(){
@@ -45,6 +52,17 @@ class DailyPlannerTest{
         assertEquals(listOf("flex"),extra.slots.mapNotNull{it.task?.id})
         assertEquals(LocalTime.NOON,DailyPlanner.apply(state,extra)!!.tasks.find{it.id=="flex"}!!.time)
     }
+    @Test fun confirmsExistingScheduleAboveLimitAndRejectsStaleCheckin(){
+        val work=Task(id="fixed",title="Class",date=day,time=LocalTime.of(8,0),minutes=360)
+        val flex=Task(id="flex",title="Study",date=day,minutes=0)
+        val state=State(tasks=listOf(work,flex))
+        val plan=DailyPlanner.create(state,day,480,1200,240,6)
+        assertTrue(plan.slots.isEmpty())
+        assertEquals(state,DailyPlanner.apply(state,plan))
+        assertNull(DailyPlanner.apply(state.copy(checkins=listOf(Checkin(day,5,5,8.0,""))),plan))
+        val estimated=DailyPlanner.create(state,day,480,1200,480,6)
+        assertEquals(1,estimated.estimatedCount)
+    }
     @Test fun activeFocusIsNotRescheduled(){
         val active=Task(id="active",title="Active",date=day,minutes=60)
         val plan=DailyPlanner.create(State(tasks=listOf(active)),day,480,1200,240,6,protectedIds=setOf(active.id))
@@ -53,5 +71,31 @@ class DailyPlannerTest{
     }
     @Test fun orderPreservesOtherIds(){
         assertEquals(listOf("b","a","c"),moveList(listOf("a","b","c"),"a",1))
+    }
+}
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk=[35],application=CaptureTestApp::class,qualifiers="w411dp-h891dp")
+class FullBudgetPlannerUiTest{
+    @get:Rule val ui=createAndroidComposeRule<MainActivity>()
+
+    @Test fun applyButtonConfirmsAnAlreadyFullDay(){
+        val day=LocalDate.now().plusDays(1)
+        val fixed=Task(id="fixed",title="Class",date=day,time=LocalTime.of(8,0),minutes=360)
+        val flexible=Task(id="flex",title="Study",date=day,minutes=60)
+        val state=State(tasks=listOf(fixed,flexible))
+        var applied:DailyPlan?=null
+        val activity=ui.activity
+        ui.runOnUiThread{
+            activity.setContent{DailyPlanDialog(state,day,dismiss={},apply={applied=it})}
+        }
+        ui.waitUntil(15000){ui.onAllNodes(hasText("Preview") and isEnabled()).fetchSemanticsNodes().isNotEmpty()}
+        ui.onNodeWithText("Preview").performClick()
+        ui.onNodeWithText("Apply plan").assertIsEnabled().performClick()
+        ui.runOnIdle{
+            val result=checkNotNull(applied)
+            assertTrue(result.slots.isEmpty())
+            assertEquals(state,DailyPlanner.apply(state,result))
+        }
     }
 }

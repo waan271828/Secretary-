@@ -27,6 +27,8 @@ import java.time.*
 import java.time.format.DateTimeFormatter
 
 internal object DeviceFeatures{
+    private const val QUIET="secretary.quiet"
+    private const val RUNNING="secretary.session"
     private const val TASKS="secretary.tasks"
     private const val REMINDERS="secretary.reminders"
     private const val FOCUS="secretary.focus.alarm.v2"
@@ -36,9 +38,12 @@ internal object DeviceFeatures{
     internal fun language(c:Context,en:String,ja:String)=localized(prefs(c).getString("language","en")?:"en",en,ja)
     internal fun title(c:Context,t:Task)=t.title
     private fun manager(c:Context)=c.getSystemService(NotificationManager::class.java)
-    fun allowed(c:Context)=Build.VERSION.SDK_INT<33||c.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)==PackageManager.PERMISSION_GRANTED
+    fun allowed(c:Context) = manager(c).areNotificationsEnabled() &&
+        (Build.VERSION.SDK_INT<33 || c.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)==PackageManager.PERMISSION_GRANTED)
     fun exact(c:Context)=Build.VERSION.SDK_INT<31||c.getSystemService(AlarmManager::class.java).canScheduleExactAlarms()
     private fun channels(c:Context){
+        manager(c).createNotificationChannel(NotificationChannel(QUIET,"Quiet hours",NotificationManager.IMPORTANCE_LOW))
+        manager(c).createNotificationChannel(NotificationChannel(RUNNING,"Active session",NotificationManager.IMPORTANCE_LOW))
         manager(c).createNotificationChannel(NotificationChannel(ADAPTIVE,language(c,"Adaptive suggestions","適応型の提案"),NotificationManager.IMPORTANCE_LOW))
         manager(c).createNotificationChannel(NotificationChannel(BRIEFING,language(c,"Daily briefing","毎日の概要"),NotificationManager.IMPORTANCE_DEFAULT))
         manager(c).createNotificationChannel(NotificationChannel(TASKS,language(c,"Scheduled tasks","予定タスク"),NotificationManager.IMPORTANCE_DEFAULT))
@@ -51,12 +56,47 @@ internal object DeviceFeatures{
         }
         manager(c).createNotificationChannel(alarm)
     }
-    private fun notify(c:Context,id:Int,channel:String,heading:String,body:String){
-        if(!allowed(c)||!manager(c).areNotificationsEnabled())return
+    internal fun quiet(hour:Int,start:Int,end:Int)=if(start<=end)hour in start until end else hour>=start||hour<end
+    private fun notify(c:Context,id:Int,channel:String,heading:String,body:String,slot:Due?=null){
+        if(!allowed(c))return
         channels(c)
-        manager(c).notify(id,Notification.Builder(c,channel).setSmallIcon(R.drawable.ic_notification_task).setLargeIcon(android.graphics.BitmapFactory.decodeResource(c.resources,R.drawable.secretary_icon_1))
+        val prefs=prefs(c)
+        val silent=channel!=FOCUS && quiet(LocalTime.now().hour,prefs.getInt("quietStart",0),prefs.getInt("quietEnd",0))
+        val builder=Notification.Builder(c,if(silent)QUIET else channel).setSmallIcon(R.drawable.ic_notification_task)
             .setCategory(if(channel==FOCUS)Notification.CATEGORY_ALARM else Notification.CATEGORY_REMINDER)
-            .setContentTitle(heading).setContentText(body).setAutoCancel(true).setContentIntent(screen(c,if(channel==FOCUS)"focus" else "today")).build())
+            .setContentTitle(heading).setContentText(if(c.privateMode())"Open Secretary" else body).setAutoCancel(true)
+            .setContentIntent(screen(c,if(channel==FOCUS)"focus" else if(channel==BRIEFING)"checkin" else "today"))
+        if(slot!=null&&!c.privateMode()){
+            fun button(op:String,label:String){
+                val pi=alarm(c,"task_button",id){
+                    data=Uri.parse("secretary://task/$op/${slot.ms}/"+Uri.encode(slot.task.id))
+                    putExtra("operation",op);putExtra("id",slot.task.id);putExtra("day",slot.day.toString())
+                    putExtra("time",slot.task.time.toString());putExtra("notice",id)
+                }
+                builder.addAction(Notification.Action.Builder(null,label,pi).build())
+            }
+            button("complete",language(c,"Done","完了"))
+            if(!slot.task.reminder)button("focus",language(c,"Start","開始"))
+            button("postpone","+15 min")
+        }
+        manager(c).notify(id,builder.build())
+    }
+    fun session(c:Context,t:FocusTimer){
+        if(!allowed(c))return
+        if(!t.running&&t.remaining==t.duration){manager(c).cancel(109);return}
+        channels(c)
+        val b=Notification.Builder(c,RUNNING).setSmallIcon(R.drawable.ic_notification_task)
+            .setOnlyAlertOnce(true).setOngoing(true).setContentIntent(screen(c,"focus"))
+            .setContentTitle(if(t.phase==Phase.FOCUS)"Focus" else "Break")
+        if(t.running)b.setWhen(t.end).setUsesChronometer(true).setChronometerCountDown(true)
+        else b.setContentText("Paused · %02d:%02d".format(t.remaining/60,t.remaining%60))
+        if(!c.privateMode())for(op in listOf(if(t.running)"Pause" else "Resume","Finish")){
+            val action=alarm(c,"session_button",op.hashCode()){
+                putExtra("operation",op);putExtra("end",t.end);putExtra("phase",t.phase.name)
+            }
+            b.addAction(Notification.Action.Builder(null,op,action).build())
+        }
+        manager(c).notify(109,b.build())
     }
     fun adaptiveAlert(c:Context,reason:String,count:Int){
         val body=when(reason){
@@ -90,16 +130,29 @@ internal object DeviceFeatures{
             tasksOn(state.tasks,day).filter{!it.isDone(day)&&it.time!=null}.map{Due(it,day,day.atTime(it.time!!).atZone(zone).toInstant().toEpochMilli())}
         }
     }
+    // A refresh can replace an inexact alarm while Android is delaying delivery.
+    // Keep unsent slots eligible for the same one-hour window as the receiver.
+    internal fun nextAlarm(slots:List<Due>, now:Long, delivered:Set<String>, tomorrow:Long):Long {
+        val next = slots.asSequence()
+            .filter { it.ms >= now - 3_600_000L && it.key !in delivered }
+            .minOfOrNull { it.ms } ?: return tomorrow
+        return maxOf(now + 100L, next)
+    }
+
     fun refresh(c:Context,state:State){
-        refreshWidget(c,state)
+        // A launcher failure must not prevent scheduling reminders.
+        try { refreshWidget(c,state) } catch (e:RuntimeException) {
+            android.util.Log.w("Secretary","Could not refresh widgets",e)
+        }
         scheduleBriefing(c)
         AdaptiveAlerts.schedule(c)
         val pending=alarm(c,"task",101)
         if(!prefs(c).getBoolean("taskReminders",false)||!allowed(c)){schedule(c,0,pending);return}
         val now=System.currentTimeMillis()
-        val next=due(state,now).filter{it.ms>now}.minOfOrNull{it.ms}
+        val delivered=c.getSharedPreferences("secretary-reminders",Context.MODE_PRIVATE)
+            .getStringSet("deliveredSlots",emptySet()).orEmpty()
         val tomorrow=LocalDate.now().plusDays(1).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
-        schedule(c,next?:tomorrow,pending)
+        schedule(c,nextAlarm(due(state,now),now,delivered,tomorrow),pending)
     }
     @Synchronized fun deliverTasks(c:Context,state:State){
         if(!prefs(c).getBoolean("taskReminders",false))return
@@ -112,7 +165,7 @@ internal object DeviceFeatures{
         if(candidates.isNotEmpty()&&allowed(c)){
             candidates.groupBy{it.task.reminder}.forEach{(reminder,items)->
                 val names=items.map{title(c,it.task)}
-                notify(c,if(reminder)105 else 101,if(reminder)REMINDERS else TASKS,if(reminder)language(c,"Reminder","リマインダー")else language(c,"Scheduled tasks","予定タスク"),names.take(3).joinToString(" · ")+(if(names.size>3)" +"+(names.size-3) else ""))
+                notify(c,if(reminder)105 else 101,if(reminder)REMINDERS else TASKS,if(reminder)language(c,"Reminder","リマインダー")else language(c,"Scheduled tasks","予定タスク"),names.take(3).joinToString(" · ")+(if(names.size>3)" +"+(names.size-3) else ""),items.singleOrNull())
             }
             sent.edit().putStringSet("deliveredSlots",previous+candidates.map{it.key}).apply()
         }
@@ -120,23 +173,31 @@ internal object DeviceFeatures{
     }
     fun scheduleBriefing(c:Context){
         val p=alarm(c,"briefing",106)
-        if(!prefs(c).getBoolean("proactiveBriefing",false)||!allowed(c)){schedule(c,0,p);return}
+        if((!prefs(c).getBoolean("proactiveBriefing",false)&&!prefs(c).getBoolean("morningRoutine",true))||!allowed(c)){schedule(c,0,p);return}
         val now=ZonedDateTime.now()
         val hour=prefs(c).getInt("proactiveBriefingHour",8).coerceIn(6,12)
         val today=now.toLocalDate().atTime(hour,0).atZone(now.zone)
-        val next=if(today.isAfter(now))today else today.plusDays(1)
+        val sent=c.getSharedPreferences("secretary-reminders",Context.MODE_PRIVATE)
+            .getString("briefingDay","")==now.toLocalDate().toString()
+        val next=when {
+            sent -> today.plusDays(1)
+            today.isAfter(now) -> today
+            now.hour < hour+3 -> now.plusSeconds(1)
+            else -> today.plusDays(1)
+        }
         schedule(c,next.toInstant().toEpochMilli(),p)
     }
     @Synchronized fun deliverBriefing(c:Context,state:State){
-        if(!prefs(c).getBoolean("proactiveBriefing",false)||!allowed(c)){scheduleBriefing(c);return}
+        if((!prefs(c).getBoolean("proactiveBriefing",false)&&!prefs(c).getBoolean("morningRoutine",true))||!allowed(c)){scheduleBriefing(c);return}
         val day=LocalDate.now()
         val sent=c.getSharedPreferences("secretary-reminders",Context.MODE_PRIVATE)
         val hour=prefs(c).getInt("proactiveBriefingHour",8).coerceIn(6,12)
-        if(LocalTime.now().hour>=hour&&LocalTime.now().hour<hour+3&&sent.getString("briefingDay","")!=day.toString()){
+        val currentHour=LocalTime.now().hour
+        if(currentHour in hour until hour+3&&sent.getString("briefingDay","")!=day.toString()){
             val pending=tasksOn(state.tasks,day).count{!it.reminder&&it.area!=Area.REST&&!it.isDone(day)}
-            val overdue=state.tasks.count{it.isActionable()&&!it.reminder&&it.repeat==Repeat.NONE&&!it.unscheduled&&it.date<day&&!it.isDone(it.date)&&it.area!=Area.REST}
+            val overdue=state.tasks.count{!it.reminder&&it.area!=Area.REST&&it.overdueOn(day)!=null}
             sent.edit().putString("briefingDay",day.toString()).apply()
-            notify(c,106,BRIEFING,language(c,"Your daily briefing","今日の概要"),"$pending "+language(c,"tasks today","今日の予定")+" · $overdue "+language(c,"overdue","期限超過"))
+            if(prefs(c).getBoolean("proactiveBriefing",false)||prefs(c).getString("morningReviewed","")!=day.toString()||state.checkins.none{it.date==day})notify(c,106,BRIEFING,language(c,"Daily routine","毎日のルーティン"),"$pending "+language(c,"tasks today","今日の予定")+" · $overdue "+language(c,"overdue","期限超過"))
         }
         scheduleBriefing(c)
     }
@@ -178,9 +239,10 @@ internal object DeviceFeatures{
             views.setContentDescription(R.id.widget_ai,language(c,"Secretary AI","Secretary AI"))
             views.setContentDescription(R.id.widget_sync,language(c,"Refresh and sync","更新・同期"))
             val adapter=Intent(c,WidgetTasksService::class.java).putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID,widget).setData(Uri.parse("secretary://widget/"+widget))
+            views.setViewVisibility(R.id.widget_rows,if(c.privateMode())android.view.View.GONE else android.view.View.VISIBLE)
             views.setRemoteAdapter(R.id.widget_rows,adapter)
             views.setEmptyView(R.id.widget_rows,R.id.widget_empty)
-            views.setTextViewText(R.id.widget_empty,language(c,"All done for today","今日のタスクは完了しました"))
+            views.setTextViewText(R.id.widget_empty,if(c.privateMode())"Open Secretary" else language(c,"All done for today","今日のタスクは完了しました"))
             // The collection template must be mutable for row fill-in extras. It targets
             // only the private receiver and fixes the action, not an external component.
             val template=Intent(c,ReminderReceiver::class.java).setAction("widget_row").setData(Uri.parse("secretary://widget-action/"+widget))
@@ -192,6 +254,21 @@ internal object DeviceFeatures{
 }
 class ReminderReceiver:BroadcastReceiver(){
     override fun onReceive(c:Context,intent:Intent){
+        if(c.privateMode() && intent.action in setOf("widget_row","complete","task_button","session_button","widget_timer"))return
+        if(intent.action=="session_button"){
+            val timer=if(AppPresence.active)AppPresence.timer?.get()?:return else FocusTimer(c)
+            if(timer.end!=intent.getLongExtra("end",-1)||timer.phase.name!=intent.getStringExtra("phase"))return
+            when(intent.getStringExtra("operation")){
+                "Pause"->if(timer.running)timer.startPause()
+                "Resume"->if(!timer.running&&timer.remaining!=timer.duration)timer.startPause()
+                "Finish"->timer.finishEarly()
+            }
+            return
+        }
+        if(intent.action=="task_button"&&AppPresence.active){
+            if(AppPresence.action?.invoke(intent)==true)c.getSystemService(NotificationManager::class.java).cancel(intent.getIntExtra("notice",0))
+            return
+        }
         if(intent.action=="widget_timer"){SecretaryWidgets.timerAction(c,intent.getStringExtra("operation").orEmpty());return}
         if(intent.action=="focus"){
             val p=c.getSharedPreferences("secretary-focus",Context.MODE_PRIVATE)
@@ -215,28 +292,35 @@ class ReminderReceiver:BroadcastReceiver(){
                         android.widget.Toast.makeText(c,if(configured)DeviceFeatures.language(c,"Sync requested","同期を要求しました")else DeviceFeatures.language(c,"Widget refreshed","ウィジェットを更新しました"),android.widget.Toast.LENGTH_SHORT).show()
                     }
                 }
-                if(intent.action=="complete"||intent.action=="widget_row"){
+                if(intent.action in setOf("complete","widget_row","task_button")){
                     val day=runCatching{LocalDate.parse(intent.getStringExtra("day"))}.getOrNull()
                     val id=intent.getStringExtra("id")
                     val task=state.tasks.find{it.id==id&&it.isActionable()}
                     val operation=if(intent.action=="complete")"complete" else intent.getStringExtra("operation")
-                    if(day==LocalDate.now()&&task!=null&&task.occurs(day)&&!task.isDone(day)){
+                    val notice=intent.action=="task_button"
+                    if(day!=null && (day==LocalDate.now()||notice) && task!=null && task.occurs(day)&&!task.isDone(day)
+                        && (!notice || task.time?.toString()==intent.getStringExtra("time"))){
+                        fun dismiss(){if(notice)c.getSystemService(NotificationManager::class.java).cancel(intent.getIntExtra("notice",0))}
                         if(operation=="focus"){
                             val latch=java.util.concurrent.CountDownLatch(1)
                             android.os.Handler(android.os.Looper.getMainLooper()).post{
                                 try{
-                                    val started=synchronized(AppPresence.lock){!task.reminder&&!AppPresence.active&&FocusTimer(c).startForTask(task.id)}
+                                    val started=synchronized(AppPresence.lock){!task.reminder&&!AppPresence.active&&FocusTimer(c).startForTask(task.id,task.categoryKey())
+                                    }
+                                    if(started){dismiss()}
                                     android.widget.Toast.makeText(c,if(started)DeviceFeatures.language(c,"Focus started","集中を開始")else DeviceFeatures.language(c,"Open Secretary to manage the current timer","Secretaryでタイマーを管理してください"),android.widget.Toast.LENGTH_SHORT).show()
                                 }finally{latch.countDown()}
                             }
                             latch.await(2,java.util.concurrent.TimeUnit.SECONDS)
                         }else if(operation=="complete"||operation=="postpone"){
-                            val nextTask=if(operation=="complete")task.toggle(day)else widgetPostpone(task,day,LocalDateTime.now())
-                            if(nextTask!=null&&nextTask!=task){
-                                val next=state.copy(tasks=state.tasks.map{if(it.id==task.id)nextTask else it})
+                            val changes=if(operation=="complete")listOf(task.toggle(day))
+                                else if(notice)task.postpone(day,LocalDateTime.now().plusMinutes(15))
+                                else listOfNotNull(widgetPostpone(task,day,LocalDateTime.now()))
+                            if(changes.isNotEmpty() && changes!=listOf(task)){
+                                val next=state.replaceScheduledTask(task,changes)
                                 val tracked=if(SheetsConnection(c).configured)TwoWaySync.track(state,next)else next
                                 val saved = store.updateInactive(state,tracked)
-                                if(saved != null){DeviceFeatures.refresh(c,saved);BackgroundSync.schedule(c,immediate=true)}
+                                if(saved != null){dismiss();DeviceFeatures.refresh(c,saved);BackgroundSync.schedule(c,immediate=true)}
                                 else android.os.Handler(android.os.Looper.getMainLooper()).post{android.widget.Toast.makeText(c,DeviceFeatures.language(c,"Task changed; refresh and try again","タスクが変更されました。更新して再試行してください"),android.widget.Toast.LENGTH_SHORT).show()}
                             }
                         }
@@ -272,23 +356,42 @@ class TodayWidget:AppWidgetProvider(){
     var focus by remember{mutableStateOf(p.getBoolean("focusAlerts",true))}
     var bg by remember{mutableStateOf(p.getBoolean("backgroundSync",false))}
     var permission by remember{mutableStateOf(DeviceFeatures.allowed(c))}
-    val request=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()){permission=it;changed();DeviceFeatures.scheduleFocus(c,c.getSharedPreferences("secretary-focus",Context.MODE_PRIVATE).getLong("end",0))}
+    var exact by remember { mutableStateOf(DeviceFeatures.exact(c)) }
+    var requested by remember { mutableStateOf(false) }
+    fun refreshPermissions() {
+        permission = DeviceFeatures.allowed(c)
+        exact = DeviceFeatures.exact(c)
+        changed()
+        DeviceFeatures.scheduleFocus(c,c.getSharedPreferences("secretary-focus",Context.MODE_PRIVATE).getLong("end",0))
+    }
+    val settings = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { refreshPermissions() }
+    val request = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+        requested = true
+        refreshPermissions()
+    }
     fun save(){p.edit().putBoolean("taskReminders",task).putBoolean("focusAlerts",focus).putBoolean("backgroundSync",bg).apply();changed();DeviceFeatures.scheduleFocus(c,c.getSharedPreferences("secretary-focus",Context.MODE_PRIVATE).getLong("end",0))}
     SecretaryPanel(onDismissRequest=dismiss,title={Text(tr("Android integration","Android連携"))},text={
         Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(10.dp)){
-            if(!permission&&Build.VERSION.SDK_INT>=33)Button(onClick={request.launch(Manifest.permission.POST_NOTIFICATIONS)}){Text(tr("Allow notifications","通知を許可"))}
-            Row(verticalAlignment=Alignment.CenterVertically){Text(tr("Task & reminder notifications","タスク・リマインダー通知"),Modifier.weight(1f));Switch(task,{task=it;save()})}
-            Row(verticalAlignment=Alignment.CenterVertically){Text(tr("Focus timer alarm","集中タイマーアラーム"),Modifier.weight(1f));Switch(focus,{focus=it;save()})}
+            if (!permission) MotionButton(onClick={
+                if (Build.VERSION.SDK_INT >= 33 && !requested) request.launch(Manifest.permission.POST_NOTIFICATIONS)
+                else runCatching {
+                    settings.launch(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                        .putExtra(Settings.EXTRA_APP_PACKAGE,c.packageName))
+                }
+            }){Text(tr("Allow notifications","通知を許可"))}
+            Row(verticalAlignment=Alignment.CenterVertically){Text(tr("Task & reminder notifications","タスク・リマインダー通知"),Modifier.weight(1f));TouchSwitch(task,{task=it;save()})}
+            Row(verticalAlignment=Alignment.CenterVertically){Text(tr("Focus timer alarm","集中タイマーアラーム"),Modifier.weight(1f));TouchSwitch(focus,{focus=it;save()})}
             Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                GlassTonalButton(onClick={DeviceFeatures.testAlarm(c)},enabled=permission,modifier=Modifier.weight(1f)){Text(tr("Test sound","音のテスト"))}
-                GlassTonalButton(onClick={DeviceFeatures.alarmSettings(c)},modifier=Modifier.weight(1f)){Text(tr("Sound settings","音の設定"))}
+                TonalAction(onClick={DeviceFeatures.testAlarm(c)},enabled=permission,modifier=Modifier.weight(1f)){Text(tr("Test sound","音のテスト"))}
+                TonalAction(onClick={DeviceFeatures.alarmSettings(c)},modifier=Modifier.weight(1f)){Text(tr("Sound settings","音の設定"))}
             }
-            Row(verticalAlignment=Alignment.CenterVertically){Text(tr("Background sync","バックグラウンド同期"),Modifier.weight(1f));Switch(bg,{bg=it;save()})}
+            Row(verticalAlignment=Alignment.CenterVertically){Text(tr("Background sync","バックグラウンド同期"),Modifier.weight(1f));TouchSwitch(bg,{bg=it;save()})}
             Text(tr("Background sync is approximate (15 minutes or longer). Exact alarms require Android permission; without it alerts may be delayed.","バックグラウンド同期は約15分以上の間隔です。正確な通知には権限が必要です。"),style=MaterialTheme.typography.bodySmall)
-            if(Build.VERSION.SDK_INT>=31&&!DeviceFeatures.exact(c))GlassTonalButton(onClick={runCatching{c.startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,Uri.parse("package:"+c.packageName)))}}){Text(tr("Allow exact alarms","正確なアラームを許可"))}
+            if(Build.VERSION.SDK_INT>=31&&!exact)TonalAction(onClick={runCatching{settings.launch(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,Uri.parse("package:"+c.packageName)))}}){Text(tr("Allow exact alarms","正確なアラームを許可"))}
+            HourSettings(c,"quietStart","quietEnd","Quiet hours",0,0)
             Text(tr("Home screen widgets","ホーム画面のウィジェット"),style=MaterialTheme.typography.titleMedium)
             SecretaryWidgets.PinControls(c)
             Text(tr("Or add Secretary from your launcher widget picker.","ホーム画面のウィジェット一覧からも追加できます。"),style=MaterialTheme.typography.bodySmall)
         }
-    },confirmButton={TextButton(onClick=dismiss){Text(tr("Close","閉じる"))}})
+    },confirmButton={MotionTextButton(onClick=dismiss){Text(tr("Close","閉じる"))}})
 }

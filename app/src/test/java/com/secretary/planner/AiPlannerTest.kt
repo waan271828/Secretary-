@@ -19,11 +19,11 @@ class AiPlannerTest{
         assertEquals(LocalTime.of(10,0),AiPlanner.apply(s,p,setOf(0))!!.tasks.single().time)
         assertNull(s.tasks.single().time)
     }
-    @Test fun rejectsUnknownIdAndRecurringUpdate(){
+    @Test fun rejectsUnknownIdAndRecurringScheduleChanges(){
         val s=State(tasks=listOf(task.copy(repeat=Repeat.DAILY)))
         val ctx=AiPlanner.context(s,setOf(AiScope.TODAY),day)
         for(id in listOf("a","unknown")){
-            val p=AiPlanner.parse("""{"answer":"X","actions":[{"type":"update","id":"$id","title":"X"}]}""",ctx,day)
+            val p=AiPlanner.parse("""{"answer":"X","actions":[{"type":"update","id":"$id","title":"X","time":"12:00"}]}""",ctx,day)
             assertTrue(p.changes.isEmpty());assertNotNull(p.warning)
         }
     }
@@ -69,5 +69,22 @@ class AiPlannerTest{
         val now=day.atTime(10,0)
         assertNull(widgetPostpone(task.copy(repeat=Repeat.DAILY),day,now))
         assertEquals(LocalTime.of(10,15),widgetPostpone(task,day,now)!!.time)
+    }
+    @Test fun bulkEditsAreUndoableAndRejectChangedOrFocusedTasks(){
+        val tasks=List(75){task.copy(id="item-$it")}
+        val state=State(tasks=tasks)
+        val context=AiPlanner.context(state,setOf(AiScope.TODAY),day)
+        val actions=tasks.mapIndexed{i,t->"""{"type":"update","id":"${t.id}","title":"New $i"}"""}
+        val proposal=AiPlanner.parse("""{"answer":"OK","actions":[${actions.joinToString()}]}""",context,day)
+        val all=tasks.indices.toSet()
+        assertEquals(all,AiPlanner.eligible(state,proposal,emptySet()))
+        val applied=AiPlanner.apply(state,proposal,all)!!
+        assertEquals("New 74",applied.tasks.last().title)
+        assertEquals(state,AiPlanner.undo(applied,proposal.changes))
+        val changed=state.copy(tasks=tasks.drop(1))
+        assertEquals(all-setOf(0,2),AiPlanner.eligible(changed,proposal,setOf("item-2")))
+        assertNull(AiPlanner.apply(changed,proposal,all))
+        assertNull(AiPlanner.apply(state,proposal,all,setOf("item-2")))
+        assertTrue(AiPlanner.parse("""{"answer":false,"actions":[${actions.first()}]}""",context,day).changes.isEmpty())
     }
 }

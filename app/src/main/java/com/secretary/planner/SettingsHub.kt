@@ -1,8 +1,6 @@
 package com.secretary.planner
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import android.content.SharedPreferences
@@ -82,43 +80,48 @@ internal class AiSharedSession{
     fun effective(id:String,ordinary:Set<AiScope>)=(ordinary-AiScope.SHARED_MEMORY)+(if(approved(id))setOf(AiScope.SHARED_MEMORY)else emptySet())
 }
 @Composable internal fun SettingsLink(icon:ImageVector,title:String,subtitle:String,onClick:()->Unit){
-    Surface(onClick=onClick,modifier=Modifier.fillMaxWidth().secretaryGlass(RoundedCornerShape(20.dp)),shape=RoundedCornerShape(20.dp),color=androidx.compose.ui.graphics.Color.Transparent){
+    Surface(onClick=onClick,modifier=Modifier.fillMaxWidth().tonalSurface(RoundedCornerShape(20.dp)),shape=RoundedCornerShape(20.dp),color=androidx.compose.ui.graphics.Color.Transparent){
         Row(Modifier.padding(15.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(14.dp)){
             Icon(icon,null,tint=MaterialTheme.colorScheme.primary,modifier=Modifier.size(24.dp))
             Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)){
                 Text(title,style=MaterialTheme.typography.titleMedium)
                 Text(subtitle,style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            Icon(Icons.Outlined.ChevronRight,null,tint=MaterialTheme.colorScheme.onSurfaceVariant)
+            Icon(SecretaryIcons.ChevronRight,null,tint=MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
 @Composable internal fun SettingToggle(title:String,subtitle:String,value:Boolean,onChange:(Boolean)->Unit){
     Row(Modifier.fillMaxWidth().padding(vertical=4.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)){
         Column(Modifier.weight(1f)){Text(title,style=MaterialTheme.typography.titleMedium);Text(subtitle,style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)}
-        Switch(value,onChange)
+        TouchSwitch(value,onChange)
     }
 }
 @Composable internal fun SettingsHub(close:()->Unit,open:(String)->Unit,connected:Boolean){
-    SecretaryPanel(onDismissRequest=close,title={Text(tr("Settings","設定"))},confirmButton={TextButton(onClick=close){Text(tr("Done","完了"))}},text={
+    SettingsPage(onDismissRequest=close,title={Text(tr("Settings","設定"))},confirmButton={MotionTextButton(onClick=close){Text(tr("Done","完了"))}},text={
         Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(14.dp)){
             Row(Modifier.fillMaxWidth().padding(vertical=8.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)){
                 Icon(painterResource(R.drawable.secretary_ribbon),null,Modifier.size(44.dp),tint=androidx.compose.ui.graphics.Color.Unspecified)
-                Column{Text("Secretary",style=MaterialTheme.typography.headlineSmall);Text("v"+BuildConfig.VERSION_NAME,style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)}
+                Column{Text("Secretary",style=MaterialTheme.typography.headlineSmall);Text("v"+BuildConfig.VERSION_NAME+"  ·  MiSans by Xiaomi",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)}
             }
             Text(tr("Personalize","カスタマイズ"),style=MaterialTheme.typography.labelLarge,color=MaterialTheme.colorScheme.onSurfaceVariant)
             MenuGroup{
-                CompactMenuRow(Icons.Outlined.Palette,tr("Appearance & language","外観・言語"),tr("Theme, colors, icon and layout","テーマ・配色・アイコン・表示"),{open("appearance")})
+                CompactMenuRow(SecretaryIcons.Palette,tr("Appearance & language","外観・言語"),tr("Theme, colors, icon and layout","テーマ・配色・アイコン・表示"),{open("appearance")})
                 MenuDivider()
-                CompactMenuRow(Icons.Outlined.CenterFocusStrong,tr("Planning & focus","計画・集中"),tr("Suggestions, briefing and timer","先回りの提案・概要通知・タイマー"),{open("planning")})
+                CompactMenuRow(SecretaryIcons.CenterFocusStrong,tr("Planning & focus","計画・集中"),tr("Suggestions, briefing and timer","先回りの提案・概要通知・タイマー"),{open("planning")})
                 MenuDivider()
-                CompactMenuRow(Icons.Outlined.NotificationsNone,tr("Notifications & widgets","通知・ウィジェット"),tr("Reminders, alarms and home screen","タスク通知・アラーム・ホーム画面"),{open("notifications")})
+                CompactMenuRow(SecretaryIcons.NotificationsNone,tr("Notifications & widgets","通知・ウィジェット"),tr("Reminders, alarms and home screen","タスク通知・アラーム・ホーム画面"),{open("notifications")})
+            }
+            MenuGroup {
+                CompactMenuRow(SecretaryIcons.HelpOutline,tr("Startup guide","スタートガイド"),tr("Replay the introduction","使い方ガイドをもう一度見る"),{open("guide")})
             }
             Text(tr("Services & data","サービス・データ"),style=MaterialTheme.typography.labelLarge,color=MaterialTheme.colorScheme.onSurfaceVariant)
             MenuGroup{
-                CompactMenuRow(Icons.Outlined.AutoAwesome,tr("Secretary AI","Secretary AI"),tr("Context, memory, account and models","共有データ・記憶・アカウント・モデル"),{open("ai")})
+                CompactMenuRow(SecretaryIcons.AutoAwesome,tr("Secretary AI","Secretary AI"),tr("Context, memory, account and models","共有データ・記憶・アカウント・モデル"),{open("ai")})
                 MenuDivider()
-                CompactMenuRow(Icons.Outlined.Sync,tr("Data & sync","データ・同期"),if(connected)tr("Sheets connected · backups","Sheets接続済み・バックアップ")else tr("Connect Sheets or restore backup","Sheets接続・バックアップ復元"),{open("data")})
+                CompactMenuRow(SecretaryIcons.Description,"Obsidian",tr("Import and export Markdown","Markdownの入出力"),{open("obsidian")})
+                MenuDivider()
+                CompactMenuRow(SecretaryIcons.Sync,tr("Data & sync","データ・同期"),if(connected)tr("Sheets connected · backups","Sheets接続済み・バックアップ")else tr("Connect Sheets or restore backup","Sheets接続・バックアップ復元"),{open("data")})
             }
         }
     })

@@ -2,8 +2,6 @@ package com.secretary.planner
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.ArrowBack
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -19,11 +17,11 @@ import androidx.compose.ui.unit.dp
     content:@Composable ()->Unit
 ){
     BackHandler(onBack=onBack)
-    Surface(Modifier.fillMaxSize(),color=MaterialTheme.colorScheme.background){
+    Surface(Modifier.fillMaxSize().colorWash().secretaryArrival(),color=androidx.compose.ui.graphics.Color.Transparent){
         Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding()){
             Row(Modifier.fillMaxWidth().padding(horizontal=12.dp,vertical=8.dp),
                 verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                IconButton(onClick=onBack){Icon(Icons.Outlined.ArrowBack,tr("Back","戻る"))}
+                MotionIconButton(onClick=onBack){Icon(SecretaryIcons.ArrowBack,tr("Back","戻る"))}
                 Box(Modifier.weight(1f)){ProvideTextStyle(MaterialTheme.typography.titleLarge){title()}}
                 action()
             }

@@ -5,6 +5,8 @@ import androidx.work.*
 import java.util.concurrent.TimeUnit
 
 internal object AppPresence{
+    var timer:java.lang.ref.WeakReference<FocusTimer>?=null
+    var action:((android.content.Intent)->Boolean)?=null
     val lock=Any()
     @Volatile var active=false
 }
@@ -38,7 +40,9 @@ class SheetsWorker(context:Context,params:WorkerParameters):Worker(context,param
         synchronized(workerLock){
             if(AppPresence.active)return Result.success()
             try{
-                var state=store.load()
+                val snapshot = store.openPlanner()
+                if (snapshot.unsaved) return Result.retry()
+                var state = snapshot.state
                 fun persist(next:State):Boolean{
                     if(next==state)return !AppPresence.active
                     state = store.updateInactive(state, next) ?: return false

@@ -6,8 +6,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -40,13 +38,14 @@ import java.util.Locale
     val presets = durationChoices(prefs.getString("times",DEFAULT_TIMES).orEmpty()).orEmpty()
     val initial=options.firstOrNull { it.key==task?.categoryKey() }
         ?: options.firstOrNull { !it.hidden && it.key==Area.OTHER.name }
-        ?: options.first { !it.hidden && it.area!=Area.REST }
+        ?: options.firstOrNull { !it.hidden && it.area!=Area.REST } ?: TaskCategory(Area.OTHER.name)
     val defaults = task?.details ?: TaskDetails(category=initial.custom)
+    var extra by rememberSaveable(stateSaver=extraSaver){mutableStateOf(defaults.extra)}
     val useChat = prefs.getBoolean("taskAi",false)
     val originalText = if (defaults.offlineDescription) "" else defaults.description
     val originalDifficulty = if (defaults.offlineDifficulty) 0 else defaults.difficulty
-    val originalMinutes = task?.minutes?.takeIf { it>0 && !defaults.offlineMinutes }?.toString().orEmpty()
-    var habit by rememberSaveable { mutableStateOf(task?.dailyHabit()==true) }
+    val originalMinutes = task?.minutes?.takeIf { task.reminder==false && !defaults.offlineMinutes }?.toString().orEmpty()
+    var habit by rememberSaveable { mutableStateOf(task?.details?.habit==true) }
     var category by rememberSaveable { mutableStateOf(defaults.category) }
     var description by rememberSaveable { mutableStateOf(originalText) }
     var difficulty by rememberSaveable { mutableIntStateOf(originalDifficulty) }
@@ -84,28 +83,43 @@ import java.util.Locale
     val duration=if(reminder)0 else if(mins.isBlank()) advice.minutes else mins.toIntOrNull()
     val every=interval.toIntOrNull()
     val valid=title.isNotBlank()&&duration!=null&&duration in 0..1440&&(repeat==Repeat.NONE||(date!=null&&every!=null&&every in 1..10000))
+    val due=runCatching{LocalDate.parse(extra.deadline)}.getOrNull()?:task?.source?.get("Дедлайн")?.let{
+        DailyPlanner.deadline(task.withExtra(extra))
+    }
+    val prep=due?.minusDays(1)?.takeIf{it>=today && !history && !reminder && repeat==Repeat.NONE}
+    val homework=isHomework(title,task?.listName())
+    var prepare by rememberSaveable(due,homework){mutableStateOf(homework &&
+        (task==null || defaults.extra.deadline!=extra.deadline) &&
+        (task==null && date==day || date==null || date==due))}
+    val plannedDate=if(prepare && prep!=null)prep else date
     fun submit(){
-        val anchor=date?:LocalDate.of(1970,1,1)
+        val anchor=plannedDate?:LocalDate.of(1970,1,1)
         val preserve=task!=null&&task.repeat==repeat
         save((task?:Task(title=title,date=anchor)).copy(
             details=TaskDetails(
                 habit,proposedText.trim(),if(reminder) 0 else difficulty.takeIf{it>0} ?: advice.difficulty,category,exclude,
                 offlineDescription=online==null && description.isBlank() && !editedDescription,
                 offlineMinutes=online==null && mins.isBlank() && !reminder,
-                offlineDifficulty=online==null && difficulty==0 && !reminder
+                offlineDifficulty=online==null && difficulty==0 && !reminder,extra=extra
             ),
-            title=title.trim(),date=anchor,time=time.takeIf { date != null },minutes=duration?:0,reminder=reminder,area=area,repeat=repeat,priority=priority,
-            unscheduled=date==null,interval=if(history)task?.interval?:1 else if(repeat==Repeat.NONE)1 else every?:1,
+            title=title.trim(),date=anchor,time=time.takeIf { plannedDate != null },minutes=duration?:0,reminder=reminder,area=area,repeat=repeat,priority=priority,
+            unscheduled=plannedDate==null,interval=if(history)task?.interval?:1 else if(repeat==Repeat.NONE)1 else every?:1,
             weekdays=if(history)task?.weekdays?:emptySet() else if(repeat==Repeat.WEEKLY)weekdays else emptySet(),
+            skipped=when {
+                repeat!=Repeat.NONE -> task?.skipped.orEmpty()
+                task?.skippedOneOff()==true && task.unscheduled==(plannedDate==null) &&
+                    (task.unscheduled || task.date==anchor) -> task.skipped
+                else -> emptySet()
+            },
             until=if(preserve)task?.until else null,maxOccurrences=if(preserve)task?.maxOccurrences else null,
             monthDay=if(preserve)task?.monthDay else null,monthWeek=if(preserve)task?.monthWeek else null,monthWeekday=if(preserve)task?.monthWeekday else null
         ))
     }
     val initialDate = if(task?.unscheduled==true) null else task?.date ?: day
-    val dirty = title != (task?.title ?: seed) || description != originalText ||
-        habit != (task?.dailyHabit()==true) || category != defaults.category ||
+    val dirty = extra!=defaults.extra || title != (task?.title ?: seed) || description != originalText ||
+        habit != (task?.details?.habit==true) || category != defaults.category ||
         difficulty != originalDifficulty || exclude != defaults.exclude ||
-        reminder != (task?.reminder ?: false) || date != initialDate || time != task?.time ||
+        reminder != (task?.reminder ?: false) || plannedDate != initialDate || time != task?.time ||
         mins != originalMinutes || area != (task?.area ?: initial.area) ||
         repeat != (task?.repeat ?: Repeat.NONE) || priority != (task?.priority ?: 2) ||
         interval != (task?.interval ?: 1).toString() || weekdays != task?.weekdays.orEmpty()
@@ -114,28 +128,32 @@ import java.util.Locale
     val focus = remember { FocusRequester() }
     Dialog(onDismissRequest={close()},properties=DialogProperties(usePlatformDefaultWidth=false,decorFitsSystemWindows=true)){
         Surface(Modifier.fillMaxWidth().heightIn(max=(LocalConfiguration.current.screenHeightDp.dp-32.dp).coerceAtLeast(120.dp)).fillMaxHeight().safeDrawingPadding().imePadding(),color=MaterialTheme.colorScheme.background){
-            Scaffold(modifier=Modifier.fillMaxSize(),contentWindowInsets=WindowInsets(0,0,0,0),
-                topBar={TopAppBar(windowInsets=WindowInsets(0,0,0,0),title={Text(if(task==null)tr("New item","新規項目") else tr("Edit item","項目を編集"),fontWeight=FontWeight.SemiBold)},
-                    navigationIcon={IconButton(onClick={close()}){Icon(Icons.Default.Close,tr("Close","閉じる"))}},
-                    actions={Button(enabled=valid,onClick={submit()},modifier=Modifier.padding(end=12.dp)){Text(tr("Save","保存"))}})}
+            Scaffold(modifier=Modifier.fillMaxSize().colorWash().secretaryArrival(),containerColor=androidx.compose.ui.graphics.Color.Transparent,contentColor=MaterialTheme.colorScheme.onSurface,contentWindowInsets=WindowInsets(0,0,0,0),
+                topBar={TopAppBar(colors=TopAppBarDefaults.topAppBarColors(containerColor=androidx.compose.ui.graphics.Color.Transparent),windowInsets=WindowInsets(0,0,0,0),title={Text(if(task==null)tr("New item","新規項目") else tr("Edit item","項目を編集"),fontWeight=FontWeight.SemiBold)},
+                    navigationIcon={MotionIconButton(onClick={close()}){Icon(SecretaryIcons.Close,tr("Close","閉じる"))}},
+                    actions={MotionButton(enabled=valid,onClick={submit()},modifier=Modifier.padding(end=12.dp)){Text(tr("Save","保存"))}})}
             ){padding->
                 Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(start=20.dp,end=20.dp,top=12.dp,bottom=28.dp),verticalArrangement=Arrangement.spacedBy(16.dp)){
                     LaunchedEffect(Unit) { if(task==null && title.isEmpty()) focus.requestFocus() }
                     TextField(value=title,onValueChange={title=it},placeholder={Text(tr("What needs to be done?","何をしますか？"))},label={Text(tr("Task name","タスク名"))},
-                        modifier=Modifier.fillMaxWidth().focusRequester(focus),shape=RoundedCornerShape(20.dp),textStyle=MaterialTheme.typography.titleLarge,
+                        modifier=Modifier.fillMaxWidth().floatingField().focusRequester(focus),shape=RoundedCornerShape(20.dp),textStyle=MaterialTheme.typography.titleLarge,
                         colors=TextFieldDefaults.colors(focusedIndicatorColor=androidx.compose.ui.graphics.Color.Transparent,unfocusedIndicatorColor=androidx.compose.ui.graphics.Color.Transparent),maxLines=3)
                     FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                        FilterChip(!reminder && !habit,{reminder=false;habit=false},label={Text(tr("Task","タスク"))})
-                        FilterChip(reminder,{reminder=true;habit=false},label={Text(tr("Reminder","リマインダー"))})
-                        FilterChip(habit,{
+                        MotionFilterChip(!reminder && !habit,{reminder=false;habit=false},label={Text(tr("Task","タスク"))})
+                        MotionFilterChip(reminder,{reminder=true;habit=false},label={Text(tr("Reminder","リマインダー"))})
+                        MotionFilterChip(habit,{
                             habit=true
                             reminder=false
                             if(date==null) date=today
-                            repeat=Repeat.DAILY
-                            interval="1"
-                        },enabled=!history || (repeat==Repeat.DAILY && interval=="1"),label={Text(tr("Habit","習慣"))})
+                            if(!history){repeat=Repeat.DAILY;interval="1"}
+                        },enabled=!history || habit || (repeat==Repeat.DAILY && interval=="1"),label={Text(tr("Habit","習慣"))})
                     }
-                    if (habit) {
+                    TaskExtras(extra,task,examples,habit,proposedText){extra=it}
+                    if(prep!=null)Row(verticalAlignment=Alignment.CenterVertically){
+                        Checkbox(prepare,{prepare=it})
+                        Text(tr("Prepare the day before","前日に準備する")+" · "+prep)
+                    }
+                    if (habit && repeat==Repeat.DAILY && interval=="1") {
                         val streak=task?.streak(today) ?: Streak(0,0)
                         Text(tr("Daily streak","連続日数")+" · "+streak.current+"   "+tr("Best","最高")+" · "+streak.best,
                             style=MaterialTheme.typography.titleMedium,color=MaterialTheme.colorScheme.primary)
@@ -151,19 +169,19 @@ import java.util.Locale
                                 else -> tr("Offline suggestion","オフラインの提案")
                             })
                         }})
-                    EditorGroup(tr("Schedule","スケジュール"),Icons.Default.DateRange){
+                    EditorGroup(tr("Schedule","スケジュール"),SecretaryIcons.DateRange){
                         FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                            FilterChip(selected=date==today,onClick={date=today},enabled=!history,label={Text(tr("Today","今日"))})
-                            FilterChip(selected=date==today.plusDays(1),onClick={date=today.plusDays(1)},enabled=!history,label={Text(tr("Tomorrow","明日"))})
-                            FilterChip(selected=date==null,onClick={date=null;time=null;repeat=Repeat.NONE},enabled=!history&&!habit,label={Text(tr("No date","日付なし"))})
+                            MotionFilterChip(selected=plannedDate==today,onClick={prepare=false;date=today},enabled=!history,label={Text(tr("Today","今日"))})
+                            MotionFilterChip(selected=plannedDate==today.plusDays(1),onClick={prepare=false;date=today.plusDays(1)},enabled=!history,label={Text(tr("Tomorrow","明日"))})
+                            MotionFilterChip(selected=plannedDate==null,onClick={prepare=false;date=null;time=null;repeat=Repeat.NONE},enabled=!history&&!habit,label={Text(tr("No date","日付なし"))})
                         }
-                        EditorRow(Icons.Default.CalendarMonth,tr("Date","日付"),date?.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale))?:tr("Not scheduled","未設定"),enabled=!history){picker="date"}
-                        EditorRow(Icons.Default.AccessTime,tr("Time","時刻"),time?.format(DateTimeFormatter.ofPattern("HH:mm"))?:tr("Any time","指定なし"),enabled=date!=null){picker="time"}
-                        if(time!=null)TextButton(onClick={time=null}){Text(tr("Clear time","時刻をクリア"))}
+                        EditorRow(SecretaryIcons.CalendarMonth,tr("Date","日付"),plannedDate?.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale))?:tr("Not scheduled","未設定"),enabled=!history){picker="date"}
+                        EditorRow(SecretaryIcons.AccessTime,tr("Time","時刻"),time?.format(DateTimeFormatter.ofPattern("HH:mm"))?:tr("Any time","指定なし"),enabled=plannedDate!=null){picker="time"}
+                        if(time!=null)MotionTextButton(onClick={time=null}){Text(tr("Clear time","時刻をクリア"))}
                     }
-                    if(!reminder) EditorGroup(tr("Duration","所要時間"),Icons.Default.Timer){
+                    if(!reminder) EditorGroup(tr("Duration","所要時間"),SecretaryIcons.Timer){
                         FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                            presets.forEach{m->FilterChip(selected=duration==m,onClick={mins=m.toString()},label={Text(minutesLabel(m))})}
+                            presets.forEach{m->MotionFilterChip(selected=duration==m,onClick={mins=m.toString()},label={Text(minutesLabel(m))})}
                         }
                         OutlinedTextField(mins,{mins=it.filter(Char::isDigit).take(4)},placeholder={Text(minutesLabel(advice.minutes))},label={Text(if(mins.isBlank())tr("Estimated minutes","推定時間（分）")else tr("Custom minutes","分数を指定"))},singleLine=true,keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number),isError=duration==null||duration !in 0..1440,modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(16.dp))
                     }
@@ -171,31 +189,31 @@ import java.util.Locale
                         Text(tr("Difficulty","難易度"),style=MaterialTheme.typography.titleMedium)
                         FlowRow(horizontalArrangement=Arrangement.spacedBy(6.dp)) {
                             listOf(tr("Easy","簡単"),tr("Moderate","普通"),tr("Hard","難しい")).forEachIndexed { i,label ->
-                                FilterChip((difficulty.takeIf{it>0} ?: advice.difficulty)==i+1,
+                                MotionFilterChip((difficulty.takeIf{it>0} ?: advice.difficulty)==i+1,
                                     {difficulty=if(difficulty==i+1) 0 else i+1},
                                     label={Text(label + if(difficulty==0 && advice.difficulty==i+1) " · "+tr("Auto","自動") else "")})
                             }
                         }
                         Row(verticalAlignment=Alignment.CenterVertically) {
                             Text(tr("Exclude from suggestions","提案から除外"),Modifier.weight(1f))
-                            Switch(exclude,{exclude=it})
+                            TouchSwitch(exclude,{exclude=it})
                         }
                     }
-                    EditorGroup(tr("Category","カテゴリ"),Icons.Default.Label){
+                    EditorGroup(tr("Category","カテゴリ"),SecretaryIcons.Label){
                         FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp)){
                             options.filter{!it.hidden || it.key==task?.categoryKey()}.forEach{item->
-                                FilterChip(categoryKey(area,category)==item.key,{area=item.area;category=item.custom},label={Text(item.label())})
+                                MotionFilterChip(categoryKey(area,category)==item.key,{area=item.area;category=item.custom},label={Text(item.label())})
                             }
                         }
                     }
-                    EditorGroup(tr("Priority","優先度"),Icons.Default.Flag){
+                    EditorGroup(tr("Priority","優先度"),SecretaryIcons.Flag){
                         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                            listOf(tr("Low","低"),tr("Medium","中"),tr("High","高")).forEachIndexed{i,label->FilterChip(selected=priority==i+1,onClick={priority=i+1},label={Text(label)},modifier=Modifier.weight(1f))}
+                            listOf(tr("Low","低"),tr("Medium","中"),tr("High","高")).forEachIndexed{i,label->MotionFilterChip(selected=priority==i+1,onClick={priority=i+1},label={Text(label)},modifier=Modifier.weight(1f))}
                         }
                     }
-                    if(!habit) EditorGroup(tr("Repeat","繰り返し"),Icons.Default.Repeat){
+                    EditorGroup(tr("Repeat","繰り返し"),SecretaryIcons.Repeat){
                         FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                            Repeat.entries.forEach{r->FilterChip(selected=repeat==r,enabled=!history,onClick={repeat=r;if(r!=Repeat.NONE&&date==null)date=today},label={Text(r.label())})}
+                            Repeat.entries.filter{!habit||it!=Repeat.NONE}.forEach{r->MotionFilterChip(selected=repeat==r,enabled=!history,onClick={repeat=r;if(r!=Repeat.NONE&&date==null)date=today},label={Text(r.label())})}
                         }
                         if(repeat!=Repeat.NONE){
                             OutlinedTextField(interval,{interval=it.filter(Char::isDigit).take(5)},enabled=!history,label={Text(tr("Repeat interval","繰り返し間隔"))},singleLine=true,keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number),isError=every==null||every !in 1..10000,modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(16.dp))
@@ -204,7 +222,7 @@ import java.util.Locale
                                 FlowRow(horizontalArrangement=Arrangement.spacedBy(6.dp)){
                                     listOf(tr("Mon","月"),tr("Tue","火"),tr("Wed","水"),tr("Thu","木"),tr("Fri","金"),tr("Sat","土"),tr("Sun","日")).forEachIndexed{i,label->
                                         val selected=i+1 in weekdays.ifEmpty{setOf(date?.dayOfWeek?.value?:1)}
-                                        FilterChip(selected=selected,enabled=!history,onClick={val current=weekdays.ifEmpty{setOf(date?.dayOfWeek?.value?:1)};val next=if(selected)current-(i+1)else current+(i+1);if(next.isNotEmpty())weekdays=next},label={Text(label)})
+                                        MotionFilterChip(selected=selected,enabled=!history,onClick={val current=weekdays.ifEmpty{setOf(date?.dayOfWeek?.value?:1)};val next=if(selected)current-(i+1)else current+(i+1);if(next.isNotEmpty())weekdays=next},label={Text(label)})
                                     }
                                 }
                             }
@@ -218,19 +236,19 @@ import java.util.Locale
         if (discard) AlertDialog(
             onDismissRequest={discard=false},
             title={Text(tr("Discard changes?","変更を破棄しますか？"))},
-            confirmButton={TextButton(onClick=dismiss){Text(tr("Discard","破棄"),color=MaterialTheme.colorScheme.error)}},
-            dismissButton={TextButton(onClick={discard=false}){Text(tr("Keep editing","編集を続ける"))}}
+            confirmButton={MotionTextButton(onClick=dismiss){Text(tr("Discard","破棄"),color=MaterialTheme.colorScheme.error)}},
+            dismissButton={MotionTextButton(onClick={discard=false}){Text(tr("Keep editing","編集を続ける"))}}
         )
         val context=LocalContext.current
         val config=remember(appLanguage,context){Configuration(context.resources.configuration).apply{setLocale(locale)}}
         val localized=remember(config,context){context.createConfigurationContext(config)}
         CompositionLocalProvider(LocalContext provides localized,LocalConfiguration provides config){
             if(picker=="date"){
-                ScheduleDatePicker(date?:today,{picker=""}) { date=it;picker="" }
+                ScheduleDatePicker(plannedDate?:today,{picker=""}) { prepare=false;date=it;picker="" }
             }
             if(picker=="time"){
                 val timeState=rememberTimePickerState(initialHour=time?.hour?:9,initialMinute=time?.minute?:0,is24Hour=true)
-                AlertDialog(onDismissRequest={picker=""},title={Text(tr("Select time","時刻を選択"))},text={Box(Modifier.fillMaxWidth(),contentAlignment=Alignment.Center){TimePicker(state=timeState)}},confirmButton={TextButton(onClick={time=LocalTime.of(timeState.hour,timeState.minute);picker=""}){Text(tr("Select","選択"))}},dismissButton={TextButton(onClick={picker=""}){Text(tr("Cancel","キャンセル"))}})
+                AlertDialog(onDismissRequest={picker=""},title={Text(tr("Select time","時刻を選択"))},text={Box(Modifier.fillMaxWidth(),contentAlignment=Alignment.Center){TimePicker(state=timeState)}},confirmButton={MotionTextButton(onClick={time=LocalTime.of(timeState.hour,timeState.minute);picker=""}){Text(tr("Select","選択"))}},dismissButton={MotionTextButton(onClick={picker=""}){Text(tr("Cancel","キャンセル"))}})
             }
         }
     }
@@ -240,10 +258,10 @@ import java.util.Locale
 @Composable internal fun ScheduleDatePicker(initial: LocalDate, dismiss: () -> Unit, select: (LocalDate) -> Unit) {
     val dateState=rememberDatePickerState(initialSelectedDateMillis=initial.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli())
     DatePickerDialog(onDismissRequest=dismiss,confirmButton={
-        TextButton(enabled=dateState.selectedDateMillis!=null,onClick={
+        MotionTextButton(enabled=dateState.selectedDateMillis!=null,onClick={
             dateState.selectedDateMillis?.let { select(Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate()) }
         }) { Text(tr("Select","選択")) }
-    },dismissButton={TextButton(onClick=dismiss){Text(tr("Cancel","キャンセル"))}}) { DatePicker(state=dateState) }
+    },dismissButton={MotionTextButton(onClick=dismiss){Text(tr("Cancel","キャンセル"))}}) { DatePicker(state=dateState) }
 }
 
 @Composable private fun EditorGroup(title:String,icon:ImageVector,content:@Composable ColumnScope.()->Unit){
@@ -262,7 +280,7 @@ import java.util.Locale
         Row(Modifier.padding(12.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)){
             Icon(icon,null,tint=MaterialTheme.colorScheme.onSurfaceVariant)
             Column(Modifier.weight(1f)){Text(label,style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.onSurfaceVariant);Text(value,style=MaterialTheme.typography.bodyLarge)}
-            Icon(Icons.Default.ChevronRight,null,tint=MaterialTheme.colorScheme.onSurfaceVariant)
+            Icon(SecretaryIcons.ChevronRight,null,tint=MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

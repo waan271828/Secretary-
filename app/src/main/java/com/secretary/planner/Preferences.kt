@@ -8,11 +8,11 @@ import androidx.compose.runtime.*
 import androidx.compose.material3.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.Alignment
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -80,25 +80,26 @@ internal fun selectSecretaryIcon(context:android.content.Context,prefs:SharedPre
  Text(tr("Language","言語"),style=MaterialTheme.typography.titleMedium)
  FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp)){
   languageNames.forEach { (code,name) ->
-   FilterChip(selected=appLanguage==code,onClick={appLanguage=code;prefs.edit().putString("language",code).apply()},label={Text(name)})
+   MotionFilterChip(selected=appLanguage==code,onClick={appLanguage=code;prefs.edit().putString("language",code).apply()},label={Text(name)})
   }
  }
  Text(tr("Appearance","外観"),style=MaterialTheme.typography.titleMedium)
- GlassTonalButton(onClick={appTheme="dark";dynamicPalette=false;accentChoice="blue";prefs.edit().putString("theme","dark").putBoolean("dynamic",false).putString("accent","blue").apply()},modifier=Modifier.fillMaxWidth()){Text(tr("Ocean glass · reference theme","Ocean glass・参考テーマ"))}
- Text(tr("Glass styling adapts to your theme and Android dynamic colors.","ガラス風の外観はテーマとAndroidの動的配色に対応します。"),style=MaterialTheme.typography.bodySmall)
- Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
+ FlowRow(horizontalArrangement=Arrangement.spacedBy(6.dp)){
   listOf("system","light","dark").forEach{ mode ->
-   FilterChip(selected=appTheme==mode,onClick={appTheme=mode;prefs.edit().putString("theme",mode).apply()},label={Text(when(mode){"light"->tr("Light","ライト");"dark"->tr("Dark","ダーク");else->tr("System","システム")})})
+   MotionFilterChip(selected=appTheme==mode,onClick={appTheme=mode;prefs.edit().putString("theme",mode).apply()},label={Text(when(mode){"light"->tr("Light","ライト");"dark"->tr("Dark","ダーク");else->tr("System","システム")})})
   }
  }
- Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){
+ if(android.os.Build.VERSION.SDK_INT>=31)Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){
   Text(tr("Dynamic colors (Android 12+)","ダイナミックカラー（Android 12+）"),Modifier.weight(1f))
-  Switch(checked=dynamicPalette,onCheckedChange={dynamicPalette=it;prefs.edit().putBoolean("dynamic",it).apply()})
+  TouchSwitch(checked=dynamicPalette,onCheckedChange={dynamicPalette=it;prefs.edit().putBoolean("dynamic",it).apply()})
  }
  Text(tr("Accent color","アクセントカラー"),style=MaterialTheme.typography.titleMedium)
- secretaryPalettes.chunked(2).forEach{group-> Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){group.forEach{palette->
-  FilterChip(selected=!dynamicPalette&&accentChoice==palette.id,onClick={accentChoice=palette.id;dynamicPalette=false;prefs.edit().putString("accent",palette.id).putBoolean("dynamic",false).apply()},label={Text(paletteName(palette.id))},leadingIcon={Box(Modifier.size(18.dp).background(palette.light,CircleShape))})
- }}}
+ PalettePicker(accentChoice.takeUnless{dynamicPalette && android.os.Build.VERSION.SDK_INT>=31}){id->
+  accentChoice=id
+  dynamicPalette=false
+  prefs.edit().putString("accent",id).putBoolean("dynamic",false).apply()
+ }
+ FeedbackPreferences(prefs)
  Text(tr("App icon","アプリアイコン"),style=MaterialTheme.typography.titleMedium)
  Text(tr("Blue ribbon on white is the default. Choose another launcher icon if you prefer.","既定は白地に青いリボンです。別のアイコンも選べます。"),style=MaterialTheme.typography.bodySmall)
  val context=LocalContext.current
@@ -107,22 +108,22 @@ internal fun selectSecretaryIcon(context:android.content.Context,prefs:SharedPre
  (0..2).forEach{row->
   Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceEvenly){
    (listOf(DEFAULT_ICON)+(0..11).filter{it!=DEFAULT_ICON}).drop(row*4).take(4).forEach{i->
-    IconButton(onClick={
+    MotionIconButton(onClick={
      chooseIcon(i)
     }){
      Box(contentAlignment=Alignment.Center){
       Icon(painterResource(secretaryIcons[i]),if(i==DEFAULT_ICON)tr("Default app icon","既定のアイコン")else tr("App icon","アイコン")+" "+(i+1),Modifier.size(38.dp).clip(CircleShape),tint=Color.Unspecified)
-      if(iconChoice==i)Icon(Icons.Default.Check,tr("Selected","選択済み"),Modifier.size(18.dp).align(Alignment.BottomEnd).background(MaterialTheme.colorScheme.primary,CircleShape),tint=MaterialTheme.colorScheme.onPrimary)
+      if(iconChoice==i)Icon(SecretaryIcons.Check,tr("Selected","選択済み"),Modifier.size(18.dp).align(Alignment.BottomEnd).background(MaterialTheme.colorScheme.primary,CircleShape),tint=MaterialTheme.colorScheme.onPrimary)
      }
     }
    }
   }
  }
- OutlinedButton(onClick={chooseIcon(DEFAULT_ICON)},modifier=Modifier.fillMaxWidth()){Text(tr("Restore default icon","既定のアイコンに戻す"))}
+ MotionOutlinedButton(onClick={chooseIcon(DEFAULT_ICON)},modifier=Modifier.fillMaxWidth()){Text(tr("Restore default icon","既定のアイコンに戻す"))}
  if(iconStatus.isNotBlank())Text(iconStatus,style=MaterialTheme.typography.bodySmall)
  Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
   Column(Modifier.weight(1f)){Text(tr("Compact tasks","コンパクトなタスク"));Text(tr("Fit more tasks on screen","より多くのタスクを表示"),style=MaterialTheme.typography.bodySmall)}
-  Switch(compactTasks,{compactTasks=it;prefs.edit().putBoolean("compactTasks",it).apply()})
+  TouchSwitch(compactTasks,{compactTasks=it;prefs.edit().putBoolean("compactTasks",it).apply()})
  }
  Text(tr("Task titles are not automatically translated.","タスク名は自動翻訳されません。"),style=MaterialTheme.typography.bodySmall)
  LaunchedEffect(appTheme,dynamicPalette,accentChoice,appLanguage){kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO){runCatching{DeviceFeatures.refreshWidget(context,Store(context).load())}}}

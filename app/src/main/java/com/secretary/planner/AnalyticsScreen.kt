@@ -3,8 +3,6 @@ package com.secretary.planner
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -31,7 +29,7 @@ import java.util.Locale
 @Composable private fun AnalyticsBar(label:String,value:Int,max:Int,rest:Boolean=false){
     Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
         Text(label,Modifier.width(52.dp),style=MaterialTheme.typography.labelSmall)
-        LinearProgressIndicator(progress={(value.toFloat()/max.coerceAtLeast(1)).coerceIn(0f,1f)},modifier=Modifier.weight(1f),color=if(rest)MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.primary)
+        MotionProgress((value.toFloat()/max.coerceAtLeast(1)).coerceIn(0f,1f),modifier=Modifier.weight(1f),color=if(rest)MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.primary)
         Text(minutesLabel(value),style=MaterialTheme.typography.labelSmall,modifier=Modifier.widthIn(min=62.dp))
     }
 }
@@ -48,13 +46,25 @@ import java.util.Locale
     fun number(value:Double?)=value?.let{String.format(Locale.ROOT,"%.1f",it)}?:"—"
     Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(14.dp)){
         Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
-            FilterChip(selected=length==7,onClick={length=7},label={Text(tr("7 days","7日間"))})
-            FilterChip(selected=length==30,onClick={length=30},label={Text(tr("30 days","30日間"))})
+            MotionFilterChip(selected=length==7,onClick={length=7},label={Text(tr("7 days","7日間"))})
+            MotionFilterChip(selected=length==30,onClick={length=30},label={Text(tr("30 days","30日間"))})
         }
         Text(report.days.first().date.toString()+" — "+today,style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
         Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
-            Button(onClick={logOpen=true},modifier=Modifier.weight(1f)){Text(tr("Log activity","活動を記録"))}
-            GlassTonalButton(onClick=onCheckin,modifier=Modifier.weight(1f)){Text(tr("Check-in","振り返り"))}
+            MotionButton(onClick={logOpen=true},modifier=Modifier.weight(1f)){Text(tr("Log activity","活動を記録"))}
+            TonalAction(onClick=onCheckin,modifier=Modifier.weight(1f)){Text(tr("Daily routine","毎日のルーティン"))}
+        }
+        AnalyticsCard(tr("Completed tasks","完了タスク")){
+            Row{Stat(tr("Total completed","完了合計"),report.completedTasks.toString(),Modifier.weight(1f));Stat(tr("Daily average","一日平均"),number(report.completedTasks.toDouble()/length),Modifier.weight(1f))}
+            val maximum=report.days.maxOfOrNull{it.completed}?.coerceAtLeast(1)?:1
+            report.days.forEach{d->
+                Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                    Text(d.date.toString().takeLast(5),Modifier.width(52.dp),style=MaterialTheme.typography.labelSmall)
+                    MotionProgress(d.completed.toFloat()/maximum,modifier=Modifier.weight(1f))
+                    Text(d.completed.toString(),Modifier.widthIn(min=32.dp),style=MaterialTheme.typography.labelMedium)
+                }
+            }
+            Text(tr("Counts completed task occurrences on their recorded dates; reminders, skipped items and rest are excluded. Deleted tasks are not retained in these totals.","記録された日付ごとの完了タスク数。通知、スキップ、休憩、削除済みタスクを除きます。"),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
         }
         AnalyticsCard(tr("Time tracked","記録した時間")){
             Row{Stat(tr("Work","作業"),minutesLabel(report.work),Modifier.weight(1f));Stat(tr("Recovery","回復"),minutesLabel(report.recovery),Modifier.weight(1f))}
@@ -72,7 +82,7 @@ import java.util.Locale
         }
         AnalyticsCard(tr("Daily activity","日別活動")){
             val max=report.days.maxOfOrNull{maxOf(it.work,it.recordedRest)}?:1
-            Row(verticalAlignment=Alignment.CenterVertically){Text(tr("Work / recovery","作業／回復"),Modifier.weight(1f),style=MaterialTheme.typography.bodySmall);TextButton(onClick={chartOpen=!chartOpen}){Text(if(chartOpen)tr("Hide","非表示") else tr("Show","表示"))}}
+            Row(verticalAlignment=Alignment.CenterVertically){Text(tr("Work / recovery","作業／回復"),Modifier.weight(1f),style=MaterialTheme.typography.bodySmall);MotionTextButton(onClick={chartOpen=!chartOpen}){Text(if(chartOpen)tr("Hide","非表示") else tr("Show","表示"))}}
             if(chartOpen)report.days.forEach{d->
                 Column(verticalArrangement=Arrangement.spacedBy(3.dp)){
                     AnalyticsBar(d.date.toString().takeLast(5),d.work,max)
@@ -107,7 +117,7 @@ import java.util.Locale
             grouped.keys.filterNotNull().sorted().forEach{label->
                 val mins=grouped[label].orEmpty().sumOf{it.minutes}
                 Row{Text(label,Modifier.weight(1f));Text(minutesLabel(mins))}
-                LinearProgressIndicator(progress={(mins.toFloat()/report.work.coerceAtLeast(1)).coerceIn(0f,1f)},modifier=Modifier.fillMaxWidth())
+                MotionProgress((mins.toFloat()/report.work.coerceAtLeast(1)).coerceIn(0f,1f),modifier=Modifier.fillMaxWidth())
             }
             if(unknown>0)Text(tr("Unattributed work: ","未分類作業：")+minutesLabel(unknown),style=MaterialTheme.typography.bodySmall)
             Text(tr("Timer categories use current task metadata; deleted tasks may be unattributed.","タイマーの分類は現在のタスク情報を使用します。削除済みタスクは未分類になることがあります。"),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
@@ -133,14 +143,14 @@ import java.util.Locale
             Text(tr("Recorded sessions: ","記録セッション：")+report.records.size)
             if(report.records.isEmpty())Text(tr("New sessions will appear here.","新しいセッションがここに表示されます。"),style=MaterialTheme.typography.bodySmall)
             else{
-                TextButton(onClick={historyOpen=!historyOpen}){Text(if(historyOpen)tr("Show recent","最近のみ")else tr("Show all in period","期間内をすべて表示"))}
+                MotionTextButton(onClick={historyOpen=!historyOpen}){Text(if(historyOpen)tr("Show recent","最近のみ")else tr("Show all in period","期間内をすべて表示"))}
                 (if(historyOpen)report.records else report.records.take(8)).forEach{entry->
                     Row(verticalAlignment=Alignment.CenterVertically){
                         Column(Modifier.weight(1f)){
                             Text(entry.kind.label()+" · "+minutesLabel(entry.minutes),style=MaterialTheme.typography.titleSmall)
                             Text(listOfNotNull(entry.day.toString(),tasks[entry.taskId]?.displayTitle(),tasks[entry.taskId]?.categoryLabel(state.taskCategories.orEmpty()) ?: entry.area?.display()).joinToString(" · "),style=MaterialTheme.typography.bodySmall)
                         }
-                        if(entry.kind.manual)IconButton(onClick={remove=entry}){Icon(Icons.Outlined.Delete,tr("Delete manual entry","手動記録を削除"))}
+                        if(entry.kind.manual)MotionIconButton(onClick={remove=entry}){Icon(SecretaryIcons.Delete,tr("Delete manual entry","手動記録を削除"))}
                     }
                 }
             }
@@ -155,7 +165,7 @@ import java.util.Locale
         }
     }
     if(logOpen)ManualActivityDialog(today,{logOpen=false},{d,k,min,area->timer.recordManual(d,k,min,area);logOpen=false})
-    remove?.let{entry->AlertDialog(onDismissRequest={remove=null},title={Text(tr("Delete activity?","活動を削除しますか？"))},text={Text(entry.kind.label()+" · "+minutesLabel(entry.minutes))},confirmButton={TextButton(onClick={timer.removeManual(entry.id);remove=null}){Text(tr("Delete","削除"))}},dismissButton={TextButton(onClick={remove=null}){Text(tr("Cancel","キャンセル"))}})}
+    remove?.let{entry->AlertDialog(onDismissRequest={remove=null},title={Text(tr("Delete activity?","活動を削除しますか？"))},text={Text(entry.kind.label()+" · "+minutesLabel(entry.minutes))},confirmButton={MotionTextButton(onClick={timer.removeManual(entry.id);remove=null}){Text(tr("Delete","削除"))}},dismissButton={MotionTextButton(onClick={remove=null}){Text(tr("Cancel","キャンセル"))}})}
 }
 @Composable private fun ManualActivityDialog(today:LocalDate,dismiss:()->Unit,save:(LocalDate,ActivityKind,Int,Area)->Unit){
     var work by remember{mutableStateOf(true)}
@@ -165,12 +175,12 @@ import java.util.Locale
     val parsed=runCatching{LocalDate.parse(date)}.getOrNull()?.takeIf{it<=today&&it.year>=1900}
     val minutes=duration.toIntOrNull()?.takeIf{it in 1..1440}
     SecretaryPanel(onDismissRequest=dismiss,title={Text(tr("Log activity","活動を記録"))},actionsAtTop=true,
-        confirmButton={Button(enabled=parsed!=null&&minutes!=null,onClick={save(parsed!!,if(work)ActivityKind.MANUAL_WORK else ActivityKind.MANUAL_REST,minutes!!,if(work)area else Area.REST)}){Text(tr("Save","保存"))}},
+        confirmButton={MotionButton(enabled=parsed!=null&&minutes!=null,onClick={save(parsed!!,if(work)ActivityKind.MANUAL_WORK else ActivityKind.MANUAL_REST,minutes!!,if(work)area else Area.REST)}){Text(tr("Save","保存"))}},
         text={Column(Modifier.fillMaxWidth().padding(top=8.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
             Text(tr("Record activity not already measured by the timer.","タイマーで測定していない活動を記録します。"))
             Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                FilterChip(selected=work,onClick={work=true},label={Text(tr("Work","作業"))})
-                FilterChip(selected=!work,onClick={work=false},label={Text(tr("Recovery","回復"))})
+                MotionFilterChip(selected=work,onClick={work=true},label={Text(tr("Work","作業"))})
+                MotionFilterChip(selected=!work,onClick={work=false},label={Text(tr("Recovery","回復"))})
             }
             OutlinedTextField(date,{date=it.take(10)},label={Text(tr("Date (YYYY-MM-DD)","日付"))},singleLine=true,isError=parsed==null,modifier=Modifier.fillMaxWidth())
             OutlinedTextField(duration,{duration=it.filter(Char::isDigit).take(4)},label={Text(tr("Minutes","分"))},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number),singleLine=true,modifier=Modifier.fillMaxWidth(),isError=duration.isNotBlank()&&minutes==null)

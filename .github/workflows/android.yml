@@ -2,13 +2,16 @@ name: Build Secretary APK
 on:
   workflow_dispatch:
   push:
-    branches: [main, master]
+    branches: [main, master, feature/daily-planner]
 permissions:
   contents: read
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - name: Restore persistent signing key
         env:
           KEYSTORE_BASE64: ${{ secrets.SECRETARY_KEYSTORE_BASE64 }}
@@ -21,7 +24,6 @@ jobs:
           umask 077
           printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/secretary-signing.p12"
           echo "SECRETARY_KEYSTORE_PATH=$RUNNER_TEMP/secretary-signing.p12" >> "$GITHUB_ENV"
-      - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -40,7 +42,9 @@ jobs:
         run: gradle :app:testDebugUnitTest :app:assembleRelease --no-daemon
       - name: Verify APK signature
         run: |
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs app/build/outputs/apk/release/app-release.apk
+          apk=app/build/outputs/apk/release/app-release.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs "$apk" | tee "$RUNNER_TEMP/certs"
+          grep -Fx 'Signer #1 certificate SHA-256 digest: 394dd201a6cfd59bca65d3b4b36fdd1ede92a58045d4380997cd69f6aa401616' "$RUNNER_TEMP/certs"
       - uses: actions/upload-artifact@v4
         with:
           name: Secretary-release-apk
@@ -49,3 +53,37 @@ jobs:
         if: always()
         run: |
           rm -f "$RUNNER_TEMP/secretary-signing.p12"
+
+  publish:
+    needs: build
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, 'Release Secretary v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: docs/releases
+      - uses: actions/download-artifact@v4
+        with:
+          name: Secretary-release-apk
+          path: dist
+      - name: Publish the signed Android release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          subject=$(git log -1 --format=%s)
+          [[ "$subject" =~ ^Release\ Secretary\ v([0-9]+\.[0-9]+\.[0-9]+)($|\ ) ]]
+          version="${BASH_REMATCH[1]}"
+          notes="docs/releases/$version.md"
+          test -s "$notes"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging dist/app-release.apk > badging.txt
+          grep -F "package: name='com.secretary.planner' " badging.txt | grep -F "versionName='$version'"
+          cd dist
+          apk="Secretary-$version.apk"
+          mv app-release.apk "$apk"
+          sha256sum "$apk" > SHA256SUMS
+          gh release create "v$version" "$apk" SHA256SUMS \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest \
+            --title "Secretary $version" --notes-file "../$notes"

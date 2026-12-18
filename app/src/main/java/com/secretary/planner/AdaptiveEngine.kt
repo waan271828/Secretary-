@@ -42,7 +42,7 @@ internal object AdaptiveEngine {
     fun plan(state:State,day:LocalDate,now:LocalTime,load:LoadEstimate,preferred:List<String>,active:Set<String>,tracked:Map<String,Int> = emptyMap()):AdaptivePlan{
         val pending=state.tasks.filter{open(it,day)}
         val need=GoalProjects.needByTask(state,day)
-        val ranked=pending.filter{it.suggestible()}.sortedWith(compareBy<Task>{if(it.id in active)0 else 1}
+        val ranked=pending.filter{it.suggestible()&&!it.blocked(state.tasks)}.sortedWith(compareBy<Task>{if(it.id in active)0 else 1}
             .thenBy{if(DailyPlanner.deadline(it)?.let{d->d<=day}==true)0 else 1}
             .thenBy{if(it.time?.let{t->t>=now&&t.toSecondOfDay()-now.toSecondOfDay()<=1800}==true)0 else 1}
             .thenBy{preferred.indexOf(it.id).let{n->if(n<0)Int.MAX_VALUE else n}}

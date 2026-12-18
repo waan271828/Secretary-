@@ -1,15 +1,9 @@
 package com.secretary.planner
 
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.Spring
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
-import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -29,18 +23,18 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.ExperimentalTextApi
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.activity.compose.BackHandler
 import java.time.LocalDate
 import java.time.LocalTime
 
 internal data class FlowDestination(val tab:Int,val title:String,val icon:ImageVector)
 internal fun flowDestinations()=listOf(
-    FlowDestination(0,tr("Today","今日"),Icons.Outlined.Home),
-    FlowDestination(1,tr("Calendar","予定"),Icons.Outlined.DateRange),
-    FlowDestination(4,tr("Focus","集中"),Icons.Outlined.Timer),
-    FlowDestination(5,"AI",Icons.Outlined.AutoAwesome),
-    FlowDestination(8,tr("More","その他"),Icons.Outlined.MoreHoriz)
+    FlowDestination(0,tr("Today","今日"),SecretaryIcons.Home),
+    FlowDestination(1,tr("Calendar","予定"),SecretaryIcons.DateRange),
+    FlowDestination(4,tr("Focus","集中"),SecretaryIcons.Timer),
+    FlowDestination(5,"AI",SecretaryIcons.AutoAwesome),
+    FlowDestination(8,tr("More","その他"),SecretaryIcons.MoreHoriz)
 )
 internal fun flowSelected(tab:Int)=if(tab in setOf(0,1,4,5))tab else 8
 
@@ -50,71 +44,75 @@ internal fun flowSelected(tab:Int)=if(tab in setOf(0,1,4,5))tab else 8
         Text(title,style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Medium,modifier=Modifier.weight(1f))
         if(count!=null)Text(count.toString(),style=MaterialTheme.typography.labelLarge,color=MaterialTheme.colorScheme.onSurfaceVariant)
         if(onToggle!=null)Box(Modifier.size(48.dp),contentAlignment=Alignment.Center){
-            val angle by animateFloatAsState(if(expanded==true)180f else 0f,secretarySpring(),label="section arrow")
-            Icon(Icons.Default.ExpandMore,if(expanded==true)tr("Collapse","折りたたむ")else tr("Expand","展開"),modifier=Modifier.graphicsLayer{rotationZ=angle})
+            Icon(SecretaryIcons.ExpandMore,if(expanded==true)tr("Collapse","折りたたむ")else tr("Expand","展開"),modifier=Modifier.disclosure(expanded==true))
         }
     }
 }
-@Composable internal fun FlowMore(goalCount:Int,listCount:Int,onGo:(Int)->Unit,onSettings:()->Unit,onCheckIn:()->Unit,onDevice:()->Unit){
-    Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(16.dp)){
-        Text(tr("Workspace","ワークスペース"),style=MaterialTheme.typography.headlineMedium,fontWeight=FontWeight.SemiBold)
-        Row(Modifier.height(IntrinsicSize.Max),horizontalArrangement=Arrangement.spacedBy(10.dp)){
-            WorkspaceTile(Icons.Outlined.Flag,tr("Goals & projects","目標・プロジェクト"),goalCount.toString()+" "+tr("items","件"),{onGo(2)},Modifier.weight(1f).fillMaxHeight())
-            WorkspaceTile(Icons.Outlined.BarChart,tr("Statistics","統計"),tr("Your activity","活動記録"),{onGo(3)},Modifier.weight(1f).fillMaxHeight())
-        }
-        Text(tr("Organize","整理"),style=MaterialTheme.typography.labelLarge,color=MaterialTheme.colorScheme.onSurfaceVariant)
-        MenuGroup{
-            CompactMenuRow(Icons.Outlined.Search,tr("Task library","タスク一覧"),tr("Search all tasks","タスクを検索"),{onGo(6)})
-            MenuDivider()
-            CompactMenuRow(Icons.Outlined.List,tr("Reference lists","参考リスト"),listCount.toString()+" "+tr("lists","件"),{onGo(7)})
-            MenuDivider()
-            CompactMenuRow(Icons.Outlined.Bolt,tr("Daily check-in","今日の振り返り"),tr("Energy, sleep & motivation","活力・睡眠・意欲"),onCheckIn)
-        }
-        Text(tr("Preferences","設定"),style=MaterialTheme.typography.labelLarge,color=MaterialTheme.colorScheme.onSurfaceVariant)
-        MenuGroup{
-            CompactMenuRow(Icons.Outlined.Settings,tr("Settings","設定"),tr("Personalize Secretary","Secretaryをカスタマイズ"),onSettings)
-            MenuDivider()
-            CompactMenuRow(Icons.Outlined.Widgets,tr("Notifications & widgets","通知・ウィジェット"),tr("Alarms and home screen","アラーム・ホーム画面"),onDevice)
-        }
-    }
-}
-internal data class SecretaryPalette(val id:String,val light:Color,val dark:Color,val lightContainer:Color,val darkContainer:Color)
-internal val secretaryPalettes=listOf(
-    SecretaryPalette("blue",Color(0xFF004DEB),Color(0xFF00BFFF),Color(0xFFE6F0FF),Color(0xFF101A2A)),
-    SecretaryPalette("violet",Color(0xFF7831D5),Color(0xFFBE91FF),Color(0xFFF3EAFF),Color(0xFF20162D)),
-    SecretaryPalette("teal",Color(0xFF007E78),Color(0xFF38E4CA),Color(0xFFE4F9F5),Color(0xFF102522)),
-    SecretaryPalette("rose",Color(0xFFC43B35),Color(0xFFFFA34D),Color(0xFFFFEFE8),Color(0xFF2A1A18)),
-    SecretaryPalette("graphite",Color(0xFF454545),Color(0xFFE0E0E0),Color(0xFFF0F0F0),Color(0xFF202020))
-)
-internal fun paletteName(id:String)=when(id){"blue"->"Ocean";"rose"->"Sunset";"violet"->"Aurora";"teal"->"Lagoon";else->"Silver"}
-internal fun secretaryScheme(dark:Boolean,id:String):ColorScheme{
-    val p=secretaryPalettes.find{it.id==id}?:secretaryPalettes.first()
-    val base=if(dark) darkColorScheme(primary=p.dark,onPrimary=Color.Black,primaryContainer=p.darkContainer,onPrimaryContainer=p.lightContainer,
-        secondary=p.dark,onSecondary=Color.Black,secondaryContainer=p.darkContainer,onSecondaryContainer=Color.White,
-        tertiary=p.dark,background=Color.Black,surface=Color.Black,surfaceContainerLowest=Color.Black,surfaceContainerLow=p.darkContainer,surfaceContainer=p.darkContainer,surfaceContainerHigh=Color(0xFF252525),surfaceContainerHighest=Color(0xFF333333),onSurface=Color.White,onBackground=Color.White,onSurfaceVariant=Color(0xFFCCCCCC),surfaceVariant=Color(0xFF383838))
-    else lightColorScheme(primary=p.light,onPrimary=Color.White,primaryContainer=p.lightContainer,onPrimaryContainer=Color.Black,
-        secondary=p.light,onSecondary=Color.White,secondaryContainer=p.lightContainer,onSecondaryContainer=Color.Black,
-        tertiary=p.light,background=Color.White,surface=Color.White,surfaceContainerLowest=Color.White,surfaceContainerLow=p.lightContainer,surfaceContainer=p.lightContainer,surfaceContainerHigh=Color(0xFFEDEDED),surfaceContainerHighest=Color(0xFFE4E4E4),onSurface=Color.Black,onBackground=Color.Black,onSurfaceVariant=Color(0xFF444444),surfaceVariant=Color(0xFFD9D9D9))
-    return base
-}
-
-internal fun secretaryGlassScheme(base:ColorScheme,dark:Boolean):ColorScheme{
-    val ocean=!dynamicPalette&&accentChoice=="blue"
-    return if(dark){
-        val back=if(ocean)Color(0xFF101522)else androidx.compose.ui.graphics.lerp(base.background,base.primary,.045f)
-        val low=if(ocean)Color(0xFF1C2437)else androidx.compose.ui.graphics.lerp(back,base.onSurface,.075f)
-        val high=if(ocean)Color(0xFF222D43)else androidx.compose.ui.graphics.lerp(back,base.onSurface,.12f)
-        base.copy(background=back,surface=back,surfaceContainerLowest=back,surfaceContainerLow=low,surfaceContainer=low,surfaceContainerHigh=high,surfaceContainerHighest=high,primary=if(ocean)Color(0xFF8DBBFF)else base.primary,tertiary=if(ocean)Color(0xFF9685FF)else base.tertiary,outlineVariant=androidx.compose.ui.graphics.lerp(high,base.onSurface,.14f))
-    }else{
-        val back=androidx.compose.ui.graphics.lerp(base.background,base.primary,.025f)
-        base.copy(background=back,surface=back,surfaceContainerLowest=back,surfaceContainerLow=androidx.compose.ui.graphics.lerp(base.surfaceContainerLow,Color.White,.30f),surfaceContainerHigh=androidx.compose.ui.graphics.lerp(base.surfaceContainerHigh,base.primary,.035f))
+@Composable
+private fun WorkspaceGroup(title:String, content:@Composable ColumnScope.()->Unit) {
+    Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(7.dp)) {
+        Text(title,Modifier.padding(start=14.dp),style=MaterialTheme.typography.labelLarge,
+            color=MaterialTheme.colorScheme.onSurfaceVariant)
+        MenuGroup(content)
     }
 }
 
+@Composable
+internal fun FlowMore(
+    onGo:(Int)->Unit, onTool:(String)->Unit, onSettings:()->Unit,
+    onCheckIn:()->Unit, onDevice:()->Unit, onSleep:()->Unit,
+    connected:Boolean, busy:Boolean, allowSync:Boolean, status:String,
+    connection:()->Unit, sync:()->Unit
+) {
+    Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(20.dp)) {
+        Row(Modifier.fillMaxWidth().padding(start=4.dp),verticalAlignment=Alignment.CenterVertically) {
+            Text(tr("Workspace","ワークスペース"), Modifier.weight(1f),style=MaterialTheme.typography.headlineMedium)
+            MotionIconButton(onClick=onSettings){ Icon(SecretaryIcons.Settings,tr("Settings","設定")) }
+        }
+        WorkspaceGroup(tr("Tasks & lists","タスクとリスト")) {
+            CompactMenuRow(SecretaryIcons.Search,tr("Task library","タスク一覧"),"",{onGo(6)})
+            MenuDivider()
+            CompactMenuRow(SecretaryIcons.Flag,tr("Goals & projects","目標・プロジェクト"),"",{onGo(2)})
+            MenuDivider()
+            CompactMenuRow(SecretaryIcons.Folder,tr("Reference lists","参考リスト"),"",{onGo(7)})
+            MenuDivider()
+            CompactMenuRow(SecretaryIcons.ListAlt,tr("Edit multiple tasks","タスクを一括編集"),"",{onTool("organize")})
+            MenuDivider()
+            CompactMenuRow(SecretaryIcons.Delete,tr("Trash","ゴミ箱"),"",{onTool("trash")})
+        }
+        WorkspaceGroup(tr("Daily rhythm","毎日のリズム")) {
+            CompactMenuRow(SecretaryIcons.Alarm,sleepTitle(),"",onSleep)
+            MenuDivider()
+            CompactMenuRow(SecretaryIcons.WbSunny,tr("Daily routine","毎日のルーティン"),tr("Check-in and daily planning","振り返りと一日の計画"),onCheckIn)
+            MenuDivider()
+            CompactMenuRow(SecretaryIcons.Repeat,tr("Habits & routines","習慣とルーティン"),"",{onTool("habits")})
+        }
+        WorkspaceGroup(tr("Progress","進捗")) {
+            CompactMenuRow(SecretaryIcons.History,tr("Daily review","一日の振り返り"),"",{onTool("review")})
+            MenuDivider()
+            CompactMenuRow(SecretaryIcons.BarChart,tr("Statistics","統計"),"",{onGo(3)})
+        }
+        WorkspaceGroup(tr("Preferences","設定")) {
+            CompactMenuRow(SecretaryIcons.Settings,tr("Settings","設定"),"",onSettings)
+            MenuDivider()
+            CompactMenuRow(SecretaryIcons.NotificationsNone,tr("Notifications & widgets","通知・ウィジェット"),"",onDevice)
+            MenuDivider()
+            CompactMenuRow(SecretaryIcons.Link,tr("Google Sheets connection","Google Sheets接続"),status,connection)
+            if(connected) {
+                MenuDivider()
+                CompactMenuRow(SecretaryIcons.Sync,tr("Sync tasks","タスクを同期"),"",sync,enabled=allowSync && !busy)
+                if(busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+            }
+        }
+    }
+}
 @OptIn(ExperimentalTextApi::class)
 private val SecretaryFont=FontFamily(
-    listOf(FontWeight.Light,FontWeight.Normal,FontWeight.Medium,FontWeight.SemiBold,FontWeight.Bold,FontWeight.ExtraBold).map{weight->
-        Font(R.font.manrope_variable,weight=weight,variationSettings=FontVariation.Settings(FontVariation.weight(weight.weight)))
+    // MiSans has its own variable weight scale. Keep UI hierarchy soft.
+    listOf(FontWeight.Light to 250, FontWeight.Normal to 330, FontWeight.Medium to 380,
+        FontWeight.SemiBold to 450, FontWeight.Bold to 520, FontWeight.ExtraBold to 630
+    ).map { (weight, axis) ->
+        Font(R.font.misans_variable,weight=weight,variationSettings=FontVariation.Settings(FontVariation.weight(axis)))
     }
 )
 internal val SecretaryTypography = Typography().let { base ->
@@ -122,9 +120,9 @@ internal val SecretaryTypography = Typography().let { base ->
         displayLarge=base.displayLarge.copy(fontFamily=SecretaryFont,letterSpacing=(-0.4).sp,fontWeight=FontWeight.Medium,fontFeatureSettings="tnum"),
         displayMedium=base.displayMedium.copy(fontFamily=SecretaryFont,letterSpacing=(-0.4).sp,fontWeight=FontWeight.Medium,fontFeatureSettings="tnum"),
         displaySmall=base.displaySmall.copy(fontFamily=SecretaryFont,letterSpacing=(-0.4).sp,fontWeight=FontWeight.Medium,fontFeatureSettings="tnum"),
-        headlineLarge=base.headlineLarge.copy(fontFamily=SecretaryFont,letterSpacing=(-0.4).sp,fontWeight=FontWeight.SemiBold),
-        headlineMedium=base.headlineMedium.copy(fontFamily=SecretaryFont,letterSpacing=(-0.4).sp,fontWeight=FontWeight.SemiBold),
-        headlineSmall=base.headlineSmall.copy(fontFamily=SecretaryFont,letterSpacing=(-0.4).sp,fontWeight=FontWeight.SemiBold),
+        headlineLarge=base.headlineLarge.copy(fontFamily=SecretaryFont,letterSpacing=(-0.4).sp,fontWeight=FontWeight.Medium),
+        headlineMedium=base.headlineMedium.copy(fontFamily=SecretaryFont,letterSpacing=(-0.4).sp,fontWeight=FontWeight.Medium),
+        headlineSmall=base.headlineSmall.copy(fontFamily=SecretaryFont,letterSpacing=(-0.4).sp,fontWeight=FontWeight.Medium),
         titleLarge=base.titleLarge.copy(fontFamily=SecretaryFont,letterSpacing=0.sp,fontWeight=FontWeight.SemiBold),
         titleMedium=base.titleMedium.copy(fontFamily=SecretaryFont,letterSpacing=0.sp),
         titleSmall=base.titleSmall.copy(fontFamily=SecretaryFont,letterSpacing=0.sp),
@@ -145,15 +143,32 @@ internal val SecretaryTypography = Typography().let { base ->
 @Composable internal fun SecretaryPanel(onDismissRequest:()->Unit,title:@Composable ()->Unit,text:@Composable ()->Unit,confirmButton:@Composable ()->Unit,dismissButton:(@Composable ()->Unit)?=null,scrollContent:Boolean=true,actionsAtTop:Boolean=true){
  val viewport=(LocalConfiguration.current.screenHeightDp.dp-32.dp).coerceAtLeast(120.dp)
  Dialog(onDismissRequest=onDismissRequest,properties=DialogProperties(usePlatformDefaultWidth=false,decorFitsSystemWindows=true)){
-  Surface(Modifier.fillMaxSize(),color=MaterialTheme.colorScheme.background){
+  PanelBody(onDismissRequest,title,text,confirmButton,scrollContent,viewport)
+ }
+}
+
+// Settings is a destination in the activity window. This keeps Android's
+// status icons, cutouts and navigation bars consistent with the rest of the app.
+@Composable internal fun SettingsPage(
+ onDismissRequest:()->Unit, title:@Composable ()->Unit,
+ text:@Composable ()->Unit, confirmButton:@Composable ()->Unit
+){
+ BackHandler(onBack=onDismissRequest)
+ PanelBody(onDismissRequest,title,text,confirmButton,true,androidx.compose.ui.unit.Dp.Infinity)
+}
+
+@Composable private fun PanelBody(
+ onDismissRequest:()->Unit, title:@Composable ()->Unit, text:@Composable ()->Unit,
+ confirmButton:@Composable ()->Unit, scrollContent:Boolean, viewport:androidx.compose.ui.unit.Dp
+){
+  Surface(Modifier.fillMaxSize().colorWash().secretaryArrival(),color=Color.Transparent){
    Column(Modifier.fillMaxWidth().heightIn(max=viewport).fillMaxHeight().safeDrawingPadding().imePadding().padding(horizontal=16.dp)){
     Row(Modifier.fillMaxWidth().padding(vertical=6.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)){
-     IconButton(onClick=onDismissRequest){Icon(Icons.Outlined.ArrowBack,tr("Back","戻る"))}
+     MotionIconButton(onClick=onDismissRequest){Icon(SecretaryIcons.ArrowBack,tr("Back","戻る"))}
      Box(Modifier.weight(1f)){ProvideTextStyle(MaterialTheme.typography.titleLarge){title()}}
      confirmButton()
     }
     Box(Modifier.weight(1f).fillMaxWidth().then(if(scrollContent)Modifier.verticalScroll(rememberScrollState()).padding(bottom=20.dp) else Modifier)){text()}
    }
   }
- }
 }

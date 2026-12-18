@@ -2,6 +2,137 @@
 
 Historical release notes below describe each release at its time, not current limitations.
 
+## v1.0.0 — First stable Android release
+
+- Download a signed APK and its SHA-256 checksum from [GitHub Releases](https://github.com/waan271828/Secretary-/releases/tag/v1.0.0).
+- Test alarms respect pending snoozes and missed alarms. Real alarms take priority if the system delivers both together.
+- Automatic transitions now follow the phase you completed, including manually selected breaks.
+- Focus shows exact time totals, highlights the selected task, formats dates in your language and filters out expired series with a past end date.
+- See the [release notes](docs/releases/1.0.0.md) and [user guide](docs/guide.md) for setup and upgrade instructions.
+
+## v0.35.0 — Color and settings
+
+- Preview nine palettes in Appearance & language. Ocean returns alongside a brighter Aurora, Turquoise, orange Sunset, pink and gold Sunrise, reflective Silver, Forest, Lava and Star.
+- Existing Lagoon selections become Turquoise. Sunset and Silver keep their saved selections. Choosing any palette switches off wallpaper colors.
+- Full-screen panels extend behind the status bar with light or dark icons. Touch feedback now uses the same selected style as language and appearance.
+
+## v0.34.0 — Focus and type
+
+- MiSans by Xiaomi throughout the interface with native fallback for missing characters.
+- A centered timer, animated line and labeled controls replace the circular dial. Select the current phase to switch between focus and breaks. Set durations under the sliders icon.
+- The black full-screen clock follows system rotation, dims during a session and also supports the stopwatch. Closing the display keeps the session active.
+- Bottom tabs use spring feedback and an accent indicator without the gray tap overlay.
+
+## v0.33.1 — Floating controls
+
+- Scroll the agenda behind the current task and bottom navigation. Keep the first and last rows fully reachable.
+- Keep the AI composer and suggestions in step with the keyboard as it opens and closes.
+- Find task tools, daily routines, progress and preferences in labeled groups in More.
+- Round the in-app icon family and move the palette light across the whole screen. Android's reduced motion setting still applies.
+
+## v0.33.0 — Sleep and alarms
+
+- Record nights and naps, set a wake alarm and start the day with a check-in and plan.
+- Added palette lighting, a moving composer and a slicing motion for completed tasks.
+
+## v0.32.0 — New look and touch feedback
+
+- A shared visual style for light, dark and system modes, all five accent palettes and Android dynamic colors. Removed the Ocean glass shortcut. Saved color choices are kept.
+- Today combines daily progress, focus and rest in one card. Refined the calendar, timer, workspace, editors, widgets and AI message field.
+- Choose Off, Essential or Full in Settings → Appearance & language → Touch feedback. Android controls the physical response. Timer alarms remain separate.
+- Protect later edits and habit progress when undoing a completion. Validate restored timer settings, handle invalid saved cycles and avoid pausing a newly started break on a late tap.
+- Use the selected palette on the first frame. Fit long timer values to narrow windows and avoid pinning tall cards on compact screens.
+
+## v0.31.0 — Motion and touch feedback
+
+- Buttons and chips compress on contact. Tabs glide between destinations, and the calendar and guide follow the direction of travel.
+- Swipe a task right to complete or reopen it, or left for more options. The card resists near the limit and gives a tactile cue when releasing will perform the action. Drag back to cancel.
+- Watch the checkmark draw, the remaining tasks settle and the daily percentage follow its ring.
+- The play symbol turns into pause bars. Focus rings and the full-screen progress line move toward each second boundary. Timing, alarms and saved session data are unchanged.
+- Updated the Android smoke tests for long-press actions and the focus review dialog.
+
+## v0.30.12 — Startup guide
+- A short first-launch walkthrough with skippable steps, previous/next navigation and saved completion.
+- Replay the guide from Settings; keep the morning planning dialog and incoming shortcuts from interrupting it.
+- Existing installations are not forced through onboarding.
+
+## v0.30.11 — Plan confirmation and motion
+- Apply a daily plan even when protected work exhausts the budget; no unnecessary task changes.
+- More consistent spring transitions, button and menu press feedback, swipe movement, and animated focus controls.
+- Correct estimated-task counts, stable preview item identities, and reject stale check-in snapshots.
+
+## v0.30.10 — Morning routine and Obsidian
+- Obsidian Markdown export and reviewed task import.
+- Today statistics shortcut and completed-task counts by day.
+- Unified morning check-in and planning with adjustable reminder hour and optional notification.
+
+## v0.30.9 — Agenda actions
+
+- Complete breaks from the coffee icon. Use Skip to pass a break or cancel a task occurrence without crediting completion.
+- Long-press a card to open its options with haptic feedback.
+
+## v0.30.8 — Adaptive breaks and fullscreen focus
+
+- Bring the adaptive Break card and daily planning changes into the latest Secretary version.
+
+## v0.30.7 — Fullscreen focus display
+
+- Show the timer edge to edge with smoother Manrope numerals, a slim progress line and compact controls.
+
+## v0.30.6 — Agenda and postponed tasks
+
+- Keep one occurrence when a snoozed copy moves onto a scheduled day in its series.
+- Offer to review and remove older possible duplicates from the agenda.
+- List reminders alongside tasks and habits in time order.
+
+## v0.30.5 — Focus display and task picker
+
+- Use pure black, hide system bars, keep the running countdown awake and support manual rotation.
+- Group tasks by schedule, show missed dates and keep today’s work at the top of search results.
+
+## v0.30.4 — Recurring work and homework
+
+- Keep a missed occurrence in Overdue until the next scheduled slot. Use the missed date for completion, skip, suggestions and AI backlog actions.
+- Avoid duplicating a recurring task when postponing onto an existing occurrence.
+- Schedule homework preparation before its submission deadline in the editor, AI proposals and daily and weekly planning.
+
+## v0.30.3 — More reliable title translation
+
+- Recognize short follow-ups such as “now” after a task translation discussion and offer the full title translation dialog.
+- Combine repeated renames for one series. Keep valid title edits available for manual review when other entries are invalid or conflict.
+- Save a failure message in chat when planner validation rejects a batch.
+
+## v0.30.2 — Secretary AI controls
+
+- Manage task schedules, habits, goals, check-ins, categories, reference lists, trash and archive through AI proposals.
+- Add reviewed commands for focus, navigation, settings, sync and file pickers, plus optional full task context.
+- Rename recurring tasks and reminders without changing dates, alerts, history or recurrence.
+- Translate eligible titles across the planner in one operation with review and undo.
+
+## v0.30.1 — AI conversations and approvals
+
+- Keep requests active across tabs and save unfinished questions in encrypted conversation storage.
+- Remove the 12-action cap, preselect eligible edits and add selection controls.
+- Add optional automatic approval for task edits with the same validation and undo as manual changes.
+
+## v0.30.0 — Everyday planning
+
+- Capture tasks by typing, voice or template. Preview dates, times, duration and tags before saving.
+- Plan around busy times, drag scheduled blocks, filter suggestions by time and energy, and review actual focus time.
+- Add checklists, dependencies, file links and deadlines. Organize multiple tasks, edit one repeat, archive and recover deleted tasks.
+- Track routines and habit quantities, set period targets and pause habits for vacation.
+- Add timer controls, quiet hours, focus presets, shortcut widgets and optional device authentication.
+- Migrate the planner to transactional Room snapshots and retain up to 14 local daily backups. Export selected device settings and focus history with the planner.
+- Keep calendar integration optional and preserve the existing Google Sheets format. New local metadata travels in JSON backups.
+
+## v0.29.2 — Daily reliability
+
+- Skip a single repeat from Today or Calendar and undo it. Search descriptions, categories and scheduled dates in the task library.
+- Recover undelivered task alarms up to an hour late and morning briefings within their three-hour window.
+- Keep a failed save available for retry or JSON export across activity recreation while the process lives. Backup filenames now include the date.
+- Keep drafts valid when Sheets only acknowledges a write. Reject AI edits to reminders and excluded tasks.
+- Reduce repeated calendar work and record only changed dates plus counts in new audit entries. Task completion history stays intact.
+
 ## v0.25.1 — Daily planning and sync fixes
 
 - Complete or reopen one-off tasks from the task library, including completed items without a date. Scroll through filters on narrow screens.

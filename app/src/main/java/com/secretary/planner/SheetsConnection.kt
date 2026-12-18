@@ -191,13 +191,13 @@ internal class SheetsConnection(context:Context){
             OutlinedTextField(url,{url=it;error=false},label={Text(tr("Web app URL","ウェブアプリURL"))},placeholder={Text("https://script.google.com/macros/s/…/exec")},singleLine=true,modifier=Modifier.fillMaxWidth())
             OutlinedTextField(token,{token=it;error=false},label={Text(tr("Access token","アクセストークン"))},placeholder={Text(if(connection.configured)tr("Leave blank to keep token","空欄で現在のトークンを保持")else tr("Paste your private token","秘密トークンを貼り付け"))},singleLine=true,visualTransformation=if(reveal)VisualTransformation.None else PasswordVisualTransformation(),modifier=Modifier.fillMaxWidth())
             Row(verticalAlignment=Alignment.CenterVertically){Checkbox(reveal,{reveal=it});Text(tr("Show token","トークンを表示"))}
-            Row(verticalAlignment=Alignment.CenterVertically){Text(tr("Auto-sync while open","使用中に自動同期"),Modifier.weight(1f));Switch(auto,{auto=it})}
-            Row(verticalAlignment=Alignment.CenterVertically){Text(tr("Two-way sync","双方向同期"),Modifier.weight(1f));Switch(write,{write=it})}
+            Row(verticalAlignment=Alignment.CenterVertically){Text(tr("Auto-sync while open","使用中に自動同期"),Modifier.weight(1f));TouchSwitch(auto,{auto=it})}
+            Row(verticalAlignment=Alignment.CenterVertically){Text(tr("Two-way sync","双方向同期"),Modifier.weight(1f));TouchSwitch(write,{write=it})}
             Text(tr("Requires the v2 Apps Script connector. When enabled, queued task changes are written to Sheets; conflicts stay pending. Turning this off keeps changes local.","v2 Apps Scriptが必要です。有効にすると未同期の変更を書き込み、競合は保留します。"),style=MaterialTheme.typography.bodySmall)
             if(error)Text(tr("Could not save settings. Resolve pending changes before switching endpoints.","接続設定を保存できません。接続先を変更する前に未同期の変更を解決してください。"),color=MaterialTheme.colorScheme.error)
-            if(connection.configured)TextButton(onClick={
+            if(connection.configured)MotionTextButton(onClick={
                 runCatching { connection.disconnect() }.onSuccess { dismiss() }.onFailure { error=true }
             },enabled=!connection.busy&&connection.pendingCount==0){Text(tr("Disconnect","接続を解除"))}
         }
-    },confirmButton={TextButton(enabled=valid&&!connection.busy,onClick={runCatching{connection.configure(url.trim(),token.trim(),auto,write)}.onSuccess{refresh()}.onFailure{error=true}}){Text(tr("Save & refresh","保存して更新"))}},dismissButton={TextButton(onClick=dismiss){Text(tr("Close","閉じる"))}})
+    },confirmButton={MotionTextButton(enabled=valid&&!connection.busy,onClick={runCatching{connection.configure(url.trim(),token.trim(),auto,write)}.onSuccess{refresh()}.onFailure{error=true}}){Text(tr("Save & refresh","保存して更新"))}},dismissButton={MotionTextButton(onClick=dismiss){Text(tr("Close","閉じる"))}})
 }

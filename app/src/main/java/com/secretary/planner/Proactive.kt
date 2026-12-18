@@ -3,8 +3,6 @@ package com.secretary.planner
 import android.content.SharedPreferences
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -21,7 +19,7 @@ internal object Proactive{
         val pending=tasks.filter{!it.isDone(day)&&it.occurs(day)}
         val open=tasks.filter{it.repeat==Repeat.NONE&&!it.isDone(it.date)}
         val deadlines=open.mapNotNull{t->DailyPlanner.deadline(t)?.let{t to it}}.filter{it.second<=day.plusDays(1)}.sortedBy{it.second}
-        val overdue=open.count{!it.unscheduled&&it.date<day&&it.occurs(it.date)}
+        val overdue=tasks.count{it.overdueOn(day)!=null}
         val check=state.checkins.find{it.date==day}
         val estimate=pending.sumOf{it.minutes.takeIf{m->m>0}?:30}
         return buildList{
@@ -48,10 +46,10 @@ internal class ProactivePreferences(private val p:SharedPreferences){
 }
 @Composable internal fun ProactiveCard(nudges:List<Nudge>,onAction:(NudgeKind)->Unit,onDismiss:(NudgeKind)->Unit){
     if(nudges.isEmpty())return
-    Surface(shape=RoundedCornerShape(24.dp),color=androidx.compose.ui.graphics.Color.Transparent,modifier=Modifier.fillMaxWidth().secretaryGlass(RoundedCornerShape(24.dp))){
+    Surface(shape=RoundedCornerShape(24.dp),color=androidx.compose.ui.graphics.Color.Transparent,modifier=Modifier.fillMaxWidth().tonalSurface(RoundedCornerShape(24.dp))){
         Column(Modifier.padding(14.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
             Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                Icon(Icons.Outlined.Lightbulb,null,tint=MaterialTheme.colorScheme.primary)
+                Icon(SecretaryIcons.Lightbulb,null,tint=MaterialTheme.colorScheme.primary)
                 Text(tr("Secretary suggestions","Secretaryの提案"),style=MaterialTheme.typography.titleMedium)
             }
             nudges.take(2).forEach{n->
@@ -64,8 +62,8 @@ internal class ProactivePreferences(private val p:SharedPreferences){
                     NudgeKind.CHECK_IN->tr("Log energy and sleep to make today's plan more realistic.","活力と睡眠を記録して現実的な計画を作りましょう。") to tr("Check in","振り返り")
                 }
                 Row(verticalAlignment=Alignment.CenterVertically){
-                    Column(Modifier.weight(1f)){Text(title,style=MaterialTheme.typography.bodyMedium);TextButton(onClick={onAction(n.kind)},contentPadding=PaddingValues(0.dp)){Text(action)}}
-                    IconButton(onClick={onDismiss(n.kind)}){Icon(Icons.Outlined.Close,tr("Dismiss for today","今日は表示しない"))}
+                    Column(Modifier.weight(1f)){Text(title,style=MaterialTheme.typography.bodyMedium);MotionTextButton(onClick={onAction(n.kind)},contentPadding=PaddingValues(0.dp)){Text(action)}}
+                    MotionIconButton(onClick={onDismiss(n.kind)}){Icon(SecretaryIcons.Close,tr("Dismiss for today","今日は表示しない"))}
                 }
             }
         }

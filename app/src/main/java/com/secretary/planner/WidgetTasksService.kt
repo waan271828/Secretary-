@@ -27,7 +27,7 @@ class WidgetTasksService:RemoteViewsService(){
             // Clear Binder identity before loading private app data.
             val token=android.os.Binder.clearCallingIdentity()
             try{
-                rows=runCatching{tasksOn(Store(context).load().tasks,today).filterNot{it.isDone(today)}}.getOrDefault(emptyList())
+                rows=if(context.privateMode())emptyList() else runCatching{tasksOn(Store(context).load().tasks,today).filterNot{it.isDone(today)}}.getOrDefault(emptyList())
                 day=today
             }finally{android.os.Binder.restoreCallingIdentity(token)}
         }

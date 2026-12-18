@@ -11,9 +11,10 @@ data class TaskDetails(
     val exclude: Boolean = false,
     val offlineDescription: Boolean = false,
     val offlineMinutes: Boolean = false,
-    val offlineDifficulty: Boolean = false
+    val offlineDifficulty: Boolean = false,
+    val extra: Extras = Extras()
 ) {
-    fun json() = JSONObject().put("habit",habit).put("description",description)
+    fun json() = JSONObject().put("habit",habit).also { if(extra!=Extras())it.put("extra",extra.json()) }.put("description",description)
         .put("difficulty",difficulty).put("category",category).put("exclude",exclude)
         .put("offlineDescription",offlineDescription).put("offlineMinutes",offlineMinutes)
         .put("offlineDifficulty",offlineDifficulty)
@@ -22,7 +23,7 @@ data class TaskDetails(
         fun read(o: JSONObject?) = if (o==null) TaskDetails() else TaskDetails(
             o.optBoolean("habit"),o.optString("description"),o.optInt("difficulty").coerceIn(0,3),
             o.optString("category"),o.optBoolean("exclude"),o.optBoolean("offlineDescription"),
-            o.optBoolean("offlineMinutes"),o.optBoolean("offlineDifficulty"))
+            o.optBoolean("offlineMinutes"),o.optBoolean("offlineDifficulty"),Extras.read(o.optJSONObject("extra")))
     }
 }
 
@@ -47,7 +48,7 @@ private val occasion = Regex(
 )
 
 internal fun Task.suggestible() = isActionable() && !reminder && area!=Area.REST &&
-    !details.exclude && !occasion.containsMatchIn(title)
+    !details.exclude && !extra.archived && !skippedOneOff() && extra.waiting.isBlank() && !occasion.containsMatchIn(title)
 
 internal fun Checkin.capacity(): Int {
     val strain = listOf(sleep<6, motivation<=3, (concentration?:6)<=3, stress>=8).count { it }

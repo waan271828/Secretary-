@@ -32,12 +32,12 @@ internal class AdaptivePreferences(context:Context){
         LoadLevel.MODERATE->tr("Elevated recorded load","記録負荷：中")
         LoadLevel.HIGH->tr("High recorded load","記録負荷：高")
     }
-    Surface(shape=RoundedCornerShape(24.dp),color=androidx.compose.ui.graphics.Color.Transparent,modifier=Modifier.fillMaxWidth().secretaryGlass(RoundedCornerShape(24.dp))){
+    Surface(shape=RoundedCornerShape(24.dp),color=androidx.compose.ui.graphics.Color.Transparent,modifier=Modifier.fillMaxWidth().tonalSurface(RoundedCornerShape(24.dp))){
         Column(Modifier.padding(14.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
             Text(tr("Adaptive day","適応型の一日"),style=MaterialTheme.typography.titleMedium)
             Text(label,style=MaterialTheme.typography.titleSmall)
             Text(tr("Tracked work: ","記録作業：")+minutesLabel(load.worked)+" · "+tr("Reference budget: ","目安：")+minutesLabel(load.budget),style=MaterialTheme.typography.bodySmall)
-            LinearProgressIndicator(progress={(load.worked.toFloat()/load.budget.coerceAtLeast(1)).coerceIn(0f,1f)},modifier=Modifier.fillMaxWidth())
+            MotionProgress((load.worked.toFloat()/load.budget.coerceAtLeast(1)).coerceIn(0f,1f),modifier=Modifier.fillMaxWidth())
             if(load.reasons.isNotEmpty())Text(load.reasons.joinToString(" · "){when(it){
                 "energy"->tr("Low energy","低い活力")
                 "sleep"->tr("Short sleep","短い睡眠")
@@ -50,10 +50,10 @@ internal class AdaptivePreferences(context:Context){
             Text(if(load.sampleDays>=5)tr("Based on recent recorded work days and check-in.","最近の作業記録と振り返りに基づく目安です。")else tr("Initial estimate; more logged days will personalize it.","初期推定です。記録が増えると個別化されます。"),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
             if(active)Text(tr("Active session protected. No automatic task moves now.","実行中のセッションを保護しています。自動移動は行いません。"),style=MaterialTheme.typography.bodySmall)
             else if(load.level==LoadLevel.HIGH)Text(tr("Consider recovery before more work.","次の作業の前に回復を検討しましょう。"),style=MaterialTheme.typography.bodyMedium)
-            if(plan.moves.isNotEmpty())TextButton(onClick=onReview,enabled=!active){Text(tr("Review ","確認：")+plan.moves.size+tr(" flexible task moves","件のタスク移動"))}
+            if(plan.moves.isNotEmpty())MotionTextButton(onClick=onReview,enabled=!active){Text(tr("Review ","確認：")+plan.moves.size+tr(" flexible task moves","件のタスク移動"))}
             Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                TextButton(onClick=onCheckin){Text(tr("Update check-in","振り返りを更新"))}
-                if(!active&&plan.priorities.isNotEmpty())TextButton(onClick=onFocus){Text(tr("Use priorities","優先事項を使用"))}
+                MotionTextButton(onClick=onCheckin){Text(tr("Update check-in","振り返りを更新"))}
+                if(!active&&plan.priorities.isNotEmpty())MotionTextButton(onClick=onFocus){Text(tr("Use priorities","優先事項を使用"))}
             }
         }
     }
@@ -64,7 +64,7 @@ internal class AdaptivePreferences(context:Context){
             Text(tr("Only flexible unfinished tasks move. Fixed commitments and urgent work stay in place.","柔軟な未完了タスクのみ移動します。予定と緊急作業は維持します。"))
             plan.moves.forEach{(id,date)->Text((state.tasks.find{it.id==id}?.displayTitle()?:id)+" → "+date)}
         }
-    },confirmButton={Button(onClick=onApply){Text(tr("Apply adjustments","調整を適用"))}},dismissButton={TextButton(onClick=onClose){Text(tr("Cancel","キャンセル"))}})
+    },confirmButton={MotionButton(onClick=onApply){Text(tr("Apply adjustments","調整を適用"))}},dismissButton={MotionTextButton(onClick=onClose){Text(tr("Cancel","キャンセル"))}})
 }
 
 internal object AdaptiveAlerts{

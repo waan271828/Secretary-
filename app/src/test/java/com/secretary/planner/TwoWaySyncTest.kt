@@ -18,7 +18,7 @@ class TwoWaySyncTest {
    assertFalse(fetched.isDone(remote.date.plusDays(1)))
  }
  @Test fun movedHomeworkKeepsItsListAndStartsWithANewSheetIdentity() {
-   val task = Task(title="Read", date=LocalDate.of(2026,12,11), repeat=Repeat.DAILY,
+   val task = Task(title="Read", date=LocalDate.of(2026,12,11), repeat=Repeat.DAILY, interval=2,
        source=mapOf("ID" to "series", "Список" to "宿題", "ID списка (источник)" to "homework"))
    val (series, moved) = reschedule(task,task.date,task.date.plusDays(1))
    assertTrue(task.date in series.skipped)
