@@ -42,7 +42,7 @@ class ScreenReviewTest {
             device.waitForIdle(2000)
             // Screen readers can see the destination before the theme and
             // navigation animations finish drawing on a software renderer.
-            android.os.SystemClock.sleep(850)
+            android.os.SystemClock.sleep(if (name.startsWith("palette-") || name.startsWith("today-")) 410 else 850)
             assertEquals("", device.executeShellCommand("screencap -p $folder/$name.png").trim())
         }
         fun tab(label: String) {
