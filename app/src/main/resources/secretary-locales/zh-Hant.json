@@ -874,5 +874,12 @@
   "Snooze unavailable. Check alarm access.": "無法延後，請檢查鬧鐘權限。",
   "Good morning": "早安",
   "Use sleep record": "使用睡眠記錄",
-  "Connect ChatGPT to chat": "連接 ChatGPT 開始聊天"
+  "Connect ChatGPT to chat": "連接 ChatGPT 開始聊天",
+  "Tasks & lists": "任務與清單",
+  "Edit multiple tasks": "批次編輯任務",
+  "Trash": "垃圾桶",
+  "Daily rhythm": "日常作息",
+  "Habits & routines": "習慣與例行事項",
+  "Progress": "進度",
+  "Daily review": "每日回顧"
 }

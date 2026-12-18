@@ -77,5 +77,5 @@ internal fun Modifier.tonalSurface(
     base: Color = MaterialTheme.colorScheme.surfaceContainerLow
 ): Modifier {
     val colors = MaterialTheme.colorScheme
-    return clip(shape).background(if (highlighted) colors.primaryContainer else base)
+    return clip(shape).background(if (highlighted) colors.primaryContainer else base.copy(alpha=base.alpha*.89f))
 }

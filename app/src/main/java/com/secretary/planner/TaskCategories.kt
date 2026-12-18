@@ -2,8 +2,6 @@ package com.secretary.planner
 
 import android.content.SharedPreferences
 import androidx.compose.foundation.layout.*
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -79,15 +77,15 @@ internal fun State.removeCategory(options:List<TaskCategory>,key:String,target:T
                     options+TaskCategory(id,clean)
                 } else options.map { if(it==current && clean!=it.label()) it.copy(name=clean) else it }
                 if(update(next)) finish()
-            },enabled=clean.isNotEmpty() && !duplicate){Icon(Icons.Default.Check,tr("Save","保存"))}
-            MotionIconButton({finish()}){Icon(Icons.Default.Close,tr("Cancel","キャンセル"))}
+            },enabled=clean.isNotEmpty() && !duplicate){Icon(SecretaryIcons.Check,tr("Save","保存"))}
+            MotionIconButton({finish()}){Icon(SecretaryIcons.Close,tr("Cancel","キャンセル"))}
         }
         if(duplicate) Text(tr("Name already in use","この名前は使用中です"),color=MaterialTheme.colorScheme.error)
     }
     Column {
         Text(tr("Task categories","タスクのカテゴリ"),style=MaterialTheme.typography.titleLarge)
         if(editing=="") editor() else MotionTextButton({name="";editing=""},enabled=editing==null) {
-            Icon(Icons.Default.Add,null)
+            Icon(SecretaryIcons.Add,null)
             Text(tr("Add category","カテゴリを追加"))
         }
         options.forEachIndexed { index,item ->
@@ -102,18 +100,18 @@ internal fun State.removeCategory(options:List<TaskCategory>,key:String,target:T
                         Text(count.toString(),style=MaterialTheme.typography.bodySmall)
                         MotionIconButton({update(options.map { if(it==item) it.copy(hidden=!it.hidden) else it })},
                             enabled=editing==null && (item.hidden || canRemove)){
-                            if(item.hidden) Icon(Icons.Default.VisibilityOff,tr("Show","表示"))
-                            else Icon(Icons.Default.Visibility,tr("Hide","非表示"))
+                            if(item.hidden) Icon(SecretaryIcons.VisibilityOff,tr("Show","表示"))
+                            else Icon(SecretaryIcons.Visibility,tr("Hide","非表示"))
                         }
                         MotionIconButton({editing=item.key;name=item.label()},enabled=editing==null){
-                            Icon(Icons.Default.Edit,tr("Rename","名前を変更"))
+                            Icon(SecretaryIcons.Edit,tr("Rename","名前を変更"))
                         }
                     }
                 } else if(!deleting) {
                     editor()
                     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
-                        MotionIconButton({move(index,index-1)},enabled=index>0){Icon(Icons.Default.ArrowUpward,tr("Move up","上へ"))}
-                        MotionIconButton({move(index,index+1)},enabled=index<options.lastIndex){Icon(Icons.Default.ArrowDownward,tr("Move down","下へ"))}
+                        MotionIconButton({move(index,index-1)},enabled=index>0){Icon(SecretaryIcons.ArrowUpward,tr("Move up","上へ"))}
+                        MotionIconButton({move(index,index+1)},enabled=index<options.lastIndex){Icon(SecretaryIcons.ArrowDownward,tr("Move down","下へ"))}
                         MotionTextButton({deleting=true;destination=null},enabled=canRemove){Text(tr("Delete","削除"))}
                     }
                     if(!canRemove)Text(tr("Keep at least one visible work category.","作業カテゴリを1つ以上表示してください。"),style=MaterialTheme.typography.bodySmall)

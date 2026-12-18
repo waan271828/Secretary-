@@ -9,8 +9,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -67,6 +65,7 @@ internal fun libraryResults(tasks:List<Task>,query:String,list:String?,filter:Li
         if (current!=previous) scroll.scrollToItem(0)
         previous = current
     }
+    val dock = LocalDockPadding.current.calculateBottomPadding()
     Column(modifier.fillMaxSize()){
         Column(Modifier.fillMaxWidth().padding(horizontal=18.dp,vertical=10.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
             TextField(query,{query=it},modifier=Modifier.fillMaxWidth().floatingField(),singleLine=true,
@@ -75,12 +74,12 @@ internal fun libraryResults(tasks:List<Task>,query:String,list:String?,filter:Li
                 colors=TextFieldDefaults.colors(
                     unfocusedContainerColor=MaterialTheme.colorScheme.surfaceContainerLow,focusedContainerColor=MaterialTheme.colorScheme.surfaceContainerLow,
                     unfocusedIndicatorColor=androidx.compose.ui.graphics.Color.Transparent,focusedIndicatorColor=androidx.compose.ui.graphics.Color.Transparent),
-                shape=RoundedCornerShape(30.dp),placeholder={Text(tr("Search tasks","タスクを検索"))},leadingIcon={Icon(Icons.Default.Search,null)},trailingIcon={if(query.isNotBlank())MotionIconButton(onClick={query=""}){Icon(Icons.Default.Close,tr("Clear search","検索を消去"))}})
+                shape=RoundedCornerShape(30.dp),placeholder={Text(tr("Search tasks","タスクを検索"))},leadingIcon={Icon(SecretaryIcons.Search,null)},trailingIcon={if(query.isNotBlank())MotionIconButton(onClick={query=""}){Icon(SecretaryIcons.Close,tr("Clear search","検索を消去"))}})
             Row(horizontalArrangement=Arrangement.spacedBy(8.dp),verticalAlignment=Alignment.CenterVertically){
                 Box(Modifier.weight(1f)){
                     MotionOutlinedButton(onClick={listsOpen=true},modifier=Modifier.fillMaxWidth()){
                         Text(list?:tr("All lists","すべてのリスト"),Modifier.weight(1f),maxLines=1)
-                        Icon(Icons.Default.ArrowDropDown,null)
+                        Icon(SecretaryIcons.ArrowDropDown,null)
                     }
                     DropdownMenu(expanded=listsOpen,onDismissRequest={listsOpen=false},modifier=Modifier.heightIn(max=320.dp)){
                         DropdownMenuItem(text={Text(tr("All lists","すべてのリスト"))},onClick={list=null;listsOpen=false})
@@ -97,7 +96,7 @@ internal fun libraryResults(tasks:List<Task>,query:String,list:String?,filter:Li
                 MotionFilterChip(filter==LibraryFilter.RECURRING,{filter=LibraryFilter.RECURRING},label={Text(tr("Repeat","繰り返し"))})
             }
         }
-        LazyColumn(Modifier.weight(1f).fillMaxWidth(),state=scroll,contentPadding=PaddingValues(start=18.dp,end=18.dp,bottom=24.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+        LazyColumn(Modifier.weight(1f).fillMaxWidth().featherViewport(),state=scroll,contentPadding=PaddingValues(start=18.dp,end=18.dp,bottom=dock+24.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
             if(results.isEmpty())item{
                 Column(Modifier.fillMaxWidth().padding(16.dp),horizontalAlignment=Alignment.CenterHorizontally) {
                     Text(if(tasks.isEmpty())tr("Tap + to add your first task","＋で最初のタスクを追加")else tr("No matching tasks","一致するタスクはありません"),color=MaterialTheme.colorScheme.onSurfaceVariant)
@@ -114,7 +113,7 @@ internal fun libraryResults(tasks:List<Task>,query:String,list:String?,filter:Li
                     onLongClickLabel=tr("Task options","タスクのオプション"),
                     onLongClick={haptic.play(Cue.Hold);menu=true})){
                     Row(Modifier.padding(14.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
-                        Icon(if(libraryCompleted(task))Icons.Default.CheckCircle else if(task.reminder)Icons.Default.NotificationsNone else if(task.repeat!=Repeat.NONE)Icons.Default.Repeat else Icons.Default.RadioButtonUnchecked,null,tint=MaterialTheme.colorScheme.primary)
+                        Icon(if(libraryCompleted(task))SecretaryIcons.CheckCircle else if(task.reminder)SecretaryIcons.NotificationsNone else if(task.repeat!=Repeat.NONE)SecretaryIcons.Repeat else SecretaryIcons.RadioButtonUnchecked,null,tint=MaterialTheme.colorScheme.primary)
                         Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)){
                             Text(task.displayTitle(),fontWeight=FontWeight.Medium,textDecoration=if(libraryCompleted(task))TextDecoration.LineThrough else null)
                             if(task.dailyHabit()) {
@@ -129,7 +128,7 @@ internal fun libraryResults(tasks:List<Task>,query:String,list:String?,filter:Li
                         }
                         Box{
                             if(canSkip)MotionIconButton(onClick={skip(task,day)}){
-                                Icon(Icons.Default.SkipNext,tr("Skip task","タスクをスキップ")+": "+task.displayTitle(),Modifier.size(20.dp))
+                                Icon(SecretaryIcons.SkipNext,tr("Skip task","タスクをスキップ")+": "+task.displayTitle(),Modifier.size(20.dp))
                             }
                             DropdownMenu(expanded=menu,onDismissRequest={menu=false}){
                                 if(skipped)DropdownMenuItem(text={Text(tr("Restore skipped task","スキップを取り消す"))},

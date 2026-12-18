@@ -9,13 +9,10 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Close
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.TransformOrigin
-import androidx.compose.material.icons.outlined.ScreenRotation
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -108,14 +105,14 @@ private fun Modifier.sideways(turns:Int)=if(turns==0)this else layout{measurable
             }
             Row(Modifier.padding(top=6.dp),horizontalArrangement=Arrangement.spacedBy(12.dp),
                 verticalAlignment=Alignment.CenterVertically){
-                MotionIconButton(rotate){Icon(Icons.Outlined.ScreenRotation,tr("Rotate display","表示を回転"),tint=controlInk)}
+                MotionIconButton(rotate){Icon(SecretaryIcons.ScreenRotation,tr("Rotate display","表示を回転"),tint=controlInk)}
                 MotionFilledIconButton(
                     onClick={feedback.play(if(timer.running) Cue.Stop else Cue.Start);timer.startPause()},
                     colors=IconButtonDefaults.filledIconButtonColors(containerColor=Color(0xFF202235),contentColor=accent)
                 ){
                     SecretaryPlayIcon(timer.running,Modifier.size(24.dp),playLabel=tr("Start","開始"))
                 }
-                MotionIconButton(close){Icon(Icons.Outlined.Close,tr("Close","閉じる"),tint=controlInk)}
+                MotionIconButton(close){Icon(SecretaryIcons.Close,tr("Close","閉じる"),tint=controlInk)}
             }
         }
     }

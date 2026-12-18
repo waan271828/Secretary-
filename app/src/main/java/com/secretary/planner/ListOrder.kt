@@ -3,8 +3,6 @@ import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -37,7 +35,7 @@ internal fun moveList(ids:List<String>,id:String,step:Int):List<String>{
             LazyColumn(Modifier.heightIn(max=400.dp)){
                 items(order,key={it}){id->
                     Row(Modifier.fillMaxWidth().height(56.dp),verticalAlignment=Alignment.CenterVertically){
-                        Icon(Icons.Default.DragHandle,tr("Drag to reorder","ドラッグして並べ替え"),Modifier.size(44.dp).pointerInput(id,rowPx){
+                        Icon(SecretaryIcons.DragHandle,tr("Drag to reorder","ドラッグして並べ替え"),Modifier.size(44.dp).pointerInput(id,rowPx){
                             var delta=0f
                             detectDragGestures(onDragStart={delta=0f},onDragEnd={delta=0f},onDragCancel={delta=0f}){change,amount->
                                 change.consume();delta+=amount.y
@@ -46,8 +44,8 @@ internal fun moveList(ids:List<String>,id:String,step:Int):List<String>{
                             }
                         })
                         Text(lookup[id]?.displayName()?:id,Modifier.weight(1f),maxLines=2)
-                        MotionIconButton(enabled=latestOrder.firstOrNull()!=id,onClick={move(id,-1)}){Icon(Icons.Default.KeyboardArrowUp,tr("Move up","上へ移動"))}
-                        MotionIconButton(enabled=latestOrder.lastOrNull()!=id,onClick={move(id,1)}){Icon(Icons.Default.KeyboardArrowDown,tr("Move down","下へ移動"))}
+                        MotionIconButton(enabled=latestOrder.firstOrNull()!=id,onClick={move(id,-1)}){Icon(SecretaryIcons.KeyboardArrowUp,tr("Move up","上へ移動"))}
+                        MotionIconButton(enabled=latestOrder.lastOrNull()!=id,onClick={move(id,1)}){Icon(SecretaryIcons.KeyboardArrowDown,tr("Move down","下へ移動"))}
                     }
                     HorizontalDivider()
                 }

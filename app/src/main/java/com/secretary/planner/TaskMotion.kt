@@ -5,9 +5,6 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.Undo
-import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.AbsoluteAlignment
@@ -91,9 +88,9 @@ internal fun SwipeTask(
             scaleY = scaleX
             translationX = sign * (amount * 42.dp.toPx() - size.width / 2)
         }
-        Icon(if (done) Icons.AutoMirrored.Outlined.Undo else Icons.Outlined.CheckCircle, null,
+        Icon(if (done) SecretaryIcons.Undo else SecretaryIcons.CheckCircle, null,
             Modifier.align(AbsoluteAlignment.CenterLeft).then(reveal(1)).size(26.dp), tint = colors.primary)
-        if (!done) Icon(Icons.Outlined.Schedule, null,
+        if (!done) Icon(SecretaryIcons.Schedule, null,
             Modifier.align(AbsoluteAlignment.CenterRight).then(reveal(-1)).size(26.dp), tint = colors.primary)
         // Position in the placement phase. Drawing, hit testing and accessibility
         // bounds now follow the same offset, without remeasuring the row.
@@ -111,7 +108,7 @@ internal fun CompletionButton(done: Boolean, reminder: Boolean, label: String, t
         label = "Task completion")
     IconToggleButton(checked = done, onCheckedChange = { toggle() }, interactionSource = source,
         modifier = Modifier.secretaryPress(source).semantics { contentDescription = label }) {
-        if (reminder) Icon(Icons.Outlined.NotificationsNone, null,
+        if (reminder) Icon(SecretaryIcons.NotificationsNone, null,
             Modifier.graphicsLayer { alpha = (1f - progress * 3f).coerceIn(0f, 1f) }, tint = empty)
         Canvas(Modifier.size(24.dp)) {
             val p = progress.coerceIn(0f, 1f)

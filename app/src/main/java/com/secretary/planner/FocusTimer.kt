@@ -9,10 +9,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
-import androidx.compose.material.icons.outlined.*
-import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -210,9 +206,9 @@ internal fun Phase.display()=when(this){Phase.FOCUS->tr("Focus","集中");Phase.
    Text(label,style=MaterialTheme.typography.titleMedium)
    Text(unit,style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
   }
-  MotionIconButton(onClick={change((number-1).coerceIn(1,max).toString())},enabled=number>1){Icon(Icons.Outlined.Remove,tr("Decrease","減らす"))}
+  MotionIconButton(onClick={change((number-1).coerceIn(1,max).toString())},enabled=number>1){Icon(SecretaryIcons.Remove,tr("Decrease","減らす"))}
   OutlinedTextField(value,{change(it.filter(Char::isDigit).take(3))},modifier=Modifier.width(72.dp),shape=RoundedCornerShape(16.dp),keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number),singleLine=true,isError=number !in 1..max,textStyle=MaterialTheme.typography.titleMedium.copy(textAlign=androidx.compose.ui.text.style.TextAlign.Center))
-  MotionIconButton(onClick={change((number+1).coerceIn(1,max).toString())},enabled=number<max){Icon(Icons.Outlined.Add,tr("Increase","増やす"))}
+  MotionIconButton(onClick={change((number+1).coerceIn(1,max).toString())},enabled=number<max){Icon(SecretaryIcons.Add,tr("Increase","増やす"))}
  }
 }
 
@@ -227,7 +223,7 @@ internal fun Phase.display()=when(this){Phase.FOCUS->tr("Focus","集中");Phase.
  else->listOf(Color(0xFF004DEB),Color(0xFF00DFFF))
  }
  Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.Center){
-  MotionIconButton(onClick={timer.reset()}){Icon(Icons.Outlined.Replay,tr("Reset","リセット"),Modifier.size(28.dp))}
+  MotionIconButton(onClick={timer.reset()}){Icon(SecretaryIcons.Replay,tr("Reset","リセット"),Modifier.size(28.dp))}
   Box(Modifier.weight(1f,fill=false).widthIn(max=248.dp).aspectRatio(1f),contentAlignment=Alignment.Center){
    Canvas(Modifier.fillMaxSize()){
     val stroke=14.dp.toPx()
@@ -247,7 +243,7 @@ internal fun Phase.display()=when(this){Phase.FOCUS->tr("Focus","集中");Phase.
     if(timer.count>0)Text(tr("Sessions","セッション")+": "+timer.count,style=MaterialTheme.typography.bodySmall,color=colors.onSurfaceVariant)
    }
   }
-  MotionIconButton(onClick={timer.skip()}){Icon(Icons.Outlined.SkipNext,tr("Skip phase","フェーズをスキップ"),Modifier.size(28.dp))}
+  MotionIconButton(onClick={timer.skip()}){Icon(SecretaryIcons.SkipNext,tr("Skip phase","フェーズをスキップ"),Modifier.size(28.dp))}
  }
 }
 
@@ -261,8 +257,8 @@ internal fun Phase.display()=when(this){Phase.FOCUS->tr("Focus","集中");Phase.
  },scrollContent=false,text={
   Column(Modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(8.dp)){
    OutlinedTextField(query,{query=it},modifier=Modifier.fillMaxWidth(),singleLine=true,shape=RoundedCornerShape(24.dp),
-    placeholder={Text(tr("Search tasks","タスクを検索"))},leadingIcon={Icon(Icons.Outlined.Search,null)},
-    trailingIcon={if(query.isNotEmpty())MotionIconButton({query=""}){Icon(Icons.Outlined.Close,tr("Clear","クリア"))}
+    placeholder={Text(tr("Search tasks","タスクを検索"))},leadingIcon={Icon(SecretaryIcons.Search,null)},
+    trailingIcon={if(query.isNotEmpty())MotionIconButton({query=""}){Icon(SecretaryIcons.Close,tr("Clear","クリア"))}
       else if(selected.isNotEmpty())MotionTextButton({choose("")}){Text(tr("No task","タスクなし"))}})
    key(query){
     LazyColumn(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(6.dp)){
@@ -281,7 +277,7 @@ internal fun Phase.display()=when(this){Phase.FOCUS->tr("Focus","集中");Phase.
           else->null
          }
          if(detail!=null)Text(detail,Modifier.padding(start=8.dp),style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
-         if(task.id==selected)Icon(Icons.Outlined.Check,null)
+         if(task.id==selected)Icon(SecretaryIcons.Check,null)
         }
        }
       }

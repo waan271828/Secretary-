@@ -2,8 +2,6 @@ package com.secretary.planner
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -25,13 +23,13 @@ import androidx.compose.ui.unit.dp
 @Composable internal fun CompactMenuRow(icon:ImageVector,title:String,subtitle:String,onClick:()->Unit,enabled:Boolean=true){
     val interaction=remember{MutableInteractionSource()}
     Surface(onClick=onClick,enabled=enabled,interactionSource=interaction,modifier=Modifier.fillMaxWidth().secretaryPress(interaction),color=Color.Transparent){
-        Row(Modifier.padding(horizontal=13.dp,vertical=11.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)){
-            Box(Modifier.size(30.dp),contentAlignment=Alignment.Center){Icon(icon,null,Modifier.size(23.dp),tint=MaterialTheme.colorScheme.onSurface.copy(alpha=if(enabled)1f else .4f))}
+        Row(Modifier.heightIn(min=54.dp).padding(horizontal=13.dp,vertical=11.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)){
+            Box(Modifier.size(30.dp),contentAlignment=Alignment.Center){Icon(icon,null,Modifier.size(23.dp),tint=MaterialTheme.colorScheme.primary.copy(alpha=if(enabled)1f else .4f))}
             Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(2.dp)){
                 Text(title,style=MaterialTheme.typography.bodyLarge,fontWeight=FontWeight.Medium,color=MaterialTheme.colorScheme.onSurface.copy(alpha=if(enabled)1f else .45f))
                 if(subtitle.isNotBlank())Text(subtitle,style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant,maxLines=2,overflow=TextOverflow.Ellipsis)
             }
-            Icon(Icons.Outlined.ChevronRight,null,Modifier.size(18.dp),tint=MaterialTheme.colorScheme.onSurfaceVariant)
+            Icon(SecretaryIcons.ChevronRight,null,Modifier.size(18.dp),tint=MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

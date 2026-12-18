@@ -8,8 +8,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
@@ -213,7 +211,7 @@ internal object DailyPlanner{
                         }
                     }
                     item{
-                        MotionOutlinedButton(onClick={showDeferred=!showDeferred},modifier=Modifier.fillMaxWidth()){Text(tr("Not scheduled","未計画")+" · "+current.deferred.size);Spacer(Modifier.weight(1f));Icon(Icons.Default.ExpandMore,null,Modifier.disclosure(showDeferred))}
+                        MotionOutlinedButton(onClick={showDeferred=!showDeferred},modifier=Modifier.fillMaxWidth()){Text(tr("Not scheduled","未計画")+" · "+current.deferred.size);Spacer(Modifier.weight(1f));Icon(SecretaryIcons.ExpandMore,null,Modifier.disclosure(showDeferred))}
                         Text(tr("Unscheduled tasks remain in their original positions. Nothing is deleted.","未計画タスクは元の位置に残ります。削除されません。"),style=MaterialTheme.typography.bodySmall)
                     }
                     if(showDeferred)items(current.deferred,key={"deferred:"+it.id}){task->Column(rowMotion()){Text(task.displayTitle(),style=MaterialTheme.typography.bodyMedium);Text(minutesLabel(task.minutes.takeIf{it>0}?:30)+" · "+tr("Does not fit the remaining time or work budget","残り時間または作業上限に収まりません"),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)}}

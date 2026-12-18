@@ -873,5 +873,12 @@
   "Snooze unavailable. Check alarm access.": "No se pudo posponer. Revisa los permisos.",
   "Good morning": "Buenos días",
   "Use sleep record": "Usar registro de sueño",
-  "Connect ChatGPT to chat": "Conecta ChatGPT para chatear"
+  "Connect ChatGPT to chat": "Conecta ChatGPT para chatear",
+  "Tasks & lists": "Tareas y listas",
+  "Edit multiple tasks": "Editar varias tareas",
+  "Trash": "Papelera",
+  "Daily rhythm": "Rutina diaria",
+  "Habits & routines": "Hábitos y rutinas",
+  "Progress": "Progreso",
+  "Daily review": "Resumen del día"
 }

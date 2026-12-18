@@ -13,8 +13,6 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.Alignment
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -113,7 +111,7 @@ internal fun selectSecretaryIcon(context:android.content.Context,prefs:SharedPre
     }){
      Box(contentAlignment=Alignment.Center){
       Icon(painterResource(secretaryIcons[i]),if(i==DEFAULT_ICON)tr("Default app icon","既定のアイコン")else tr("App icon","アイコン")+" "+(i+1),Modifier.size(38.dp).clip(CircleShape),tint=Color.Unspecified)
-      if(iconChoice==i)Icon(Icons.Default.Check,tr("Selected","選択済み"),Modifier.size(18.dp).align(Alignment.BottomEnd).background(MaterialTheme.colorScheme.primary,CircleShape),tint=MaterialTheme.colorScheme.onPrimary)
+      if(iconChoice==i)Icon(SecretaryIcons.Check,tr("Selected","選択済み"),Modifier.size(18.dp).align(Alignment.BottomEnd).background(MaterialTheme.colorScheme.primary,CircleShape),tint=MaterialTheme.colorScheme.onPrimary)
      }
     }
    }

@@ -2,6 +2,18 @@
 
 Historical release notes below describe each release at its time, not current limitations.
 
+## v0.33.1 — Floating controls
+
+- Scroll the agenda behind the current task and bottom navigation. Keep the first and last rows fully reachable.
+- Keep the AI composer and suggestions in step with the keyboard as it opens and closes.
+- Find task tools, daily routines, progress and preferences in labeled groups in More.
+- Round the in-app icon family and move the palette light across the whole screen. Android's reduced motion setting still applies.
+
+## v0.33.0 — Sleep and alarms
+
+- Record nights and naps, set a wake alarm and start the day with a check-in and plan.
+- Added palette lighting, a moving composer and a slicing motion for completed tasks.
+
 ## v0.32.0 — New look and touch feedback
 
 - A shared visual style for light, dark and system modes, all five accent palettes and Android dynamic colors. Removed the Ocean glass shortcut. Saved color choices are kept.

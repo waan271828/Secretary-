@@ -23,6 +23,22 @@ import java.time.LocalDate
 class LightFrameTest {
     @get:Rule val ui=createComposeRule()
 
+    @Test fun welcomeFoldsOnlyAboveDockAndRestoresOnCancelledDismiss() {
+        var ime by mutableIntStateOf(0)
+        ui.setContent {
+            CompositionLocalProvider(LocalDockPadding provides PaddingValues(bottom=84.dp)) {
+                Column {
+                    Box(Modifier.testTag("suggestions").foldWithKeyboard(WindowInsets(bottom=ime.dp))
+                        .size(160.dp, 180.dp))
+                }
+            }
+        }
+        for (height in listOf(0, 1, 64, 84, 85, 122, 165, 100, 84, 0)) {
+            ui.runOnIdle { ime=height }
+            ui.onNodeWithTag("suggestions").assertHeightIsEqualTo((180-(height-84).coerceAtLeast(0)).dp)
+        }
+    }
+
     @Test fun movingLightAndFractureDrawDistinctFramesWithoutChangingLayout() {
         val day=LocalDate.now()
         val choice=NowTask(Task(title="Morning reading",date=day,minutes=30),day,false)
@@ -53,7 +69,10 @@ class LightFrameTest {
         }
         val start=frame(900)
         val drift=frame(3552)
-        assertFalse("Gradient must move",start.sameAs(drift))
+        fun upperGutter(b:android.graphics.Bitmap) =
+            android.graphics.Bitmap.createBitmap(b, 0, b.height/6, b.width/6, b.height/6)
+        assertFalse("Light must reach the upper menu away from the AI field",
+            upperGutter(start).sameAs(upperGutter(drift)))
         val initial=ui.onNodeWithTag("card").fetchSemanticsNode().boundsInRoot
         ui.runOnUiThread { focus=true }
         val focused=frame(432,"1")

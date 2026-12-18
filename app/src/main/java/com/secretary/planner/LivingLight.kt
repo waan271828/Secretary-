@@ -23,7 +23,7 @@ import kotlin.math.*
 private fun lightPhase(enabled:Boolean=ValueAnimator.areAnimatorsEnabled()): androidx.compose.runtime.State<Float> {
     if(!enabled) return remember { mutableFloatStateOf(.16f) }
     return rememberInfiniteTransition(label="Light").animateFloat(0f, 6.2831855f,
-        infiniteRepeatable(tween(15700,easing=LinearEasing)),label="Drift")
+        infiniteRepeatable(tween(10200,easing=LinearEasing)),label="Drift")
 }
 
 @Composable
@@ -37,28 +37,32 @@ internal fun Modifier.colorWash(featured:Boolean=false, animated:Boolean=ValueAn
         val radius=if(featured)w*.88f else minOf(w*1.24f,h*.78f,750.dp.toPx()).coerceAtLeast(1f)
         val a=if(dark)lerp(c.primary,c.inversePrimary,.68f) else lerp(c.primary,Color.White,.22f)
         val b=if(dark)lerp(c.tertiary,c.inversePrimary,.40f) else c.tertiary
-        val strength=if(featured) (if(dark).40f else .24f) else if(dark).61f else .32f
+        val strength=if(featured) (if(dark).48f else .29f) else if(dark).60f else .36f
         fun cloud(color:Color,alpha:Float)=Brush.radialGradient(
             0f to color.copy(alpha),.48f to color.copy(alpha*.57f),1f to color.copy(0f),
             center=Offset.Zero,radius=radius)
         val primary=cloud(a,strength)
         val soft=cloud(b,strength*.60f)
+        val haze=cloud(lerp(a,b,.55f), strength*.42f)
         val beam=cloud(lerp(a,Color(0xff71dfff),.52f),strength*.95f)
         onDrawBehind {
             val t=phase.value
-            drawRect(if(featured)c.surfaceContainerLow.copy(.84f) else c.background)
+            drawRect(if(featured)c.surfaceContainerLow else c.background)
             clipRect {
                 fun glow(brush:Brush,x:Float,y:Float,sx:Float,sy:Float) {
                     translate(x,y){scale(sx,sy,Offset.Zero){drawCircle(brush,radius,Offset.Zero)}}
                 }
                 if(featured) {
-                    glow(primary,w*(.85f+.25f*sin(t)),h*(.95f+.20f*cos(t)),1f,.6f)
-                    glow(soft,w*(.16f+.28f*cos(t)),h*1.1f,.88f,.56f)
-                    glow(beam,w*(.48f+.28f*sin(t)),h*1.03f,.87f,.16f)
+                    glow(primary,w*(.68f+.38f*sin(t)),h*(.8f+.24f*cos(t)),.85f,.59f)
+                    glow(soft,w*(.25f+.35f*cos(t)),h*(.91f+.19f*sin(t)),.77f,.59f)
+                    glow(beam,w*(.50f+.45f*sin(2*t)),h*1.02f,.63f,.18f)
                 } else {
-                    glow(soft,w*(.78f+.21f*cos(t)),h+radius*(.08f+.12f*sin(t)),1.1f,.94f)
-                    glow(primary,w*(.27f+.28f*sin(t)),h+radius*(.13f+.12f*cos(t)),1.12f,.91f)
-                    glow(beam,w*(.5f+.38f*cos(t)),h+radius*.07f,.77f,.46f)
+                    // Keep light moving in the exposed gutters and upper third,
+                    // even when the lower half is covered by a menu or keyboard.
+                    glow(haze,w*(.5f+.57f*cos(t)),h*(.29f+.14f*sin(t)),.87f,.69f)
+                    glow(soft,w*(.56f+.53f*cos(t)),h*(.76f+.19f*sin(t)),.91f,.74f)
+                    glow(primary,w*(.43f+.53f*sin(t)),h*(.90f+.12f*cos(t)),.94f,.73f)
+                    glow(beam,w*(.5f+.5f*cos(2*t)),h*(.97f+.08f*sin(2*t)),.70f,.46f)
                 }
             }
         }

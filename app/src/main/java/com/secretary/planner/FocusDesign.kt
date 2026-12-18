@@ -5,8 +5,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -51,9 +49,9 @@ import java.util.Locale
                 color=MaterialTheme.colorScheme.onSurfaceVariant)
         }
         key(appLanguage) {
-            MotionIconButton(onClick=onSleep){Icon(Icons.Outlined.Alarm,sleepTitle())}
-            MotionIconButton(onClick=onSearch){Icon(Icons.Outlined.Search,tr("Search tasks","タスクを検索"))}
-            MotionIconButton(onClick=onSettings){Icon(Icons.Outlined.Settings,tr("Settings","設定"))}
+            MotionIconButton(onClick=onSleep){Icon(SecretaryIcons.Alarm,sleepTitle())}
+            MotionIconButton(onClick=onSearch){Icon(SecretaryIcons.Search,tr("Search tasks","タスクを検索"))}
+            MotionIconButton(onClick=onSettings){Icon(SecretaryIcons.Settings,tr("Settings","設定"))}
             AddButton(tr("Add task","タスクを追加"),onClick=onAdd)
         }
     }
@@ -100,14 +98,14 @@ internal fun focusStreak(today:LocalDate,minutes:(LocalDate)->Int):Int{
     HorizontalDivider(color=c.onSurface.copy(alpha=.09f))
     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
         Row(Modifier.weight(1f),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
-            Icon(Icons.Outlined.Timer,null,Modifier.size(24.dp),tint=c.primary)
+            Icon(SecretaryIcons.Timer,null,Modifier.size(24.dp),tint=c.primary)
             Column{Text(tr("Today's focus","今日の集中"),style=MaterialTheme.typography.labelSmall,color=c.onSurfaceVariant);Text(if(mins>=60)String.format(Locale.ROOT,"%.1f h",mins/60.0)else minutesLabel(mins),style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.SemiBold)}
         }
         Box(Modifier.width(1.dp).height(32.dp).background(c.onSurface.copy(alpha=.12f)))
         Row(Modifier.weight(1f),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
-            Icon(Icons.Outlined.LocalFireDepartment,null,Modifier.size(24.dp),tint=if(streak>0)Color(0xFFFFB569)else c.onSurfaceVariant)
+            Icon(SecretaryIcons.LocalFireDepartment,null,Modifier.size(24.dp),tint=if(streak>0)Color(0xFFFFB569)else c.onSurfaceVariant)
             Column(Modifier.weight(1f)){Text(tr("Streak","連続日数"),style=MaterialTheme.typography.labelSmall,color=c.onSurfaceVariant);Text("$streak "+tr(if(streak==1)"day" else "days","日"),style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.SemiBold)}
-            if(onStats!=null)MotionIconButton(onClick=onStats,modifier=Modifier.size(36.dp)){Icon(Icons.Outlined.ChevronRight,tr("Statistics","統計"))}
+            if(onStats!=null)MotionIconButton(onClick=onStats,modifier=Modifier.size(36.dp)){Icon(SecretaryIcons.ChevronRight,tr("Statistics","統計"))}
         }
     }
 }
@@ -132,14 +130,14 @@ internal fun focusStreak(today:LocalDate,minutes:(LocalDate)->Int):Int{
         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
             Box{
                 TonalAction({phaseMenu=true},enabled=idle,contentPadding=PaddingValues(horizontal=8.dp,vertical=6.dp)){
-                    Icon(Icons.Outlined.CenterFocusStrong,null,Modifier.size(18.dp));Spacer(Modifier.width(4.dp));Text(phaseName(timer.phase),maxLines=1);Icon(Icons.Outlined.ExpandMore,null,Modifier.size(18.dp))
+                    Icon(SecretaryIcons.CenterFocusStrong,null,Modifier.size(18.dp));Spacer(Modifier.width(4.dp));Text(phaseName(timer.phase),maxLines=1);Icon(SecretaryIcons.ExpandMore,null,Modifier.size(18.dp))
                 }
                 DropdownMenu(expanded=phaseMenu,onDismissRequest={phaseMenu=false}){Phase.entries.forEach{phase->DropdownMenuItem(text={Text(phaseName(phase))},onClick={if(idle)timer.select(phase);phaseMenu=false})}}
             }
             Spacer(Modifier.weight(1f))
-            TonalIcon({feedback.play(Cue.Undo);timer.reset()}){Icon(Icons.Outlined.Replay,tr("Reset","リセット"))}
+            TonalIcon({feedback.play(Cue.Undo);timer.reset()}){Icon(SecretaryIcons.Replay,tr("Reset","リセット"))}
             Spacer(Modifier.width(6.dp))
-            TonalIcon({feedback.play(Cue.Select);timer.skip()}){Icon(Icons.Outlined.SkipNext,tr("Skip phase","フェーズをスキップ"))}
+            TonalIcon({feedback.play(Cue.Select);timer.skip()}){Icon(SecretaryIcons.SkipNext,tr("Skip phase","フェーズをスキップ"))}
         }
         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(4.dp)){
             Column(Modifier.weight(1.03f),verticalArrangement=Arrangement.spacedBy(7.dp)){
@@ -150,7 +148,7 @@ internal fun focusStreak(today:LocalDate,minutes:(LocalDate)->Int):Int{
             FocusRing(timer,timer.running,onPlay,true,Modifier.weight(.97f).heightIn(max=170.dp))
         }
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
-            val presets=listOf(Triple(tr("Focus","集中"),timer.focus,Icons.Outlined.CenterFocusStrong),Triple(tr("Rest","休憩"),if(timer.phase==Phase.LONG)timer.long else timer.short,Icons.Outlined.Coffee))
+            val presets=listOf(Triple(tr("Focus","集中"),timer.focus,SecretaryIcons.CenterFocusStrong),Triple(tr("Rest","休憩"),if(timer.phase==Phase.LONG)timer.long else timer.short,SecretaryIcons.Coffee))
             presets.forEachIndexed{index,(name,minutes,icon)->
                 val selected=if(index==1)timer.phase!=Phase.FOCUS else timer.phase==Phase.FOCUS
                 val shape=RoundedCornerShape(17.dp)
@@ -171,7 +169,7 @@ internal fun focusStreak(today:LocalDate,minutes:(LocalDate)->Int):Int{
     val seconds=session.elapsed
     val c=MaterialTheme.colorScheme
     FocusSurface{
-        Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(7.dp)){Icon(Icons.Outlined.CenterFocusStrong,null,tint=c.primary);Text(tr("Open focus","自由集中"),style=MaterialTheme.typography.titleMedium)}
+        Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(7.dp)){Icon(SecretaryIcons.CenterFocusStrong,null,tint=c.primary);Text(tr("Open focus","自由集中"),style=MaterialTheme.typography.titleMedium)}
         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)){
             Column(Modifier.weight(1.03f),verticalArrangement=Arrangement.spacedBy(8.dp)){
                 ClockLabel(String.format(Locale.ROOT,"%02d:%02d:%02d",seconds/3600,(seconds/60)%60,seconds%60),30)

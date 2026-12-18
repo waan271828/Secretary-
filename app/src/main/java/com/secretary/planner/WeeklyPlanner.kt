@@ -10,8 +10,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.ui.Alignment
 
 internal data class WeekDayPlan(val date:LocalDate,val tasks:List<Task>,val fixedMinutes:Int,val workLimit:Int,val recoveryMinutes:Int,val retainedMinutes:Int=0){

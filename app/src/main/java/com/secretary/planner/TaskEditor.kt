@@ -6,8 +6,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -132,7 +130,7 @@ import java.util.Locale
         Surface(Modifier.fillMaxWidth().heightIn(max=(LocalConfiguration.current.screenHeightDp.dp-32.dp).coerceAtLeast(120.dp)).fillMaxHeight().safeDrawingPadding().imePadding(),color=MaterialTheme.colorScheme.background){
             Scaffold(modifier=Modifier.fillMaxSize().colorWash().secretaryArrival(),containerColor=androidx.compose.ui.graphics.Color.Transparent,contentColor=MaterialTheme.colorScheme.onSurface,contentWindowInsets=WindowInsets(0,0,0,0),
                 topBar={TopAppBar(colors=TopAppBarDefaults.topAppBarColors(containerColor=androidx.compose.ui.graphics.Color.Transparent),windowInsets=WindowInsets(0,0,0,0),title={Text(if(task==null)tr("New item","新規項目") else tr("Edit item","項目を編集"),fontWeight=FontWeight.SemiBold)},
-                    navigationIcon={MotionIconButton(onClick={close()}){Icon(Icons.Default.Close,tr("Close","閉じる"))}},
+                    navigationIcon={MotionIconButton(onClick={close()}){Icon(SecretaryIcons.Close,tr("Close","閉じる"))}},
                     actions={MotionButton(enabled=valid,onClick={submit()},modifier=Modifier.padding(end=12.dp)){Text(tr("Save","保存"))}})}
             ){padding->
                 Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(start=20.dp,end=20.dp,top=12.dp,bottom=28.dp),verticalArrangement=Arrangement.spacedBy(16.dp)){
@@ -171,17 +169,17 @@ import java.util.Locale
                                 else -> tr("Offline suggestion","オフラインの提案")
                             })
                         }})
-                    EditorGroup(tr("Schedule","スケジュール"),Icons.Default.DateRange){
+                    EditorGroup(tr("Schedule","スケジュール"),SecretaryIcons.DateRange){
                         FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp)){
                             MotionFilterChip(selected=plannedDate==today,onClick={prepare=false;date=today},enabled=!history,label={Text(tr("Today","今日"))})
                             MotionFilterChip(selected=plannedDate==today.plusDays(1),onClick={prepare=false;date=today.plusDays(1)},enabled=!history,label={Text(tr("Tomorrow","明日"))})
                             MotionFilterChip(selected=plannedDate==null,onClick={prepare=false;date=null;time=null;repeat=Repeat.NONE},enabled=!history&&!habit,label={Text(tr("No date","日付なし"))})
                         }
-                        EditorRow(Icons.Default.CalendarMonth,tr("Date","日付"),plannedDate?.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale))?:tr("Not scheduled","未設定"),enabled=!history){picker="date"}
-                        EditorRow(Icons.Default.AccessTime,tr("Time","時刻"),time?.format(DateTimeFormatter.ofPattern("HH:mm"))?:tr("Any time","指定なし"),enabled=plannedDate!=null){picker="time"}
+                        EditorRow(SecretaryIcons.CalendarMonth,tr("Date","日付"),plannedDate?.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale))?:tr("Not scheduled","未設定"),enabled=!history){picker="date"}
+                        EditorRow(SecretaryIcons.AccessTime,tr("Time","時刻"),time?.format(DateTimeFormatter.ofPattern("HH:mm"))?:tr("Any time","指定なし"),enabled=plannedDate!=null){picker="time"}
                         if(time!=null)MotionTextButton(onClick={time=null}){Text(tr("Clear time","時刻をクリア"))}
                     }
-                    if(!reminder) EditorGroup(tr("Duration","所要時間"),Icons.Default.Timer){
+                    if(!reminder) EditorGroup(tr("Duration","所要時間"),SecretaryIcons.Timer){
                         FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp)){
                             presets.forEach{m->MotionFilterChip(selected=duration==m,onClick={mins=m.toString()},label={Text(minutesLabel(m))})}
                         }
@@ -201,19 +199,19 @@ import java.util.Locale
                             TouchSwitch(exclude,{exclude=it})
                         }
                     }
-                    EditorGroup(tr("Category","カテゴリ"),Icons.Default.Label){
+                    EditorGroup(tr("Category","カテゴリ"),SecretaryIcons.Label){
                         FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp)){
                             options.filter{!it.hidden || it.key==task?.categoryKey()}.forEach{item->
                                 MotionFilterChip(categoryKey(area,category)==item.key,{area=item.area;category=item.custom},label={Text(item.label())})
                             }
                         }
                     }
-                    EditorGroup(tr("Priority","優先度"),Icons.Default.Flag){
+                    EditorGroup(tr("Priority","優先度"),SecretaryIcons.Flag){
                         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
                             listOf(tr("Low","低"),tr("Medium","中"),tr("High","高")).forEachIndexed{i,label->MotionFilterChip(selected=priority==i+1,onClick={priority=i+1},label={Text(label)},modifier=Modifier.weight(1f))}
                         }
                     }
-                    EditorGroup(tr("Repeat","繰り返し"),Icons.Default.Repeat){
+                    EditorGroup(tr("Repeat","繰り返し"),SecretaryIcons.Repeat){
                         FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp)){
                             Repeat.entries.filter{!habit||it!=Repeat.NONE}.forEach{r->MotionFilterChip(selected=repeat==r,enabled=!history,onClick={repeat=r;if(r!=Repeat.NONE&&date==null)date=today},label={Text(r.label())})}
                         }
@@ -282,7 +280,7 @@ import java.util.Locale
         Row(Modifier.padding(12.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)){
             Icon(icon,null,tint=MaterialTheme.colorScheme.onSurfaceVariant)
             Column(Modifier.weight(1f)){Text(label,style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.onSurfaceVariant);Text(value,style=MaterialTheme.typography.bodyLarge)}
-            Icon(Icons.Default.ChevronRight,null,tint=MaterialTheme.colorScheme.onSurfaceVariant)
+            Icon(SecretaryIcons.ChevronRight,null,tint=MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

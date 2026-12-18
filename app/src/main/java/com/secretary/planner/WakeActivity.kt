@@ -13,8 +13,6 @@ import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -142,14 +140,14 @@ internal fun RingScreen(failed:Boolean,testing:Boolean,snooze:()->Unit,awake:()-
                 Spacer(Modifier.height(48.dp))
                 if(failed) Text(tr("Snooze unavailable. Check alarm access.","アラームの権限を確認してください。"),color=colors.error)
                 Button(onClick=awake,modifier=Modifier.fillMaxWidth().heightIn(min=64.dp)) {
-                    Icon(Icons.Outlined.WbSunny,null)
+                    Icon(SecretaryIcons.WbSunny,null)
                     Spacer(Modifier.width(12.dp))
                     Text(if(testing)tr("Dismiss","閉じる")else tr("I'm awake","起きました"),style=MaterialTheme.typography.titleMedium)
                 }
                 if(!testing)Text(tr("Open your morning check-in","朝の振り返りを開く"),style=MaterialTheme.typography.bodySmall,
                     modifier=Modifier.padding(vertical=10.dp))
                 FilledTonalButton(onClick=snooze,modifier=Modifier.fillMaxWidth().heightIn(min=56.dp)){
-                    Icon(Icons.Outlined.Snooze,null)
+                    Icon(SecretaryIcons.Snooze,null)
                     Spacer(Modifier.width(10.dp))
                     Text(tr("Snooze 5 min","5分スヌーズ"))
                 }

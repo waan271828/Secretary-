@@ -7,9 +7,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
-import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -64,17 +61,18 @@ internal fun newReferenceItem(list:String,listId:String,title:String,english:Str
     LaunchedEffect(selected,catalog){if(selected!=null&&(current==null||current.deleted)){selected=null;query=""}}
     fun back(){if(selected!=null){selected=null;query="";showDone=false}else onExit()}
     BackHandler{back()}
+    val dock = LocalDockPadding.current.calculateBottomPadding()
     Column(modifier.fillMaxSize()){
         Row(Modifier.fillMaxWidth().padding(horizontal=12.dp,vertical=8.dp),verticalAlignment=Alignment.CenterVertically){
-            MotionIconButton(onClick={back()}){Icon(Icons.Default.ArrowBack,tr("Back","戻る"))}
+            MotionIconButton(onClick={back()}){Icon(SecretaryIcons.ArrowBack,tr("Back","戻る"))}
             Column(Modifier.weight(1f)){
                 Text(current?.displayName()?:tr("Lists","リスト"),style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Medium)
             }
             if(selected!=null){
-                MotionIconButton(onClick={editing=null;editorOpen=true}){Icon(Icons.Default.Add,tr("Add item","項目を追加"))}
+                MotionIconButton(onClick={editing=null;editorOpen=true}){Icon(SecretaryIcons.Add,tr("Add item","項目を追加"))}
             }else {
-                if(!archived)MotionIconButton(onClick={reorderOpen=true}){Icon(Icons.Default.DragHandle,tr("Reorder lists","リストの並べ替え"))}
-                MotionIconButton(onClick={editingCollection=null;collectionEditor=true}){Icon(Icons.Default.Add,tr("New list","新しいリスト"))}
+                if(!archived)MotionIconButton(onClick={reorderOpen=true}){Icon(SecretaryIcons.DragHandle,tr("Reorder lists","リストの並べ替え"))}
+                MotionIconButton(onClick={editingCollection=null;collectionEditor=true}){Icon(SecretaryIcons.Add,tr("New list","新しいリスト"))}
             }
         }
         if(selected==null){
@@ -85,12 +83,12 @@ internal fun newReferenceItem(list:String,listId:String,title:String,english:Str
                 MotionFilterChip(!archived,{archived=false},label={Text(tr("Lists","リスト"))})
                 MotionFilterChip(archived,{archived=true},label={Text(tr("Deleted","削除済み"))})
             }
-            LazyColumn(Modifier.weight(1f).fillMaxWidth(),contentPadding=PaddingValues(horizontal=18.dp,vertical=8.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
+            LazyColumn(Modifier.weight(1f).fillMaxWidth().featherViewport(),contentPadding=PaddingValues(start=18.dp,end=18.dp,top=8.dp,bottom=dock+16.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
                 if(records.isEmpty())item{Text(if(archived)tr("No deleted lists","削除済みリストはありません")else tr("Tap + to create a list","＋を押してリストを作成"),modifier=Modifier.padding(12.dp))}
                 items(records,key={it.id}){record->
                     Surface(shape=CircleShape,color=MaterialTheme.colorScheme.surfaceContainerLow,modifier=Modifier.fillMaxWidth().clickable(enabled=!record.deleted){selected=record.id;query="";showDone=false}){
                         Row(Modifier.padding(start=16.dp,top=2.dp,bottom=2.dp,end=4.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)){
-                            Icon(Icons.Outlined.Folder,null,tint=MaterialTheme.colorScheme.onSurfaceVariant)
+                            Icon(SecretaryIcons.Folder,null,tint=MaterialTheme.colorScheme.onSurfaceVariant)
                             Column(Modifier.weight(1f)){
                                 Text(record.displayName(),style=MaterialTheme.typography.titleMedium)
                                 if(record.id in pendingLists)Text(tr("Pending sync","同期待ち"),style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
@@ -99,7 +97,7 @@ internal fun newReferenceItem(list:String,listId:String,title:String,english:Str
                             else {
                                 var menu by remember{mutableStateOf(false)}
                                 Box{
-                                    MotionIconButton(onClick={menu=true}){Icon(Icons.Outlined.MoreHoriz,tr("List actions","リストの操作"))}
+                                    MotionIconButton(onClick={menu=true}){Icon(SecretaryIcons.MoreHoriz,tr("List actions","リストの操作"))}
                                     DropdownMenu(menu,{menu=false}){
                                         DropdownMenuItem(text={Text(tr("Rename","名前を変更"))},onClick={menu=false;editingCollection=record;collectionEditor=true})
                                         DropdownMenuItem(text={Text(tr("Delete list","リストを削除"))},onClick={menu=false;deleteCollection=record})
@@ -113,12 +111,12 @@ internal fun newReferenceItem(list:String,listId:String,title:String,english:Str
         }else{
             val all=groups[selected].orEmpty()
             val visible=remember(all,query,showDone){all.filter{(showDone||!it.isDone(it.date))&&(it.title.contains(query,ignoreCase=true)||it.english.contains(query,ignoreCase=true))}.sortedWith(compareBy<Task>{it.isDone(it.date)}.thenBy{it.source["Порядок"]?.toLongOrNull()?:Long.MAX_VALUE}.thenBy{it.title.lowercase()})}
-            OutlinedTextField(query,{query=it},modifier=Modifier.fillMaxWidth().padding(horizontal=18.dp),singleLine=true,shape=RoundedCornerShape(24.dp),placeholder={Text(tr("Find an item","項目を検索"))},leadingIcon={Icon(Icons.Default.Search,null)},trailingIcon={if(query.isNotBlank())MotionIconButton(onClick={query=""}){Icon(Icons.Default.Close,tr("Clear","クリア"))}})
+            OutlinedTextField(query,{query=it},modifier=Modifier.fillMaxWidth().padding(horizontal=18.dp),singleLine=true,shape=RoundedCornerShape(24.dp),placeholder={Text(tr("Find an item","項目を検索"))},leadingIcon={Icon(SecretaryIcons.Search,null)},trailingIcon={if(query.isNotBlank())MotionIconButton(onClick={query=""}){Icon(SecretaryIcons.Close,tr("Clear","クリア"))}})
             Row(Modifier.fillMaxWidth().padding(horizontal=18.dp,vertical=6.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween){
                 Text(tr("Show completed","完了済みを表示"),style=MaterialTheme.typography.bodyMedium)
                 TouchSwitch(showDone,{showDone=it})
             }
-            LazyColumn(Modifier.weight(1f).fillMaxWidth(),contentPadding=PaddingValues(start=18.dp,end=18.dp,bottom=28.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
+            LazyColumn(Modifier.weight(1f).fillMaxWidth().featherViewport(),contentPadding=PaddingValues(start=18.dp,end=18.dp,bottom=dock+28.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
                 if(visible.isEmpty())item{Text(tr("No items to show","表示する項目がありません"),modifier=Modifier.padding(12.dp),color=MaterialTheme.colorScheme.onSurfaceVariant)}
                 items(visible,key={it.id}){entry->
                     Surface(shape=CircleShape,color=MaterialTheme.colorScheme.surfaceContainerLow,modifier=Modifier.fillMaxWidth()){
@@ -131,7 +129,7 @@ internal fun newReferenceItem(list:String,listId:String,title:String,english:Str
                             }
                             var menu by remember{mutableStateOf(false)}
                             Box{
-                                MotionIconButton(onClick={menu=true}){Icon(Icons.Outlined.MoreHoriz,tr("Item actions","項目の操作"))}
+                                MotionIconButton(onClick={menu=true}){Icon(SecretaryIcons.MoreHoriz,tr("Item actions","項目の操作"))}
                                 DropdownMenu(menu,{menu=false}){
                                     DropdownMenuItem(text={Text(tr("Create task","タスクを作成"))},onClick={menu=false;createTask(entry)})
                                     DropdownMenuItem(text={Text(tr("Edit","編集"))},onClick={menu=false;editing=entry;editorOpen=true})

@@ -4,8 +4,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -23,9 +21,9 @@ import java.time.LocalDate
     val links=GoalProjects.linked(g,tasks)
     Column(Modifier.fillMaxWidth().tonalSurface(RoundedCornerShape(24.dp),highlighted=expanded).padding(15.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
         Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(9.dp)){
-            Icon(if(g.kind==GoalKind.PROJECT)Icons.Outlined.FolderOpen else Icons.Outlined.Flag,null,tint=MaterialTheme.colorScheme.primary)
+            Icon(if(g.kind==GoalKind.PROJECT)SecretaryIcons.FolderOpen else SecretaryIcons.Flag,null,tint=MaterialTheme.colorScheme.primary)
             Column(Modifier.weight(1f)){Text(g.title,style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.SemiBold);Text((if(g.kind==GoalKind.PROJECT)tr("Project","プロジェクト")else tr("Time goal","時間目標"))+" · "+g.area.display()+(if(g.archived)" · "+tr("Archived","保管済み")else ""),style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)}
-            Box{MotionIconButton(onClick={menu=true}){Icon(Icons.Outlined.MoreHoriz,tr("Options","オプション"))};DropdownMenu(menu,{menu=false}){
+            Box{MotionIconButton(onClick={menu=true}){Icon(SecretaryIcons.MoreHoriz,tr("Options","オプション"))};DropdownMenu(menu,{menu=false}){
                 DropdownMenuItem(text={Text(tr("Edit","編集"))},onClick={menu=false;edit()})
                 DropdownMenuItem(text={Text(if(g.archived)tr("Restore","復元")else tr("Archive","保管"))},onClick={menu=false;save(g.copy(archived=!g.archived))})
                 DropdownMenuItem(text={Text(tr("Delete","削除"))},onClick={menu=false;remove()})
@@ -40,7 +38,7 @@ import java.time.LocalDate
         if(progress.missing>0)Text("${progress.missing} "+tr("linked tasks unavailable. Review links.","リンクしたタスクが見つかりません。"),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.error)
         Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
             TonalAction({expanded=!expanded},Modifier.weight(1f)){Text(if(expanded)tr("Hide details","詳細を隠す")else tr("Details","詳細"))}
-            TonalAction(onLink,Modifier.weight(1f)){Icon(Icons.Outlined.Link,null,Modifier.size(18.dp));Spacer(Modifier.width(4.dp));Text(tr("Link tasks","タスク連携"))}
+            TonalAction(onLink,Modifier.weight(1f)){Icon(SecretaryIcons.Link,null,Modifier.size(18.dp));Spacer(Modifier.width(4.dp));Text(tr("Link tasks","タスク連携"))}
         }
         if(expanded){
             if(g.notes.isNotBlank())Text(g.notes,style=MaterialTheme.typography.bodyMedium)
@@ -51,7 +49,7 @@ import java.time.LocalDate
             }
             Text(tr("Linked tasks","連携タスク")+" · "+links.size,style=MaterialTheme.typography.titleSmall)
             if(links.isEmpty())Text(if(g.kind==GoalKind.TIME&&g.taskIds.isEmpty())tr("All tasks in this category contribute until you link specific tasks.","連携がない場合はカテゴリ内のタスクを集計します。")else tr("No linked tasks yet.","連携タスクはありません。"),style=MaterialTheme.typography.bodySmall)
-            links.forEach{task->CompactMenuRow(if(task.completed.isNotEmpty())Icons.Outlined.CheckCircle else Icons.Outlined.RadioButtonUnchecked,task.displayTitle(),if(task.unscheduled)tr("Unscheduled","日付なし")else task.date.toString(),{onTask(task)})}
+            links.forEach{task->CompactMenuRow(if(task.completed.isNotEmpty())SecretaryIcons.CheckCircle else SecretaryIcons.RadioButtonUnchecked,task.displayTitle(),if(task.unscheduled)tr("Unscheduled","日付なし")else task.date.toString(),{onTask(task)})}
         }
     }
 }

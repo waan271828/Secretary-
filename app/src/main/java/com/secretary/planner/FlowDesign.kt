@@ -4,9 +4,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
-import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -32,11 +29,11 @@ import java.time.LocalTime
 
 internal data class FlowDestination(val tab:Int,val title:String,val icon:ImageVector)
 internal fun flowDestinations()=listOf(
-    FlowDestination(0,tr("Today","今日"),Icons.Outlined.Home),
-    FlowDestination(1,tr("Calendar","予定"),Icons.Outlined.DateRange),
-    FlowDestination(4,tr("Focus","集中"),Icons.Outlined.Timer),
-    FlowDestination(5,"AI",Icons.Outlined.AutoAwesome),
-    FlowDestination(8,tr("More","その他"),Icons.Outlined.MoreHoriz)
+    FlowDestination(0,tr("Today","今日"),SecretaryIcons.Home),
+    FlowDestination(1,tr("Calendar","予定"),SecretaryIcons.DateRange),
+    FlowDestination(4,tr("Focus","集中"),SecretaryIcons.Timer),
+    FlowDestination(5,"AI",SecretaryIcons.AutoAwesome),
+    FlowDestination(8,tr("More","その他"),SecretaryIcons.MoreHoriz)
 )
 internal fun flowSelected(tab:Int)=if(tab in setOf(0,1,4,5))tab else 8
 
@@ -46,31 +43,65 @@ internal fun flowSelected(tab:Int)=if(tab in setOf(0,1,4,5))tab else 8
         Text(title,style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Medium,modifier=Modifier.weight(1f))
         if(count!=null)Text(count.toString(),style=MaterialTheme.typography.labelLarge,color=MaterialTheme.colorScheme.onSurfaceVariant)
         if(onToggle!=null)Box(Modifier.size(48.dp),contentAlignment=Alignment.Center){
-            Icon(Icons.Default.ExpandMore,if(expanded==true)tr("Collapse","折りたたむ")else tr("Expand","展開"),modifier=Modifier.disclosure(expanded==true))
+            Icon(SecretaryIcons.ExpandMore,if(expanded==true)tr("Collapse","折りたたむ")else tr("Expand","展開"),modifier=Modifier.disclosure(expanded==true))
         }
     }
 }
-@Composable internal fun FlowMore(goalCount:Int,listCount:Int,onGo:(Int)->Unit,onSettings:()->Unit,onCheckIn:()->Unit,onDevice:()->Unit,onSleep:()->Unit){
-    Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(16.dp)){
-        Row(Modifier.height(IntrinsicSize.Max),horizontalArrangement=Arrangement.spacedBy(10.dp)){
-            WorkspaceTile(Icons.Outlined.Flag,tr("Goals & projects","目標・プロジェクト"),goalCount.toString()+" "+tr("items","件"),{onGo(2)},Modifier.weight(1f).fillMaxHeight())
-            WorkspaceTile(Icons.Outlined.BarChart,tr("Statistics","統計"),tr("Your activity","活動記録"),{onGo(3)},Modifier.weight(1f).fillMaxHeight(),alternate=true)
+@Composable
+private fun WorkspaceGroup(title:String, content:@Composable ColumnScope.()->Unit) {
+    Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(7.dp)) {
+        Text(title,Modifier.padding(start=14.dp),style=MaterialTheme.typography.labelLarge,
+            color=MaterialTheme.colorScheme.onSurfaceVariant)
+        MenuGroup(content)
+    }
+}
+
+@Composable
+internal fun FlowMore(
+    onGo:(Int)->Unit, onTool:(String)->Unit, onSettings:()->Unit,
+    onCheckIn:()->Unit, onDevice:()->Unit, onSleep:()->Unit,
+    connected:Boolean, busy:Boolean, allowSync:Boolean, status:String,
+    connection:()->Unit, sync:()->Unit
+) {
+    Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(20.dp)) {
+        Row(Modifier.fillMaxWidth().padding(start=4.dp),verticalAlignment=Alignment.CenterVertically) {
+            Text(tr("Workspace","ワークスペース"), Modifier.weight(1f),style=MaterialTheme.typography.headlineMedium)
+            MotionIconButton(onClick=onSettings){ Icon(SecretaryIcons.Settings,tr("Settings","設定")) }
         }
-        Text(tr("Organize","整理"),style=MaterialTheme.typography.labelLarge,color=MaterialTheme.colorScheme.onSurfaceVariant)
-        MenuGroup{
-            CompactMenuRow(Icons.Outlined.Search,tr("Task library","タスク一覧"),tr("Search all tasks","タスクを検索"),{onGo(6)})
+        WorkspaceGroup(tr("Tasks & lists","タスクとリスト")) {
+            CompactMenuRow(SecretaryIcons.Search,tr("Task library","タスク一覧"),"",{onGo(6)})
             MenuDivider()
-            CompactMenuRow(Icons.Outlined.Alarm,sleepTitle(),tr("Night sleep, naps and wake times","睡眠・昼寝・起床時刻"),onSleep)
+            CompactMenuRow(SecretaryIcons.Flag,tr("Goals & projects","目標・プロジェクト"),"",{onGo(2)})
             MenuDivider()
-            CompactMenuRow(Icons.Outlined.List,tr("Reference lists","参考リスト"),listCount.toString()+" "+tr("lists","件"),{onGo(7)})
+            CompactMenuRow(SecretaryIcons.Folder,tr("Reference lists","参考リスト"),"",{onGo(7)})
             MenuDivider()
-            CompactMenuRow(Icons.Outlined.Bolt,tr("Daily routine","毎日のルーティン"),tr("Check-in and daily planning","振り返りと一日の計画"),onCheckIn)
+            CompactMenuRow(SecretaryIcons.ListAlt,tr("Edit multiple tasks","タスクを一括編集"),"",{onTool("organize")})
+            MenuDivider()
+            CompactMenuRow(SecretaryIcons.Delete,tr("Trash","ゴミ箱"),"",{onTool("trash")})
         }
-        Text(tr("Preferences","設定"),style=MaterialTheme.typography.labelLarge,color=MaterialTheme.colorScheme.onSurfaceVariant)
-        MenuGroup{
-            CompactMenuRow(Icons.Outlined.Settings,tr("Settings","設定"),tr("Personalize Secretary","Secretaryをカスタマイズ"),onSettings)
+        WorkspaceGroup(tr("Daily rhythm","毎日のリズム")) {
+            CompactMenuRow(SecretaryIcons.Alarm,sleepTitle(),"",onSleep)
             MenuDivider()
-            CompactMenuRow(Icons.Outlined.Widgets,tr("Notifications & widgets","通知・ウィジェット"),tr("Alarms and home screen","アラーム・ホーム画面"),onDevice)
+            CompactMenuRow(SecretaryIcons.WbSunny,tr("Daily routine","毎日のルーティン"),tr("Check-in and daily planning","振り返りと一日の計画"),onCheckIn)
+            MenuDivider()
+            CompactMenuRow(SecretaryIcons.Repeat,tr("Habits & routines","習慣とルーティン"),"",{onTool("habits")})
+        }
+        WorkspaceGroup(tr("Progress","進捗")) {
+            CompactMenuRow(SecretaryIcons.History,tr("Daily review","一日の振り返り"),"",{onTool("review")})
+            MenuDivider()
+            CompactMenuRow(SecretaryIcons.BarChart,tr("Statistics","統計"),"",{onGo(3)})
+        }
+        WorkspaceGroup(tr("Preferences","設定")) {
+            CompactMenuRow(SecretaryIcons.Settings,tr("Settings","設定"),"",onSettings)
+            MenuDivider()
+            CompactMenuRow(SecretaryIcons.NotificationsNone,tr("Notifications & widgets","通知・ウィジェット"),"",onDevice)
+            MenuDivider()
+            CompactMenuRow(SecretaryIcons.Link,tr("Google Sheets connection","Google Sheets接続"),status,connection)
+            if(connected) {
+                MenuDivider()
+                CompactMenuRow(SecretaryIcons.Sync,tr("Sync tasks","タスクを同期"),"",sync,enabled=allowSync && !busy)
+                if(busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+            }
         }
     }
 }
@@ -111,7 +142,7 @@ internal val SecretaryTypography = Typography().let { base ->
   Surface(Modifier.fillMaxSize().colorWash().secretaryArrival(),color=Color.Transparent){
    Column(Modifier.fillMaxWidth().heightIn(max=viewport).fillMaxHeight().safeDrawingPadding().imePadding().padding(horizontal=16.dp)){
     Row(Modifier.fillMaxWidth().padding(vertical=6.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)){
-     MotionIconButton(onClick=onDismissRequest){Icon(Icons.Outlined.ArrowBack,tr("Back","戻る"))}
+     MotionIconButton(onClick=onDismissRequest){Icon(SecretaryIcons.ArrowBack,tr("Back","戻る"))}
      Box(Modifier.weight(1f)){ProvideTextStyle(MaterialTheme.typography.titleLarge){title()}}
      confirmButton()
     }

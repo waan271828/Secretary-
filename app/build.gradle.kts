@@ -6,7 +6,7 @@ plugins {
 android {
     namespace = "com.secretary.planner"
     compileSdk = 35
-    defaultConfig { applicationId = "com.secretary.planner"; minSdk = 26; targetSdk = 35; versionCode = 70; versionName = "0.33.0" }
+    defaultConfig { applicationId = "com.secretary.planner"; minSdk = 26; targetSdk = 35; versionCode = 71; versionName = "0.33.1" }
     // CI uses one persistent signing certificate so installed APKs can be updated.
     defaultConfig.testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     val persistentKey = System.getenv("SECRETARY_KEYSTORE_PATH")
@@ -51,7 +51,6 @@ dependencies {
     androidTestImplementation("androidx.test:runner:1.6.2")
     androidTestImplementation("androidx.test.uiautomator:uiautomator:2.3.0")
     implementation("androidx.compose.material3:material3")
-    implementation("androidx.compose.material:material-icons-extended")
 }
 
 // Robolectric fetches its Android runtime outside Gradle's repository configuration.

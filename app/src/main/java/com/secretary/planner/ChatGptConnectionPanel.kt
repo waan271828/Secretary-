@@ -6,11 +6,8 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.material.icons.outlined.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -179,7 +176,7 @@ import org.json.JSONObject
             }
             if(profiles.accounts.isNotEmpty()){
                 Box{
-                    MotionOutlinedButton(onClick={accountMenu=true},enabled=!busy&&!asking&&loaded,modifier=Modifier.fillMaxWidth()){Text(tr("Switch account","アカウントを切り替え"));Icon(Icons.Default.ArrowDropDown,null)}
+                    MotionOutlinedButton(onClick={accountMenu=true},enabled=!busy&&!asking&&loaded,modifier=Modifier.fillMaxWidth()){Text(tr("Switch account","アカウントを切り替え"));Icon(SecretaryIcons.ArrowDropDown,null)}
                     DropdownMenu(accountMenu,{accountMenu=false}){
                         profiles.accounts.forEach{account->
                             DropdownMenuItem(text={Text(account.email.ifBlank{tr("ChatGPT account","ChatGPTアカウント")}+" · "+account.clientId.takeLast(6))},onClick={
@@ -202,7 +199,7 @@ import org.json.JSONObject
                 if(models.isNotEmpty()){
                     Box{
                         MotionOutlinedButton(onClick={menu=true},enabled=!busy&&!asking,modifier=Modifier.fillMaxWidth()){
-                            Text(models.find{it.slug==selected}?.name.orEmpty(),Modifier.weight(1f));Icon(Icons.Default.ArrowDropDown,null)
+                            Text(models.find{it.slug==selected}?.name.orEmpty(),Modifier.weight(1f));Icon(SecretaryIcons.ArrowDropDown,null)
                         }
                         DropdownMenu(menu,{menu=false}){
                             models.forEach{model->DropdownMenuItem(text={Text(model.name)},onClick={selectModel(model.slug);menu=false})}
@@ -217,7 +214,7 @@ import org.json.JSONObject
                         Box {
                             MotionOutlinedButton({expanded=true},Modifier.fillMaxWidth(),enabled=!busy&&!asking&&model.efforts.isNotEmpty()){
                                 Text(effortLabel(effort),Modifier.weight(1f))
-                                Icon(Icons.Default.ArrowDropDown,null)
+                                Icon(SecretaryIcons.ArrowDropDown,null)
                             }
                             DropdownMenu(expanded,{expanded=false}){
                                 (listOf("")+model.efforts).forEach { value ->
@@ -265,7 +262,7 @@ import org.json.JSONObject
         Column(Modifier.fillMaxSize()) {
             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
                 Text("Secretary AI",Modifier.weight(1f).padding(start=8.dp),style=MaterialTheme.typography.titleLarge)
-                MotionIconButton(onClick={connectionExpanded=true}){Icon(Icons.Outlined.AccountCircle,tr("ChatGPT connection","ChatGPT接続"))}
+                MotionIconButton(onClick={connectionExpanded=true}){Icon(SecretaryIcons.AccountCircle,tr("ChatGPT connection","ChatGPT接続"))}
             }
             Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal=12.dp),
                 horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center){
@@ -275,9 +272,9 @@ import org.json.JSONObject
                 Text(tr("How can I help?","何をお手伝いしましょうか？"),style=MaterialTheme.typography.headlineMedium,textAlign=TextAlign.Center)
                 Spacer(Modifier.height(36.dp))
                 for((icon,title,action) in listOf(
-                    Triple(Icons.Outlined.Today,tr("Plan day","計画"),"plan"),
-                    Triple(Icons.Outlined.AddTask,tr("Quick add","クイック追加"),"capture"),
-                    Triple(Icons.Outlined.Alarm,sleepTitle(),"sleep")
+                    Triple(SecretaryIcons.Today,tr("Plan day","計画"),"plan"),
+                    Triple(SecretaryIcons.AddTask,tr("Quick add","クイック追加"),"capture"),
+                    Triple(SecretaryIcons.Alarm,sleepTitle(),"sleep")
                 )){
                     Row(Modifier.fillMaxWidth().clickable{onLocalAction(action)}.heightIn(min=54.dp),
                         verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(16.dp)){
@@ -290,7 +287,7 @@ import org.json.JSONObject
             Row(Modifier.fillMaxWidth().litInput(busy).clickable{connectionExpanded=true}.padding(horizontal=18.dp,vertical=16.dp),
                 verticalAlignment=Alignment.CenterVertically){
                 Text(tr("Connect ChatGPT to chat","ChatGPTに接続してチャット"),Modifier.weight(1f),color=MaterialTheme.colorScheme.onSurfaceVariant)
-                Icon(Icons.Outlined.ArrowForward,null)
+                Icon(SecretaryIcons.ArrowForward,null)
             }
         }
     }

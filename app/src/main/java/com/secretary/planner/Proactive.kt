@@ -3,8 +3,6 @@ package com.secretary.planner
 import android.content.SharedPreferences
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -51,7 +49,7 @@ internal class ProactivePreferences(private val p:SharedPreferences){
     Surface(shape=RoundedCornerShape(24.dp),color=androidx.compose.ui.graphics.Color.Transparent,modifier=Modifier.fillMaxWidth().tonalSurface(RoundedCornerShape(24.dp))){
         Column(Modifier.padding(14.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
             Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                Icon(Icons.Outlined.Lightbulb,null,tint=MaterialTheme.colorScheme.primary)
+                Icon(SecretaryIcons.Lightbulb,null,tint=MaterialTheme.colorScheme.primary)
                 Text(tr("Secretary suggestions","Secretaryの提案"),style=MaterialTheme.typography.titleMedium)
             }
             nudges.take(2).forEach{n->
@@ -65,7 +63,7 @@ internal class ProactivePreferences(private val p:SharedPreferences){
                 }
                 Row(verticalAlignment=Alignment.CenterVertically){
                     Column(Modifier.weight(1f)){Text(title,style=MaterialTheme.typography.bodyMedium);MotionTextButton(onClick={onAction(n.kind)},contentPadding=PaddingValues(0.dp)){Text(action)}}
-                    MotionIconButton(onClick={onDismiss(n.kind)}){Icon(Icons.Outlined.Close,tr("Dismiss for today","今日は表示しない"))}
+                    MotionIconButton(onClick={onDismiss(n.kind)}){Icon(SecretaryIcons.Close,tr("Dismiss for today","今日は表示しない"))}
                 }
             }
         }

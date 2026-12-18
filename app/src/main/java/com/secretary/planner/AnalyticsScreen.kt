@@ -3,8 +3,6 @@ package com.secretary.planner
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -152,7 +150,7 @@ import java.util.Locale
                             Text(entry.kind.label()+" · "+minutesLabel(entry.minutes),style=MaterialTheme.typography.titleSmall)
                             Text(listOfNotNull(entry.day.toString(),tasks[entry.taskId]?.displayTitle(),tasks[entry.taskId]?.categoryLabel(state.taskCategories.orEmpty()) ?: entry.area?.display()).joinToString(" · "),style=MaterialTheme.typography.bodySmall)
                         }
-                        if(entry.kind.manual)MotionIconButton(onClick={remove=entry}){Icon(Icons.Outlined.Delete,tr("Delete manual entry","手動記録を削除"))}
+                        if(entry.kind.manual)MotionIconButton(onClick={remove=entry}){Icon(SecretaryIcons.Delete,tr("Delete manual entry","手動記録を削除"))}
                     }
                 }
             }

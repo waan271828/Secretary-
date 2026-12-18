@@ -26,9 +26,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
-import androidx.compose.material.icons.outlined.*
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.LocalContext
 import android.os.Build
@@ -44,6 +41,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
@@ -751,6 +750,9 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
         ?: choices.minByOrNull { skipped.indexOf(it.task.id) }
     val config = androidx.compose.ui.platform.LocalConfiguration.current
     val pinTask = config.screenHeightDp >= 760 && config.fontScale <= 1.2f
+    val floatingTask = tab == 0 && pinTask && (focusBusy || suggestion != null)
+    val density = LocalDensity.current
+    var headingHeight by remember { mutableStateOf(0.dp) }
     val nowCard: @Composable () -> Unit = {
         if (focusBusy) ActiveSession(timer,openFocus,actionable) { homeTab(4) }
         else if (suggestion != null) {
@@ -822,15 +824,17 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
     else if(fullFocus && tab==4) FocusDisplay(activity.window,timer,focusRotation,
         rotate={focusRotation=(focusRotation+1)%4},close={fullFocus=false})
     else Scaffold(containerColor = Color.Transparent, contentColor=MaterialTheme.colorScheme.onSurface, snackbarHost={SnackbarHost(snackbar)}, modifier=Modifier.colorWash().statusBarsPadding(), topBar = {
-        if(aiSettings) Row(Modifier.fillMaxWidth().padding(8.dp),verticalAlignment=Alignment.CenterVertically){MotionIconButton(onClick={closeAiSettings()}){Icon(Icons.Outlined.ArrowBack,tr("Back","戻る"))};Text(tr("Secretary AI","Secretary AI"),style=MaterialTheme.typography.titleLarge)}
+        if(aiSettings) Row(Modifier.fillMaxWidth().padding(8.dp),verticalAlignment=Alignment.CenterVertically){MotionIconButton(onClick={closeAiSettings()}){Icon(SecretaryIcons.ArrowBack,tr("Back","戻る"))};Text(tr("Secretary AI","Secretary AI"),style=MaterialTheme.typography.titleLarge)}
         else if(tab==0) Column {
+            Column(Modifier.onSizeChanged { headingHeight = with(density) { it.height.toDp() } }) {
             TodayHeader(currentDate, onSleep={sleepOpen=true}, onSearch={openChild(6)},onAdd={addTask()},onSettings={aiSettingsFromChat=false;settingsPage="hub";settings=true})
             if(sheets.configured && (sheets.busy||sheets.pendingCount>0||sheets.failureCount>0))Text(sheets.status(),Modifier.padding(horizontal=18.dp).clickable{connectionOpen=true},style=MaterialTheme.typography.labelSmall,maxLines=1)
+            }
             if (pinTask) Box(Modifier.padding(horizontal=16.dp).animateContentSize(travel())) { nowCard() }
         }
         else if(tab==1) MonthHeader(day,currentDate,select={calendarDate=it},add={addTask()})
         else if(tab in setOf(2,3,6)) Row(Modifier.fillMaxWidth().padding(horizontal=8.dp,vertical=4.dp),verticalAlignment=Alignment.CenterVertically){
-            MotionIconButton(onClick={back()}){Icon(Icons.Outlined.ArrowBack,tr("Back","戻る"))}
+            MotionIconButton(onClick={back()}){Icon(SecretaryIcons.ArrowBack,tr("Back","戻る"))}
             Text(when(tab) {
                 2 -> tr("Goals & projects","目標・プロジェクト")
                 3 -> tr("Statistics","統計")
@@ -840,8 +844,8 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
             if (tab==6) AddButton { addTask() }
         }
     },bottomBar={
-        if(!aiSettings&&WindowInsets.ime.getBottom(androidx.compose.ui.platform.LocalDensity.current)==0)Surface(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal=14.dp,vertical=8.dp),
-            shape=RoundedCornerShape(36.dp),color=secretaryColorScheme.surfaceContainerLow.copy(.94f),shadowElevation=2.dp){
+        if(!aiSettings)Surface(Modifier.fillMaxWidth().retreatWithKeyboard().navigationBarsPadding().padding(horizontal=14.dp,vertical=8.dp),
+            shape=RoundedCornerShape(50),color=secretaryColorScheme.surfaceContainerLow.copy(.98f),shadowElevation=6.dp){
             BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal=4.dp,vertical=5.dp)){
                 val cell=maxWidth/destinations.size
                 val indicatorWidth=minOf(56.dp,(cell-6.dp).coerceAtLeast(24.dp))
@@ -879,8 +883,14 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
             }
         }
     }) { padding ->
-        CompositionLocalProvider(LocalTaskTools provides {task,date->toolsFor=task to date}){
+        CompositionLocalProvider(LocalDockPadding provides padding, LocalTaskTools provides {task,date->toolsFor=task to date}){
         val aiVisible=tab==5 || aiSettings
+        // Reserve the two overlays at the ends of the scroll range, never as
+        // hard viewport boundaries. Keep only the title outside the list.
+        val top = padding.calculateTopPadding()
+        val titleSpace = if (floatingTask && headingHeight > 0.dp) minOf(headingHeight, top) else top
+        val viewport = Modifier.padding(top=titleSpace)
+            .padding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal).asPaddingValues())
         RetainedAiPanel(aiVisible) {
             Box(if(aiVisible) Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).imePadding().padding(horizontal=16.dp).secretaryArrival(aiSettings,arrivalDirection) else Modifier) {
                 ChatGptConnectionPanel(aiVisible,state,timer,dayFocus,protectedFocusIds(),lastAiChanges!=null,settingsOnly=aiSettings,
@@ -891,10 +901,10 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
                     }},onOpenSettings={aiSettingsFromChat=true;settingsPage="ai";settings=true},sharedSession=sharedAiSession,undo=::undoAi,applyProposal=::applyAi)
             }
         }
-        if(tab==7&&!aiSettings) ReferenceLists(referenceItems,CollectionCatalog.visibleRecords(state),state.listOrder,state.pendingSync.keys,state.collectionPending,collectionConflicts,catalogSupported,Modifier.padding(padding).secretaryArrival(tab,arrivalDirection),onExit={back()},createTask={entry->seed=entry.title;editor=null;editOpen=true},saveOrder={order->commit(state.copy(listOrder=order))},save={t->commit(state.copy(tasks=state.tasks.filterNot{it.id==t.id}+t),track=true)},remove={remove=it},changeCollection={record->commit(CollectionCatalog.change(state,record))},resolveCollection={conflict,keep->commit(CollectionCatalog.resolve(state,conflict,keep));collectionConflicts=collectionConflicts.filterNot{it.id==conflict.id}})
+        if(tab==7&&!aiSettings) ReferenceLists(referenceItems,CollectionCatalog.visibleRecords(state),state.listOrder,state.pendingSync.keys,state.collectionPending,collectionConflicts,catalogSupported,viewport.consumeWindowInsets(padding).imePadding().secretaryArrival(tab,arrivalDirection),onExit={back()},createTask={entry->seed=entry.title;editor=null;editOpen=true},saveOrder={order->commit(state.copy(listOrder=order))},save={t->commit(state.copy(tasks=state.tasks.filterNot{it.id==t.id}+t),track=true)},remove={remove=it},changeCollection={record->commit(CollectionCatalog.change(state,record))},resolveCollection={conflict,keep->commit(CollectionCatalog.resolve(state,conflict,keep));collectionConflicts=collectionConflicts.filterNot{it.id==conflict.id}})
         else if(aiVisible) Unit
         else if(tab==6) screens.SaveableStateProvider(6) { TaskLibrary(
-            actionable, state.pendingSync.keys, Modifier.padding(padding).consumeWindowInsets(padding).imePadding().secretaryArrival(tab,arrivalDirection), reset=libraryReset, categories=taskOptions,
+            actionable, state.pendingSync.keys, viewport.consumeWindowInsets(padding).imePadding().secretaryArrival(tab,arrivalDirection), reset=libraryReset, categories=taskOptions,
             edit={editor=it;editOpen=true},
             openDay={task->
                 calendarDate = if(task.repeat!=Repeat.NONE && task.occurs(currentDate)) currentDate else task.date
@@ -917,7 +927,7 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
         // from different dates into one another, and never reuse a scrolled list position.
         AnimatedContent(
             targetState=if(screen in 0..1)day else null,
-            modifier=Modifier.fillMaxSize().padding(padding).secretaryArrival(tab,arrivalDirection),
+            modifier=viewport.fillMaxSize().secretaryArrival(tab,arrivalDirection),
             transitionSpec={
                 val forward=initialState==null||targetState==null||targetState!!>=initialState!!
                 pageTransition(if(forward) 1 else -1, dateTravel)
@@ -937,7 +947,10 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
                 scroll.animateScrollToItem(0)
             }
         }
-        LazyColumn(Modifier.fillMaxSize(), state=scroll, contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 8.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(if(compactTasks)6.dp else 12.dp)) {
+        LazyColumn(Modifier.fillMaxSize().featherViewport(floatingTask), state=scroll,
+            contentPadding = PaddingValues(start=18.dp, end=18.dp,
+                top=top-titleSpace+(if(floatingTask) 16.dp else 8.dp),
+                bottom=padding.calculateBottomPadding()+24.dp), verticalArrangement = Arrangement.spacedBy(if(compactTasks)6.dp else 12.dp)) {
             when(screen) {
                 0, 1 -> {
                     val agenda = if (screen == 0) onDay.filterNot { it.id in legacyBreakIds && !it.isDone(displayDay) } else onDay
@@ -1008,7 +1021,7 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
                         item {
                             Strip {
                                 TonalAction({tool="capture"},contentPadding=PaddingValues(horizontal=14.dp)){
-                                    Icon(Icons.Outlined.Add,null,Modifier.size(18.dp))
+                                    Icon(SecretaryIcons.Add,null,Modifier.size(18.dp))
                                     Spacer(Modifier.width(4.dp))
                                     Text(tr("Quick add","クイック追加"))
                                 }
@@ -1062,9 +1075,9 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
                         item { MonthCalendar(displayDay,currentDate,actionable) { calendarDate=it } }
                         item {
                             Row(verticalAlignment=Alignment.CenterVertically) {
-                                MotionIconButton(onClick={calendarDate=displayDay.minusDays(1)}){Icon(Icons.Default.ChevronLeft,tr("Previous day","前日"))}
+                                MotionIconButton(onClick={calendarDate=displayDay.minusDays(1)}){Icon(SecretaryIcons.ChevronLeft,tr("Previous day","前日"))}
                                 Text(agendaDate(displayDay),Modifier.weight(1f),style=MaterialTheme.typography.titleMedium,textAlign=androidx.compose.ui.text.style.TextAlign.Center)
-                                MotionIconButton(onClick={calendarDate=displayDay.plusDays(1)}){Icon(Icons.Default.ChevronRight,tr("Next day","翌日"))}
+                                MotionIconButton(onClick={calendarDate=displayDay.plusDays(1)}){Icon(SecretaryIcons.ChevronRight,tr("Next day","翌日"))}
                             }
                         }
                     }
@@ -1132,8 +1145,8 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
                     item{Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
                         Text(tr("Connect daily work to long-term outcomes.","毎日の作業を長期目標につなげます。"),style=MaterialTheme.typography.bodySmall,color=muted)
                         Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                            WorkspaceTile(Icons.Outlined.Flag,tr("Time goal","時間目標"),state.goals.count{!it.archived&&it.kind==GoalKind.TIME}.toString(),{goalEdit=Goal(title="",target=600,area=Area.JAPANESE);goalOpen=true},Modifier.weight(1f))
-                            WorkspaceTile(Icons.Outlined.FolderOpen,tr("Project","プロジェクト"),state.goals.count{!it.archived&&it.kind==GoalKind.PROJECT}.toString(),{goalEdit=Goal(title="",target=600,area=Area.PROJECT,kind=GoalKind.PROJECT);goalOpen=true},Modifier.weight(1f))
+                            WorkspaceTile(SecretaryIcons.Flag,tr("Time goal","時間目標"),state.goals.count{!it.archived&&it.kind==GoalKind.TIME}.toString(),{goalEdit=Goal(title="",target=600,area=Area.JAPANESE);goalOpen=true},Modifier.weight(1f))
+                            WorkspaceTile(SecretaryIcons.FolderOpen,tr("Project","プロジェクト"),state.goals.count{!it.archived&&it.kind==GoalKind.PROJECT}.toString(),{goalEdit=Goal(title="",target=600,area=Area.PROJECT,kind=GoalKind.PROJECT);goalOpen=true},Modifier.weight(1f))
                         }
                     }}
                     val activeGoals=state.goals.filter{!it.archived}
@@ -1162,12 +1175,17 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
                     } else FocusScreen(timer,actionable.filter{!it.reminder},onStats={openChild(3)})
                     }
                 }
-                8 -> { item { Text(tr("Workspace","ワークスペース"),style=MaterialTheme.typography.headlineMedium) }; item { Strip {
-                    MotionTextButton({tool="organize"}){Text(tr("Organize","整理"))}
-                    MotionTextButton({tool="trash"}){Text("Trash")}
-                    MotionTextButton({tool="habits"}){Text("Routines")}
-                    MotionTextButton({tool="review"}){Text("Daily review")}
-                }; FlowMore(state.goals.size,CollectionCatalog.visibleRecords(state).values.count{!it.deleted}, {openChild(it)},{aiSettingsFromChat=false;settingsPage="hub";settings=true},{checkOpen=true},{androidOpen=true},{sleepOpen=true}); if(sheets.configured){ MotionOutlinedButton(onClick={if(syncConflicts.isNotEmpty())conflictsOpen=true else refreshSheets()},enabled=!sheets.busy&&!readBlocked&&!saveFailed,modifier=Modifier.fillMaxWidth()){ if(sheets.busy)CircularProgressIndicator(Modifier.size(18.dp),strokeWidth=2.dp) else Icon(Icons.Outlined.Sync,null,Modifier.size(18.dp));Spacer(Modifier.width(8.dp));Text(tr("Sync tasks","タスクを同期")) };Text(sheets.status(),style=MaterialTheme.typography.bodySmall,color=muted) } else MotionTextButton(onClick={connectionOpen=true}){Text(tr("Google Sheets connection","Google Sheets接続"))} } }
+                8 -> item {
+                    FlowMore(
+                        onGo={openChild(it)}, onTool={tool=it},
+                        onSettings={aiSettingsFromChat=false;settingsPage="hub";settings=true},
+                        onCheckIn={checkOpen=true}, onDevice={androidOpen=true}, onSleep={sleepOpen=true},
+                        connected=sheets.configured, busy=sheets.busy, allowSync=!readBlocked&&!saveFailed,
+                        status=if(sheets.configured) sheets.status() else "",
+                        connection={connectionOpen=true},
+                        sync={if(syncConflicts.isNotEmpty()) conflictsOpen=true else refreshSheets()}
+                    )
+                }
                 else -> {}
             }
         }
@@ -1347,8 +1365,8 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
                 Text(tr("Day focus uses one or two priorities, not a countdown. Standard mode uses a timed daily schedule.","一日集中では1〜2件の優先事項を使います。通常モードでは時刻指定の計画を使います。"),style=MaterialTheme.typography.bodySmall)
             }})
             "data"->SecretaryPanel(onDismissRequest=closeSettings,title={Text(tr("Data & sync","データ・同期"))},confirmButton={MotionTextButton(onClick=closeSettings){Text(tr("Done","完了"))}},text={Column(verticalArrangement=Arrangement.spacedBy(10.dp)){
-                SettingsLink(Icons.Outlined.Sync,tr("Google Sheets","Google Sheets"),sheets.status(),{connectionOpen=true})
-                if(syncConflicts.isNotEmpty())SettingsLink(Icons.Outlined.Warning,tr("Review conflicts","競合を確認"),syncConflicts.size.toString(),{conflictsOpen=true})
+                SettingsLink(SecretaryIcons.Sync,tr("Google Sheets","Google Sheets"),sheets.status(),{connectionOpen=true})
+                if(syncConflicts.isNotEmpty())SettingsLink(SecretaryIcons.Warning,tr("Review conflicts","競合を確認"),syncConflicts.size.toString(),{conflictsOpen=true})
                 HorizontalDivider()
                 Text(tr("Backup & restore","バックアップ・復元"),style=MaterialTheme.typography.titleMedium)
                 PrivacyControl(activity){DeviceFeatures.refresh(context,state)}
@@ -1461,18 +1479,18 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
                     if(DailyPlanner.deadline(t)!=null)Text(tr("Deadline","期限")+": "+DailyPlanner.deadline(t),color=colorScheme.onSurfaceVariant,style=MaterialTheme.typography.labelSmall)
                 }
                 if(highlight && !done && start!=null) MotionIconButton(onClick=start) {
-                    Icon(Icons.Outlined.PlayCircle,tr("Start focus","集中を開始"),Modifier.size(30.dp),tint=colorScheme.primary)
+                    Icon(SecretaryIcons.PlayCircle,tr("Start focus","集中を開始"),Modifier.size(30.dp),tint=colorScheme.primary)
                 }
                 Box {
                     if(skip!=null && !done)MotionIconButton(onClick=skip){
-                        Icon(Icons.Outlined.SkipNext,tr("Skip task","タスクをスキップ")+": "+t.displayTitle(),Modifier.size(20.dp))
+                        Icon(SecretaryIcons.SkipNext,tr("Skip task","タスクをスキップ")+": "+t.displayTitle(),Modifier.size(20.dp))
                     }
                     DropdownMenu(expanded=expanded,onDismissRequest={expanded=false}){
-                        DropdownMenuItem(text={Text("Postpone & more")},onClick={expanded=false;tools(t,day)},leadingIcon={Icon(Icons.Outlined.Schedule,null)})
-                        if(start!=null && !done) DropdownMenuItem(text={Text(tr("Start focus","集中を開始"))},onClick={expanded=false;start()},leadingIcon={Icon(Icons.Outlined.PlayArrow,null)})
-                        DropdownMenuItem(text={Text(if(t.repeat!=Repeat.NONE)tr("Edit series","シリーズを編集")else tr("Edit","編集"))},onClick={expanded=false;edit()},leadingIcon={Icon(Icons.Default.Edit,null)})
-                        DropdownMenuItem(text={Text(tr("Reschedule","日付を変更"))},enabled=!done,onClick={expanded=false;move()},leadingIcon={Icon(Icons.Default.DateRange,null)})
-                        DropdownMenuItem(text={Text(tr("Delete","削除"))},onClick={expanded=false;remove()},leadingIcon={Icon(Icons.Default.Delete,null)})
+                        DropdownMenuItem(text={Text("Postpone & more")},onClick={expanded=false;tools(t,day)},leadingIcon={Icon(SecretaryIcons.Schedule,null)})
+                        if(start!=null && !done) DropdownMenuItem(text={Text(tr("Start focus","集中を開始"))},onClick={expanded=false;start()},leadingIcon={Icon(SecretaryIcons.PlayArrow,null)})
+                        DropdownMenuItem(text={Text(if(t.repeat!=Repeat.NONE)tr("Edit series","シリーズを編集")else tr("Edit","編集"))},onClick={expanded=false;edit()},leadingIcon={Icon(SecretaryIcons.Edit,null)})
+                        DropdownMenuItem(text={Text(tr("Reschedule","日付を変更"))},enabled=!done,onClick={expanded=false;move()},leadingIcon={Icon(SecretaryIcons.DateRange,null)})
+                        DropdownMenuItem(text={Text(tr("Delete","削除"))},onClick={expanded=false;remove()},leadingIcon={Icon(SecretaryIcons.Delete,null)})
                     }
                 }
             }
@@ -1501,7 +1519,7 @@ private data class SyncConflict(val id:String,val remote:Task?,val deleted:Boole
                     MotionFilterChip(parsed == today.plusDays(1), { target = today.plusDays(1).toString() }, label = { Text(tr("Tomorrow","明日")) })
                 }
                 MotionOutlinedButton(onClick={picking=true},modifier=Modifier.fillMaxWidth()) {
-                    Icon(Icons.Outlined.DateRange,null)
+                    Icon(SecretaryIcons.DateRange,null)
                     Spacer(Modifier.width(8.dp))
                     Text(parsed?.format(DateTimeFormatter.ofLocalizedDate(java.time.format.FormatStyle.MEDIUM).withLocale(Locale.forLanguageTag(appLanguage))) ?: target)
                 }

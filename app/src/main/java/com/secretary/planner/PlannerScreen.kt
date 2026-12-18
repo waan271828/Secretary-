@@ -2,8 +2,6 @@ package com.secretary.planner
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.ArrowBack
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -23,7 +21,7 @@ import androidx.compose.ui.unit.dp
         Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding()){
             Row(Modifier.fillMaxWidth().padding(horizontal=12.dp,vertical=8.dp),
                 verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                MotionIconButton(onClick=onBack){Icon(Icons.Outlined.ArrowBack,tr("Back","戻る"))}
+                MotionIconButton(onClick=onBack){Icon(SecretaryIcons.ArrowBack,tr("Back","戻る"))}
                 Box(Modifier.weight(1f)){ProvideTextStyle(MaterialTheme.typography.titleLarge){title()}}
                 action()
             }

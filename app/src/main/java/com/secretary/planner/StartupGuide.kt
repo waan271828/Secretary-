@@ -13,8 +13,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -44,21 +42,21 @@ private data class GuideStep(
 )
 
 private fun guideSteps() = listOf(
-    GuideStep(Icons.Outlined.Today, tr("Welcome to Secretary","Secretaryへようこそ"),
+    GuideStep(SecretaryIcons.Today, tr("Welcome to Secretary","Secretaryへようこそ"),
         tr("Start in Today. Capture tasks, see your agenda and choose one important thing to work on.","「今日」から始めましょう。タスクを追加し、予定を見て、大切なことを一つ選びます。"),
-        listOf(Icons.Outlined.Add to tr("Add task","タスクを追加"), Icons.Outlined.CheckCircle to tr("Day focus","今日の集中目標"), Icons.Outlined.CalendarToday to tr("Agenda","予定"))),
-    GuideStep(Icons.Outlined.CalendarMonth, tr("Plan a realistic day","無理のない一日を計画"),
+        listOf(SecretaryIcons.Add to tr("Add task","タスクを追加"), SecretaryIcons.CheckCircle to tr("Day focus","今日の集中目標"), SecretaryIcons.CalendarToday to tr("Agenda","予定"))),
+    GuideStep(SecretaryIcons.CalendarMonth, tr("Plan a realistic day","無理のない一日を計画"),
         tr("Use the morning routine to check in and review a plan based on your energy and existing commitments. Apply it when you are ready.","朝のルーティンで体調を記録し、活力と既存の予定に合わせた計画を確認します。準備ができたら適用しましょう。"),
-        listOf(Icons.Outlined.FavoriteBorder to tr("Daily check-in","今日の振り返り"), Icons.Outlined.EventNote to tr("Plan day","一日の計画"), Icons.Outlined.DoneAll to tr("Apply plan","計画を適用"))),
-    GuideStep(Icons.Outlined.Timer, tr("Focus, then recover","集中して、休憩する"),
+        listOf(SecretaryIcons.FavoriteBorder to tr("Daily check-in","今日の振り返り"), SecretaryIcons.EventNote to tr("Plan day","一日の計画"), SecretaryIcons.DoneAll to tr("Apply plan","計画を適用"))),
+    GuideStep(SecretaryIcons.Timer, tr("Focus, then recover","集中して、休憩する"),
         tr("Open Focus, select a task and start the timer. Take breaks between sessions and mark tasks done when finished.","「集中」でタスクを選び、タイマーを開始します。合間に休憩し、終わったタスクを完了にしましょう。"),
-        listOf(Icons.Outlined.PlayArrow to tr("Start focus","集中を開始"), Icons.Outlined.Coffee to tr("Take a break","休憩する"), Icons.Outlined.CheckCircle to tr("Mark done","完了にする"))),
-    GuideStep(Icons.Outlined.BarChart, tr("See your progress","進捗を確認"),
+        listOf(SecretaryIcons.PlayArrow to tr("Start focus","集中を開始"), SecretaryIcons.Coffee to tr("Take a break","休憩する"), SecretaryIcons.CheckCircle to tr("Mark done","完了にする"))),
+    GuideStep(SecretaryIcons.BarChart, tr("See your progress","進捗を確認"),
         tr("Open Statistics from Today to review completed tasks, focus time and rest time. Explore the task library and Calendar to see the bigger picture.","「今日」から統計を開き、完了タスク、集中時間、休憩時間を確認します。タスク一覧とカレンダーで全体を把握できます。"),
-        listOf(Icons.Outlined.BarChart to tr("Statistics","統計"), Icons.Outlined.ListAlt to tr("Task library","タスク一覧"), Icons.Outlined.CalendarToday to tr("Calendar","カレンダー"))),
-    GuideStep(Icons.Outlined.Tune, tr("Make Secretary yours","自分に合ったSecretaryに"),
+        listOf(SecretaryIcons.BarChart to tr("Statistics","統計"), SecretaryIcons.ListAlt to tr("Task library","タスク一覧"), SecretaryIcons.CalendarToday to tr("Calendar","カレンダー"))),
+    GuideStep(SecretaryIcons.Tune, tr("Make Secretary yours","自分に合ったSecretaryに"),
         tr("In Settings, customize appearance, language and notifications. Connect Sheets, use Secretary AI or exchange Markdown with Obsidian if you want. These are optional.","設定で外観、言語、通知を変更できます。必要に応じてSheets、Secretary AI、ObsidianとのMarkdown入出力を利用できます。"),
-        listOf(Icons.Outlined.Palette to tr("Appearance & language","外観・言語"), Icons.Outlined.Sync to tr("Data & sync","データ・同期"), Icons.Outlined.Description to "Obsidian"))
+        listOf(SecretaryIcons.Palette to tr("Appearance & language","外観・言語"), SecretaryIcons.Sync to tr("Data & sync","データ・同期"), SecretaryIcons.Description to "Obsidian"))
 )
 
 @Composable

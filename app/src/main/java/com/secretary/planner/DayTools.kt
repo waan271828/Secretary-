@@ -143,7 +143,7 @@ private fun blockConflict(items:List<Task>)=items.sortedBy{it.time}.zipWithNext(
 }
 
 @Composable internal fun Habits(tasks:List<Task>,day:LocalDate,close:()->Unit,update:(Task)->Unit,edit:(Task)->Unit){
-    ToolPanel("Habits & routines",close){
+    ToolPanel(tr("Habits & routines","習慣とルーティン"),close){
         val routines=tasks.filter{it.extra.routine.isNotBlank()}.groupBy{it.extra.routine}
         var activeRoutine by rememberSaveable {mutableStateOf("")}
         routines.forEach{(name,group)->
@@ -210,7 +210,7 @@ private fun blockConflict(items:List<Task>)=items.sortedBy{it.time}.zipWithNext(
     fun apply(transform:(Task)->Task){
         save(state.copy(tasks=state.tasks.map{if(it.id in ids)transform(it)else it}));ids=emptySet()
     }
-    ToolPanel("Organize",close){
+    ToolPanel(if(initial=="Trash")tr("Trash","ゴミ箱") else tr("Organize","整理"),close){
         Strip{listOf("Inbox","All","Waiting","Deadlines","Archive","Trash").forEach{label->
             MotionFilterChip(filter==label,{filter=label;ids=emptySet()},{Text(label)})
         }}
@@ -270,7 +270,7 @@ private fun blockConflict(items:List<Task>)=items.sortedBy{it.time}.zipWithNext(
 @Composable internal fun ReviewDay(tasks:List<Task>,records:List<ActivityEntry>,day:LocalDate,close:()->Unit,plan:()->Unit,edit:(Task)->Unit){
     val week=records.filter{it.day in day.minusDays(6)..day}
     val today=tasksOn(tasks,day)
-    ToolPanel("Daily review",close){
+    ToolPanel(tr("Daily review","一日の振り返り"),close){
         Text("${today.count{it.isDone(day)}} of ${today.size} done · ${today.filterNot{it.isDone(day)}.sumOf{it.minutes}} min left")
         MotionButton(plan){Text(tr("Prepare tomorrow","明日の準備"))}
         Text("Needs attention",style=MaterialTheme.typography.titleMedium)

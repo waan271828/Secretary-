@@ -905,5 +905,12 @@
   "Snooze unavailable. Check alarm access.": "Не удалось отложить. Проверьте разрешения.",
   "Good morning": "Доброе утро",
   "Use sleep record": "Взять из записи о сне",
-  "Connect ChatGPT to chat": "Подключить ChatGPT для чата"
+  "Connect ChatGPT to chat": "Подключить ChatGPT для чата",
+  "Tasks & lists": "Задачи и списки",
+  "Edit multiple tasks": "Изменить несколько задач",
+  "Trash": "Корзина",
+  "Daily rhythm": "Режим дня",
+  "Habits & routines": "Привычки и ритуалы",
+  "Progress": "Прогресс",
+  "Daily review": "Итоги дня"
 }

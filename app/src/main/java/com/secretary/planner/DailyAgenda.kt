@@ -10,13 +10,12 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -64,7 +63,7 @@ internal fun AgendaBreakCard(rest: AgendaBreak, onDone: () -> Unit, onSkip: () -
             MotionIconButton(onClick = onDone, enabled = rest.ready, colors = IconButtonDefaults.iconButtonColors(
                 contentColor = foreground, disabledContentColor = foreground.copy(alpha = .45f)
             )) {
-                Icon(Icons.Outlined.Coffee, contentDescription = tr("Complete break", "休憩を完了"))
+                Icon(SecretaryIcons.Coffee, contentDescription = tr("Complete break", "休憩を完了"))
             }
             Column(Modifier.weight(1f)) {
                 Text(tr("Break", "休憩"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
@@ -72,7 +71,7 @@ internal fun AgendaBreakCard(rest: AgendaBreak, onDone: () -> Unit, onSkip: () -
             }
             Box {
                 MotionIconButton(onClick = onSkip) {
-                    Icon(Icons.Outlined.SkipNext, tr("Skip break", "休憩をスキップ"), Modifier.size(20.dp), tint = foreground)
+                    Icon(SecretaryIcons.SkipNext, tr("Skip break", "休憩をスキップ"), Modifier.size(20.dp), tint = foreground)
                 }
                 DropdownMenu(expanded = menu, onDismissRequest = { menu=false }) {
                     DropdownMenuItem(text={Text(tr("Complete break", "休憩を完了"))}, enabled=rest.ready,
@@ -134,7 +133,7 @@ internal fun DaySummary(
                     tr("Rest","休憩")+" "+durationText(stats.recordedRest),
                     style=MaterialTheme.typography.bodySmall,color=colors.onSurfaceVariant)
             }
-            Icon(Icons.Outlined.ChevronRight,null,tint=colors.onSurfaceVariant)
+            Icon(SecretaryIcons.ChevronRight,null,tint=colors.onSurfaceVariant)
         }
         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
@@ -144,7 +143,7 @@ internal fun DaySummary(
                 if (tasks.isEmpty()) Text(tr("Tap + to add a task","＋でタスクを追加"),style=MaterialTheme.typography.bodySmall)
             }
             MotionTextButton(onClick=routine,contentPadding=PaddingValues(horizontal=6.dp)) {
-                Icon(if (checkedIn && reviewed) Icons.Outlined.CheckCircle else Icons.Outlined.AutoAwesome,null,Modifier.size(17.dp))
+                Icon(if (checkedIn && reviewed) SecretaryIcons.CheckCircle else SecretaryIcons.AutoAwesome,null,Modifier.size(17.dp))
                 Spacer(Modifier.width(6.dp))
                 Text(tr("Daily routine","毎日のルーティン"))
             }
@@ -168,7 +167,8 @@ internal fun DoNowCard(
         .joinToString("  ·  ")
     val colors = MaterialTheme.colorScheme
     val ink = colors.onSurface
-    Box(Modifier.fillMaxWidth().iceCut(cutting).lightPool()) {
+    Box(Modifier.fillMaxWidth().iceCut(cutting).shadow(7.dp,RoundedCornerShape(32.dp),clip=false,
+        ambientColor=colors.primary.copy(.42f),spotColor=colors.onBackground.copy(.32f)).lightPool().pointerInput(Unit) { }) {
         Column(Modifier.padding(horizontal=16.dp,vertical=14.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment=Alignment.CenterVertically){
                 Column(Modifier.weight(1f).clickable(enabled=!cutting,onClick=edit).heightIn(min=48.dp)
@@ -178,19 +178,19 @@ internal fun DoNowCard(
                         overflow=TextOverflow.Ellipsis,fontWeight=FontWeight.Medium)
                 }
                 if(skip!=null) MotionIconButton(onClick=skip,enabled=!cutting){
-                    Icon(Icons.Outlined.SkipNext,tr("Suggest another task","別のタスクを提案"),tint=ink)
+                    Icon(SecretaryIcons.SkipNext,tr("Suggest another task","別のタスクを提案"),tint=ink)
                 }
             }
             Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                 MotionButton(onClick={if(!cutting)start()},modifier=Modifier.weight(1.25f),contentPadding=PaddingValues(6.dp),
                     colors=ButtonDefaults.buttonColors(containerColor=ink,contentColor=colors.background)){
-                    Icon(Icons.Outlined.PlayArrow,null,Modifier.size(20.dp))
+                    Icon(SecretaryIcons.PlayArrow,null,Modifier.size(20.dp))
                     Spacer(Modifier.width(4.dp))
                     Text(tr("Start focus","集中を開始"))
                 }
                 MotionButton(onClick={if(!cutting)complete()},modifier=Modifier.weight(1f),contentPadding=PaddingValues(6.dp),
                     colors=ButtonDefaults.buttonColors(containerColor=colors.surfaceContainerLow.copy(.84f),contentColor=ink)){
-                    Icon(Icons.Outlined.Check,null,Modifier.size(18.dp))
+                    Icon(SecretaryIcons.Check,null,Modifier.size(18.dp))
                     Spacer(Modifier.width(4.dp))
                     Text(tr("Done","完了"))
                 }
@@ -210,7 +210,7 @@ internal fun ActiveSession(timer: FocusTimer, session: OpenFocus, tasks: List<Ta
     Surface(onClick=open, shape=RoundedCornerShape(18.dp), color=MaterialTheme.colorScheme.primaryContainer) {
         Row(Modifier.fillMaxWidth().padding(start=14.dp,end=4.dp,top=4.dp,bottom=4.dp),
             verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
-            Icon(Icons.Outlined.Timer,tr("Open timer","タイマーを開く"))
+            Icon(SecretaryIcons.Timer,tr("Open timer","タイマーを開く"))
             Text(label,Modifier.weight(1f),maxLines=3,overflow=TextOverflow.Ellipsis)
             Text(String.format(Locale.ROOT,"%02d:%02d",seconds/60,seconds%60),fontWeight=FontWeight.Bold)
             MotionIconButton(onClick={ feedback.play(if(running) Cue.Stop else Cue.Start); if (session.active) session.toggle() else timer.startPause() }) {
@@ -226,7 +226,7 @@ internal fun AddButton(description: String?=null, onClick: () -> Unit) {
     val label=description ?: localized(appLanguage,"Add task","タスクを追加")
     key(label) {
         MotionFilledIconButton(onClick=onClick,modifier=Modifier.semantics { contentDescription=label }) {
-            Icon(Icons.Outlined.Add,null,Modifier.size(26.dp))
+            Icon(SecretaryIcons.Add,null,Modifier.size(26.dp))
         }
     }
 }
@@ -243,8 +243,8 @@ internal fun MonthHeader(day: LocalDate, today: LocalDate, select: (LocalDate) -
                 style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold)
         }
         MotionTextButton(onClick={select(today)},contentPadding=PaddingValues(4.dp)) { Text(tr("Today","今日")) }
-        MotionIconButton(onClick={select(day.minusMonths(1))}) { Icon(Icons.Outlined.ChevronLeft,tr("Previous month","前月")) }
-        MotionIconButton(onClick={select(day.plusMonths(1))}) { Icon(Icons.Outlined.ChevronRight,tr("Next month","翌月")) }
+        MotionIconButton(onClick={select(day.minusMonths(1))}) { Icon(SecretaryIcons.ChevronLeft,tr("Previous month","前月")) }
+        MotionIconButton(onClick={select(day.plusMonths(1))}) { Icon(SecretaryIcons.ChevronRight,tr("Next month","翌月")) }
         AddButton(onClick=add)
     }
 }

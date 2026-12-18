@@ -1,8 +1,6 @@
 package com.secretary.planner
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import android.content.SharedPreferences
@@ -89,7 +87,7 @@ internal class AiSharedSession{
                 Text(title,style=MaterialTheme.typography.titleMedium)
                 Text(subtitle,style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            Icon(Icons.Outlined.ChevronRight,null,tint=MaterialTheme.colorScheme.onSurfaceVariant)
+            Icon(SecretaryIcons.ChevronRight,null,tint=MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
@@ -108,22 +106,22 @@ internal class AiSharedSession{
             }
             Text(tr("Personalize","カスタマイズ"),style=MaterialTheme.typography.labelLarge,color=MaterialTheme.colorScheme.onSurfaceVariant)
             MenuGroup{
-                CompactMenuRow(Icons.Outlined.Palette,tr("Appearance & language","外観・言語"),tr("Theme, colors, icon and layout","テーマ・配色・アイコン・表示"),{open("appearance")})
+                CompactMenuRow(SecretaryIcons.Palette,tr("Appearance & language","外観・言語"),tr("Theme, colors, icon and layout","テーマ・配色・アイコン・表示"),{open("appearance")})
                 MenuDivider()
-                CompactMenuRow(Icons.Outlined.CenterFocusStrong,tr("Planning & focus","計画・集中"),tr("Suggestions, briefing and timer","先回りの提案・概要通知・タイマー"),{open("planning")})
+                CompactMenuRow(SecretaryIcons.CenterFocusStrong,tr("Planning & focus","計画・集中"),tr("Suggestions, briefing and timer","先回りの提案・概要通知・タイマー"),{open("planning")})
                 MenuDivider()
-                CompactMenuRow(Icons.Outlined.NotificationsNone,tr("Notifications & widgets","通知・ウィジェット"),tr("Reminders, alarms and home screen","タスク通知・アラーム・ホーム画面"),{open("notifications")})
+                CompactMenuRow(SecretaryIcons.NotificationsNone,tr("Notifications & widgets","通知・ウィジェット"),tr("Reminders, alarms and home screen","タスク通知・アラーム・ホーム画面"),{open("notifications")})
             }
             MenuGroup {
-                CompactMenuRow(Icons.Outlined.HelpOutline,tr("Startup guide","スタートガイド"),tr("Replay the introduction","使い方ガイドをもう一度見る"),{open("guide")})
+                CompactMenuRow(SecretaryIcons.HelpOutline,tr("Startup guide","スタートガイド"),tr("Replay the introduction","使い方ガイドをもう一度見る"),{open("guide")})
             }
             Text(tr("Services & data","サービス・データ"),style=MaterialTheme.typography.labelLarge,color=MaterialTheme.colorScheme.onSurfaceVariant)
             MenuGroup{
-                CompactMenuRow(Icons.Outlined.AutoAwesome,tr("Secretary AI","Secretary AI"),tr("Context, memory, account and models","共有データ・記憶・アカウント・モデル"),{open("ai")})
+                CompactMenuRow(SecretaryIcons.AutoAwesome,tr("Secretary AI","Secretary AI"),tr("Context, memory, account and models","共有データ・記憶・アカウント・モデル"),{open("ai")})
                 MenuDivider()
-                CompactMenuRow(Icons.Outlined.Description,"Obsidian",tr("Import and export Markdown","Markdownの入出力"),{open("obsidian")})
+                CompactMenuRow(SecretaryIcons.Description,"Obsidian",tr("Import and export Markdown","Markdownの入出力"),{open("obsidian")})
                 MenuDivider()
-                CompactMenuRow(Icons.Outlined.Sync,tr("Data & sync","データ・同期"),if(connected)tr("Sheets connected · backups","Sheets接続済み・バックアップ")else tr("Connect Sheets or restore backup","Sheets接続・バックアップ復元"),{open("data")})
+                CompactMenuRow(SecretaryIcons.Sync,tr("Data & sync","データ・同期"),if(connected)tr("Sheets connected · backups","Sheets接続済み・バックアップ")else tr("Connect Sheets or restore backup","Sheets接続・バックアップ復元"),{open("data")})
             }
         }
     })

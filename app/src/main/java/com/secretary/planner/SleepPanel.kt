@@ -16,8 +16,6 @@ import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -57,7 +55,7 @@ private fun AlarmEditor(original: WakeRule?, close: ()->Unit, save: (WakeRule)->
                         verticalAlignment=Alignment.CenterVertically) {
                         Text(DailyPlanner.label(minute),fontSize=38.sp,lineHeight=46.sp)
                         Spacer(Modifier.width(10.dp))
-                        Icon(Icons.Outlined.Edit,tr("Change time","時刻を変更"))
+                        Icon(SecretaryIcons.Edit,tr("Change time","時刻を変更"))
                     }
                 }
                 Text(when(days) { 0 -> tr("Once","1回");127 -> tr("Every day","毎日")
@@ -220,7 +218,7 @@ internal fun SleepPanel(close: ()->Unit, morning: ()->Unit) {
     val colors = MaterialTheme.colorScheme
     val active = log.since > 0
     SecretaryPanel(close,title={Text(sleepTitle())},confirmButton={
-        MotionIconButton({alarm=null;alarmEdit=true}){Icon(Icons.Outlined.AlarmAdd,tr("Add alarm","アラームを追加"))}
+        MotionIconButton({alarm=null;alarmEdit=true}){Icon(SecretaryIcons.AlarmAdd,tr("Add alarm","アラームを追加"))}
     },text={
         Column(Modifier.fillMaxWidth().animateContentSize(travel()),verticalArrangement=Arrangement.spacedBy(12.dp)){
             Column(Modifier.fillMaxWidth().lightPool().padding(16.dp),horizontalAlignment=Alignment.CenterHorizontally){
@@ -299,7 +297,7 @@ internal fun SleepPanel(close: ()->Unit, morning: ()->Unit) {
             Row(verticalAlignment=Alignment.CenterVertically) {
                 Text(tr("Alarms","アラーム"),style=MaterialTheme.typography.titleLarge,modifier=Modifier.weight(1f))
                 MotionTextButton({alarm=null;alarmEdit=true}){
-                    Icon(Icons.Outlined.Add,null)
+                    Icon(SecretaryIcons.Add,null)
                     Text(tr("Add alarm","アラームを追加"))
                 }
             }
@@ -321,7 +319,7 @@ internal fun SleepPanel(close: ()->Unit, morning: ()->Unit) {
                                 nextWake(it.minute,it.days,System.currentTimeMillis())else 0L)}) }
                         })
                         MotionIconButton({change{s->s.copy(rules=s.rules.filterNot{it.id==rule.id})}}){
-                            Icon(Icons.Outlined.DeleteOutline,tr("Delete","削除"))
+                            Icon(SecretaryIcons.DeleteOutline,tr("Delete","削除"))
                         }
                     }
                 }
@@ -352,7 +350,7 @@ internal fun SleepPanel(close: ()->Unit, morning: ()->Unit) {
                         Text(session.start.clockLabel()+" – "+session.end.clockLabel(),style=MaterialTheme.typography.bodySmall)
                     }
                     Text(sleepLength(session.length))
-                    Icon(Icons.Outlined.ChevronRight,null)
+                    Icon(SecretaryIcons.ChevronRight,null)
                 }
             }
             if(log.entries.size>more)MotionTextButton({more+=10}){Text(tr("More","その他"))}
