@@ -42,6 +42,9 @@ class AiNavigationTest {
             archive.saved=base.replace(base.active!!.append(AiTurn("not all of them changed","I can translate recurring task titles into English."))!!)
         }
         val answer=CompletableDeferred<String>()
+        fun respond(result:String) {
+            ui.runOnIdle { assertTrue(answer.complete(result)) }
+        }
         val activity=ui.activity
         val prefs=activity.getSharedPreferences("secretary-ai-context",0)
         if(automatic)prefs.edit().putBoolean("autoApplyTasks:demo",true).commit()
@@ -58,7 +61,10 @@ class AiNavigationTest {
                     AiWorkspace(visible,"demo",state,emptyList(),"demo",{},false,asking,{asking=it},{},
                         {_,_,_->answer.await()},{_,selected->calls++;applied=selected;true},{},
                         remember{FocusTimer(activity)},remember{DayFocus(activity)},emptySet(),false,{false},
-                        false,{},session,archive)
+                        false,{},session,archive,
+                        // The in-memory archive needs no worker thread. Robolectric's
+                        // Compose frame clock can resume on the completing thread.
+                        ioDispatcher=kotlinx.coroutines.Dispatchers.Main.immediate)
                 }
             }
         }
@@ -66,7 +72,7 @@ class AiNavigationTest {
         if(command){
             ui.onNode(hasSetTextAction()).performTextInput("Start focus")
             ui.onNodeWithContentDescription("Send").performClick()
-            answer.complete("""{"answer":"Ready","actions":[{"type":"command","name":"startFocus","taskIds":["id0"]}]}""")
+            respond("""{"answer":"Ready","actions":[{"type":"command","name":"startFocus","taskIds":["id0"]}]}""")
             ui.waitUntil(15000){!asking && archive.saved.active?.turns?.size==1}
             ui.runOnIdle {assertEquals(0,calls)}
             ui.onNodeWithText("Review proposed changes (1)").performClick()
@@ -79,7 +85,7 @@ class AiNavigationTest {
             ui.onNode(hasSetTextAction()).performTextInput(if(retry)"now" else "translate all my tasks to English")
             ui.onNodeWithContentDescription("Send").performClick()
             ui.onNodeWithText("Translate").performClick()
-            answer.complete(org.json.JSONObject(tasks.indices.associate{it.toString() to "English $it"}).toString())
+            respond(org.json.JSONObject(tasks.indices.associate{it.toString() to "English $it"}).toString())
             ui.waitUntil(15000){!asking && calls==1}
             ui.runOnIdle {assertEquals(tasks.indices.toSet(),applied)}
             return
@@ -90,7 +96,7 @@ class AiNavigationTest {
         ui.onNodeWithText("Secretary AI").assertDoesNotExist()
         ui.waitUntil(10000){archive.saved.active?.pending=="Translate my tasks"}
         val edits=tasks.mapIndexed{i,t->"""{"type":"update","id":"${t.id}","title":"Translated $i"}"""}
-        answer.complete("""{"answer":"Ready","actions":[${edits.joinToString()}]}""")
+        respond("""{"answer":"Ready","actions":[${edits.joinToString()}]}""")
         ui.waitUntil(10000){!asking}
         assertEquals(listOf(AiTurn("Translate my tasks","Ready")),archive.saved.active?.turns)
         assertEquals("",archive.saved.active?.pending)
